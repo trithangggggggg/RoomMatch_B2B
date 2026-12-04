@@ -1,0 +1,169 @@
+package ra.demo.service.impl.tenant;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import ra.demo.model.dto.request.RentalRequestDto;
+import ra.demo.model.dto.response.RentalRequestResponse;
+import ra.demo.model.entity.RentalRequest;
+import ra.demo.model.entity.Room;
+import ra.demo.model.entity.User;
+import ra.demo.model.enums.RequestStatus;
+import ra.demo.model.enums.RoomStatus;
+import ra.demo.model.enums.UserRole;
+import ra.demo.repository.RentalRequestRepository;
+import ra.demo.repository.RoomRepository;
+import ra.demo.repository.UserRepository;
+import ra.demo.service.common.NotificationService;
+import ra.demo.service.common.CommonRentalRequestService;
+import ra.demo.service.tenant.TenantRentalRequestService;
+
+import java.util.List;
+
+@Service
+public class TenantRentalRequestServiceImpl implements TenantRentalRequestService {
+
+    @Autowired
+    private RentalRequestRepository rentalRequestRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private RoomRepository roomRepository;
+
+    @Autowired
+    private NotificationService notificationService;
+
+    @Autowired
+    private CommonRentalRequestService commonRentalRequestService;
+
+    @Override
+    @Transactional
+    public RentalRequest createRequest(String email, Long roomId, RentalRequestDto dto) {
+        User tenant = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
+
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
+
+        if (room.getStatus() != RoomStatus.DISPLAYING) {
+            throw new RuntimeException("Phòng trọ này hiện tại không khả dụng để thuê");
+        }
+
+        if (rentalRequestRepository.existsByTenantAndRoomAndStatus(tenant, room, RequestStatus.PENDING)) {
+            throw new RuntimeException("Bạn đang có một yêu cầu thuê chờ xử lý cho phòng trọ này rồi.");
+        }
+
+        RentalRequest request = RentalRequest.builder()
+                .tenant(tenant)
+                .room(room)
+                .message(dto.getMessage())
+                .preferredViewingTime(dto.getPreferredViewingTime())
+                .status(RequestStatus.PENDING)
+                .build();
+
+        RentalRequest saved = rentalRequestRepository.save(request);
+
+        notificationService.sendNotification(
+                room.getLandlord(),
+                "Yêu cầu thuê phòng mới",
+                "Người thuê " + tenant.getFullName() + " đã gửi yêu cầu thuê / xem phòng cho: " + room.getRoomName(),
+                "/landlord/requests"
+        );
+
+        return saved;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<RentalRequestResponse> getMyRequests(String email, Pageable pageable) {
+        User tenant = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
+        return rentalRequestRepository.findAllByTenant(tenant, pageable)
+                .map(commonRentalRequestService::mapToResponse);
+    }
+
+    @Override
+    @Transactional
+    public RentalRequest cancelRequest(String email, Long id) {
+        User tenant = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
+
+        RentalRequest request = rentalRequestRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
+
+        if (!request.getTenant().getId().equals(tenant.getId())) {
+            throw new RuntimeException("Bạn không có quyền hủy yêu cầu này");
+        }
+
+        if (request.getStatus() != RequestStatus.PENDING) {
+            throw new RuntimeException("Chỉ có thể hủy yêu cầu đang chờ xử lý");
+        }
+
+        request.setStatus(RequestStatus.CANCELLED);
+        return rentalRequestRepository.save(request);
+    }
+
+    @Override
+    @Transactional
+    public void deleteRequest(String email, Long id) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
+
+        RentalRequest request = rentalRequestRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
+
+        if (!request.getTenant().getId().equals(user.getId()) &&
+            !request.getRoom().getLandlord().getId().equals(user.getId()) &&
+            user.getRole() != UserRole.ADMIN) {
+            throw new RuntimeException("Bạn không có quyền xóa lịch hẹn này");
+        }
+
+        if (request.getStatus() == RequestStatus.PENDING) {
+            throw new RuntimeException("Không thể xóa lịch hẹn đang chờ xử lý, vui lòng hủy hoặc xử lý trước");
+        }
+
+        rentalRequestRepository.delete(request);
+    }
+
+    @Override
+    @Transactional
+    public RentalRequestResponse tenantConfirmDeposit(String email, Long id) {
+        User tenant = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
+
+        RentalRequest request = rentalRequestRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
+
+        if (!request.getTenant().getId().equals(tenant.getId())) {
+            throw new RuntimeException("Bạn không có quyền thao tác trên yêu cầu này");
+        }
+
+        if (request.getStatus() != RequestStatus.ACCEPTED) {
+            throw new RuntimeException("Chỉ có thể đặt cọc cho yêu cầu đã được chấp nhận");
+        }
+
+        if (request.getRoom().getStatus() != RoomStatus.DISPLAYING) {
+            throw new RuntimeException("Phòng này hiện đã được đặt cọc hoặc không còn trống để giao dịch.");
+        }
+
+        request.setStatus(RequestStatus.DEPOSIT_SUBMITTED);
+        RentalRequest saved = rentalRequestRepository.save(request);
+
+        List<User> admins = userRepository.findByRole(UserRole.ADMIN);
+        for (User admin : admins) {
+            notificationService.sendNotification(
+                    admin,
+                    "Yêu cầu duyệt cọc giữ phòng",
+                    "Khách thuê " + tenant.getFullName() +
+                    " báo đã chuyển khoản cọc giữ phòng cho: " + request.getRoom().getRoomName() + ".",
+                    "/admin/rental-requests"
+            );
+        }
+
+        return commonRentalRequestService.mapToResponse(saved);
+    }
+}

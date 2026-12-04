@@ -1,0 +1,33 @@
+package ra.demo.controller.tenant;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import ra.demo.model.dto.response.ContractResponse;
+import ra.demo.security.CustomUserDetails;
+import ra.demo.service.tenant.TenantContractService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
+@RestController
+@RequestMapping("/api/v1/contracts")
+@RequiredArgsConstructor
+public class TenantContractController {
+
+    private final TenantContractService tenantContractService;
+
+    @GetMapping("/tenant")
+    @PreAuthorize("hasRole('TENANT')")
+    public ResponseEntity<Page<ContractResponse>> getTenantContracts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getUser().getId();
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        return ResponseEntity.ok(tenantContractService.getTenantContracts(userId, pageable));
+    }
+}

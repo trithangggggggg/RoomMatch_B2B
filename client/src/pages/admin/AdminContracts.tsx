@@ -1,0 +1,281 @@
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../../store/AuthContext';
+import { Eye, ChevronLeft, ChevronRight, X, Search } from 'lucide-react';
+import api from '../../apis/axiosClient';
+
+interface Contract {
+  id: number;
+  roomNumber: string;
+  roomName: string;
+  roomAddress: string;
+  tenantName: string;
+  tenantPhone: string;
+  landlordName: string;
+  landlordPhone: string;
+  depositAmount: number;
+  monthlyRent: number;
+  startDate: string;
+  endDate: string;
+  status: string;
+  createdAt: string;
+}
+
+export const AdminContracts: React.FC = () => {
+  const { showToast } = useAuth();
+
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Pagination & Filters
+  const [statusFilter, setStatusFilter] = useState(''); // Default to showing all
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
+
+  // Modal Xem chi tiết
+  const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
+
+  const statusMap: Record<string, string> = {
+    ACTIVE: 'Đang hiệu lực',
+    EXPIRED: 'Đã hết hạn',
+    TERMINATED: 'Đã hủy hợp đồng',
+  };
+
+  const getContractStatusBadge = (status: string) => {
+    switch (status) {
+      case 'ACTIVE':
+        return 'badge-displaying';
+      case 'EXPIRED':
+        return 'badge-hidden';
+      case 'TERMINATED':
+        return 'badge-rented';
+      default:
+        return 'badge-hidden';
+    }
+  };
+
+  const fetchContracts = async () => {
+    setLoading(true);
+    try {
+      let query = `/v1/contracts/admin?size=1000`;
+      const res = await api.get(query);
+      setContracts(res.data.content || []);
+    } catch (err) {
+      console.error(err);
+      showToast('Không thể tải danh sách hợp đồng', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchContracts();
+  }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statusFilter, searchQuery]);
+
+  const filteredContracts = contracts.filter(c => {
+    const matchesStatus = !statusFilter || c.status === statusFilter;
+    const matchesSearch = !searchQuery || 
+      c.roomName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.roomNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.tenantName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.landlordName?.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesStatus && matchesSearch;
+  });
+
+  const totalPages = Math.ceil(filteredContracts.length / ITEMS_PER_PAGE);
+  const displayedContracts = filteredContracts.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+
+
+  return (
+    <div className="animate-fadeIn">
+      <div className="portal-title-row">
+        <h2>Danh sách Hợp đồng</h2>
+      </div>
+
+      {/* Thanh lọc & tìm kiếm */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
+        {/* Tabs lọc trạng thái */}
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {[
+            { id: '', label: 'Tất cả' },
+            { id: 'ACTIVE', label: 'Đang hoạt động' },
+            { id: 'EXPIRED', label: 'Đã hết hạn' },
+            { id: 'TERMINATED', label: 'Đã hủy' }
+          ].map(tab => (
+            <button
+              key={tab.id}
+              className={`btn ${statusFilter === tab.id ? 'btn-primary' : 'btn-outline'}`}
+              style={{ borderRadius: '20px', padding: '0.5rem 1.25rem' }}
+              onClick={() => { setStatusFilter(tab.id); }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Ô tìm kiếm */}
+        <div style={{ position: 'relative', width: '300px' }}>
+          <input
+            type="text"
+            placeholder="Tìm kiếm hợp đồng..."
+            className="input-control"
+            style={{ paddingLeft: '2.5rem' }}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <Search size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+        </div>
+      </div>
+
+      {loading ? (
+        <div style={{ color: 'var(--text-muted)' }}>Đang tải danh sách hợp đồng...</div>
+      ) : filteredContracts.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-state-icon">📄</div>
+          <h3>Không tìm thấy hợp đồng nào</h3>
+          <p>Không có hợp đồng nào tương thích với bộ lọc và từ khóa tìm kiếm.</p>
+        </div>
+      ) : (
+        <div className="table-container">
+          <table className="portal-table">
+            <thead>
+              <tr>
+                <th style={{ width: '180px' }}>Khách thuê</th>
+                <th style={{ width: '180px' }}>Chủ trọ</th>
+                <th>Phòng trọ</th>
+                <th style={{ width: '120px' }}>Tiền đặt cọc</th>
+                <th style={{ width: '140px' }}>Trạng thái</th>
+                <th style={{ width: '220px' }}>Hành động</th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayedContracts.map(contract => (
+                <tr key={contract.id}>
+                  <td>
+                    <span style={{ fontWeight: 600 }}>{contract.tenantName}</span>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>SĐT: {contract.tenantPhone}</div>
+                  </td>
+                  <td>
+                    <span style={{ fontWeight: 600 }}>{contract.landlordName}</span>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>SĐT: {contract.landlordPhone}</div>
+                  </td>
+                  <td>
+                    <span style={{ fontWeight: 600 }}>Phòng {contract.roomNumber || '—'}</span>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-heading)', marginTop: '2px' }}>{contract.roomName}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{contract.roomAddress}</div>
+                  </td>
+                  <td style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                    {contract.depositAmount?.toLocaleString('vi-VN')} đ
+                  </td>
+                  <td>
+                    <span className={`card-badge ${getContractStatusBadge(contract.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
+                      {statusMap[contract.status] || contract.status}
+                    </span>
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setSelectedContract(contract)}
+                        style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+                      >
+                        <Eye size={14} /> Chi tiết
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1rem', marginTop: '2rem' }}>
+          <button 
+            disabled={currentPage === 1} 
+            onClick={() => setCurrentPage(currentPage - 1)}
+            className="btn btn-outline btn-sm"
+          >
+            <ChevronLeft size={16} /> Trước
+          </button>
+          <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>
+            Trang {currentPage} / {totalPages}
+          </span>
+          <button 
+            disabled={currentPage === totalPages} 
+            onClick={() => setCurrentPage(currentPage + 1)}
+            className="btn btn-outline btn-sm"
+          >
+            Sau <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* Modal Chi tiết Hợp đồng & Đối soát cọc */}
+      {selectedContract && (
+        <div className="modal-overlay" onClick={() => setSelectedContract(null)}>
+          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px' }}>
+            <div className="modal-header">
+              <h3>Thông tin đặt cọc hợp đồng #{selectedContract.id}</h3>
+              <button onClick={() => setSelectedContract(null)} className="modal-close-btn">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-color)' }}>
+                <div>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Khách thuê:</span>
+                  <p style={{ margin: '2px 0 0 0', fontWeight: 600 }}>{selectedContract.tenantName}</p>
+                  <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>SĐT: {selectedContract.tenantPhone}</p>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Chủ cho thuê (Chủ trọ):</span>
+                  <p style={{ margin: '2px 0 0 0', fontWeight: 600 }}>{selectedContract.landlordName}</p>
+                  <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>SĐT: {selectedContract.landlordPhone}</p>
+                </div>
+              </div>
+
+              <div>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Phòng trọ thuê:</span>
+                <p style={{ margin: '2px 0 0 0', fontWeight: 600 }}>Phòng {selectedContract.roomNumber || '—'} - {selectedContract.roomName}</p>
+                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>{selectedContract.roomAddress}</p>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', padding: '1rem', backgroundColor: 'var(--bg-muted)', borderRadius: '12px' }}>
+                <div>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Tiền đặt cọc:</span>
+                  <p style={{ margin: '2px 0 0 0', fontSize: '1.2rem', fontWeight: 700, color: 'var(--primary)' }}>
+                    {selectedContract.depositAmount?.toLocaleString('vi-VN')} đ
+                  </p>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Tiền thuê hàng tháng:</span>
+                  <p style={{ margin: '2px 0 0 0', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-heading)' }}>
+                    {selectedContract.monthlyRent?.toLocaleString('vi-VN')} đ
+                  </p>
+                </div>
+                <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border-color)', paddingTop: '0.75rem', marginTop: '0.25rem', fontSize: '0.9rem' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Thời hạn hợp đồng: </span>
+                  <strong>{selectedContract.startDate}</strong> đến <strong>{selectedContract.endDate}</strong>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
+                <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setSelectedContract(null)}>Đóng</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

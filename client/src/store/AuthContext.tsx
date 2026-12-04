@@ -1,0 +1,310 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import api from '../apis/axiosClient';
+import type { User } from '../types';
+import Favico from 'favico.js';
+
+export interface Notification {
+  id: number;
+  title: string;
+  content: string;
+  link: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+interface Toast {
+  message: string;
+  type: 'success' | 'error' | 'warning' | 'info';
+}
+
+interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+  login: (email: string, password: String, allowedRoles?: string[]) => Promise<void>;
+  logout: () => void;
+  registerUser: (formData: any) => Promise<void>;
+  verifyRegisterOtp: (email: string, otpCode: string) => Promise<void>;
+  updateProfile: (
+    fullName: string, 
+    phoneNumber: string, 
+    avatar: string | null,
+    dob?: string,
+    hktt?: string,
+    idCardNumber?: string,
+    idCardDate?: string,
+    idCardPlace?: string,
+    bankName?: string,
+    bankAccountNumber?: string,
+    bankAccountName?: string
+  ) => Promise<void>;
+  upgradeRole: () => Promise<void>;
+  downgradeRole: () => Promise<void>;
+  showToast: (message: string, type?: 'success' | 'error' | 'warning' | 'info') => void;
+  toast: Toast | null;
+  setUser: React.Dispatch<React.SetStateAction<User | null>>;
+  notifications: Notification[];
+  unreadCount: number;
+  fetchNotifications: () => Promise<void>;
+  markAsRead: (id: number) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  
+  const [favico] = useState(() => new Favico({ animation: 'popFade' }));
+
+  useEffect(() => {
+    const checkLoggedUser = async () => {
+      const token = localStorage.getItem('accessToken');
+      const savedUser = localStorage.getItem('user');
+      
+      if (token && savedUser) {
+        try {
+          setUser(JSON.parse(savedUser));
+          // Làm mới thông tin profile ngầm
+          const res = await api.get('/users/profile');
+          if (res.status === 200 && res.data && typeof res.data === 'object' && res.data.id) {
+            setUser(res.data);
+            localStorage.setItem('user', JSON.stringify(res.data));
+            fetchNotifications();
+          } else {
+            performLogout();
+          }
+        } catch (err) {
+          performLogout();
+        }
+      }
+      setLoading(false);
+    };
+    checkLoggedUser();
+  }, []);
+
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => {
+      setToast(null);
+    }, 3000);
+  }, []);
+
+  const fetchNotifications = async () => {
+    try {
+      const res = await api.get('/notifications');
+      setNotifications(res.data);
+      const unread = res.data.filter((n: Notification) => !n.isRead).length;
+      setUnreadCount(unread);
+      favico.badge(unread);
+    } catch (err) {
+      console.error('Lỗi khi tải thông báo', err);
+    }
+  };
+
+  const markAsRead = async (id: number) => {
+    try {
+      await api.put(`/notifications/${id}/read`);
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+      setUnreadCount(prev => {
+        const newCount = Math.max(0, prev - 1);
+        favico.badge(newCount);
+        return newCount;
+      });
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      await api.put('/notifications/read-all');
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+      setUnreadCount(0);
+      favico.badge(0);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const login = async (email: string, password: String, allowedRoles?: string[]) => {
+    try {
+      const res = await api.post('/auth/login', { email, password });
+      const { token, refreshToken, ...userData } = res.data;
+      
+      if (allowedRoles && !allowedRoles.includes(userData.role)) {
+         throw new Error('Tài khoản của bạn không có quyền truy cập cổng này.');
+      }
+
+      localStorage.setItem('accessToken', token);
+      localStorage.setItem('refreshToken', refreshToken);
+      localStorage.setItem('user', JSON.stringify(userData));
+      
+      setUser(userData);
+      fetchNotifications();
+      showToast('Đăng nhập thành công', 'success');
+    } catch (err: any) {
+      const errMsg = err.message || err.response?.data?.message || 'Đăng nhập thất bại';
+      showToast(errMsg, 'error');
+      throw new Error(errMsg);
+    }
+  };
+
+  const registerUser = async (formData: any) => {
+    try {
+      const res = await api.post('/auth/register', formData);
+      showToast(res.data?.message || 'Đăng ký thành công! Vui lòng kiểm tra email để lấy mã OTP.', 'success');
+    } catch (err: any) {
+      const errMsg = err.response?.data?.message || 'Đăng ký thất bại';
+      showToast(errMsg, 'error');
+      throw new Error(errMsg);
+    }
+  };
+
+  const verifyRegisterOtp = async (email: string, otpCode: string) => {
+    try {
+      const res = await api.post('/auth/register/verify-otp', { email, otpCode });
+      showToast(res.data?.message || 'Xác thực OTP thành công!', 'success');
+    } catch (err: any) {
+      const errMsg = err.response?.data?.message || 'Xác thực OTP thất bại';
+      showToast(errMsg, 'error');
+      throw new Error(errMsg);
+    }
+  };
+
+  const performLogout = () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    setUser(null);
+    setNotifications([]);
+    setUnreadCount(0);
+    favico.badge(0);
+  };
+
+  const confirmLogout = () => {
+    performLogout();
+    setIsLogoutModalOpen(false);
+    showToast('Đã đăng xuất', 'success');
+  };
+
+  const logout = () => {
+    setIsLogoutModalOpen(true);
+  };
+
+  const updateProfile = async (
+    fullName: string, 
+    phoneNumber: string, 
+    avatar: string | null,
+    dob?: string,
+    hktt?: string,
+    idCardNumber?: string,
+    idCardDate?: string,
+    idCardPlace?: string,
+    bankName?: string,
+    bankAccountNumber?: string,
+    bankAccountName?: string
+  ) => {
+    try {
+      const res = await api.put('/users/profile', { 
+        fullName, phoneNumber, avatar, dob, hktt, idCardNumber, idCardDate, idCardPlace,
+        bankName, bankAccountNumber, bankAccountName
+      });
+      const updatedUser = res.data;
+      
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      showToast('Cập nhật thông tin thành công', 'success');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Cập nhật thất bại', 'error');
+      throw err;
+    }
+  };
+
+  const upgradeRole = async () => {
+    try {
+      const res = await api.put('/users/upgrade-role');
+      const updatedUser = res.data;
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      showToast('Nâng cấp tài khoản thành công! Bây giờ bạn có thể đăng phòng.', 'success');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Nâng cấp thất bại', 'error');
+      throw err;
+    }
+  };
+
+  const downgradeRole = async () => {
+    try {
+      const res = await api.put('/users/downgrade-role');
+      const updatedUser = res.data;
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      showToast('Đã hủy cấp quyền Chủ trọ và quay về Người thuê.', 'success');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Hủy thất bại', 'error');
+      throw err;
+    }
+  };
+
+  return (
+    <AuthContext.Provider value={{ 
+      user, loading, login, logout, registerUser, verifyRegisterOtp, updateProfile, upgradeRole, downgradeRole, showToast, toast, setUser,
+      notifications, unreadCount, fetchNotifications, markAsRead, markAllAsRead
+    }}>
+      {children}
+      {toast && (
+        <div className="toast-container">
+          <div className={`toast ${toast.type}`}>
+            <span>{toast.message}</span>
+          </div>
+        </div>
+      )}
+      {isLogoutModalOpen && (
+        <div className="modal-overlay" style={{ zIndex: 11000 }}>
+          <div className="modal-content" style={{ maxWidth: '400px' }}>
+            <div className="modal-header">
+              <h3 style={{ fontWeight: 700 }}>Xác nhận đăng xuất</h3>
+              <button onClick={() => setIsLogoutModalOpen(false)} className="modal-close-btn">✕</button>
+            </div>
+            <div className="modal-body" style={{ padding: '1.5rem', textAlign: 'center' }}>
+              <p style={{ margin: 0, color: 'var(--text-main)', fontSize: '0.95rem' }}>
+                Bạn có chắc chắn muốn đăng xuất khỏi tài khoản không?
+              </p>
+            </div>
+            <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button 
+                onClick={() => setIsLogoutModalOpen(false)} 
+                className="btn btn-outline"
+                style={{ padding: '0.5rem 1rem', borderRadius: '8px' }}
+              >
+                Hủy
+              </button>
+              <button 
+                onClick={confirmLogout} 
+                className="btn btn-danger"
+                style={{ padding: '0.5rem 1rem', borderRadius: '8px' }}
+              >
+                Đăng xuất
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
+

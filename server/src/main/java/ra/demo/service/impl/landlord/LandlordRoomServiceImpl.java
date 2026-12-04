@@ -1,0 +1,289 @@
+package ra.demo.service.impl.landlord;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import ra.demo.model.dto.request.RoomRequest;
+import ra.demo.model.dto.response.RoomResponse;
+import ra.demo.model.entity.Amenity;
+import ra.demo.model.entity.Room;
+import ra.demo.model.entity.RoomImage;
+import ra.demo.model.entity.User;
+import ra.demo.model.enums.EkycStatus;
+import ra.demo.model.enums.RoomStatus;
+import ra.demo.model.enums.UserRole;
+import ra.demo.repository.AmenityRepository;
+import ra.demo.repository.RoomImageRepository;
+import ra.demo.repository.RoomRepository;
+import ra.demo.repository.UserRepository;
+import ra.demo.service.common.CommonRoomService;
+import ra.demo.service.landlord.LandlordRoomService;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+@Service
+public class LandlordRoomServiceImpl implements LandlordRoomService {
+
+    @Autowired
+    private RoomRepository roomRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private AmenityRepository amenityRepository;
+
+    @Autowired
+    private RoomImageRepository roomImageRepository;
+
+    @Autowired
+    private CommonRoomService commonRoomService;
+
+    @Override
+    @Transactional
+    public RoomResponse createRoom(String email, RoomRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng"));
+
+        if (user.getRole() != UserRole.LANDLORD && user.getRole() != UserRole.ADMIN) {
+            throw new RuntimeException("Chỉ chủ trọ mới có quyền đăng tin phòng trọ");
+        }
+
+        if (user.getRole() == UserRole.LANDLORD && user.getEkycStatus() != EkycStatus.VERIFIED) {
+            throw new RuntimeException("Tài khoản của bạn chưa được xác minh danh tính (eKYC). Vui lòng xác minh để đăng tin.");
+        }
+
+        Room room = Room.builder()
+                .landlord(user)
+                .roomName(request.getRoomName())
+                .address(request.getAddress())
+                .area(request.getArea())
+                .price(request.getPrice())
+                .description(request.getDescription())
+                .latitude(request.getLatitude() != null ? request.getLatitude() : 21.0285)
+                .longitude(request.getLongitude() != null ? request.getLongitude() : 105.8542)
+                .roomType(request.getRoomType() != null ? ra.demo.model.enums.RoomType.valueOf(request.getRoomType()) : null)
+                .maxCapacity(request.getMaxCapacity())
+                .floorNumber(request.getFloorNumber())
+                .roomNumber(request.getRoomNumber())
+                .depositAmount(request.getDepositAmount())
+                .electricityPrice(request.getElectricityPrice())
+                .waterPrice(request.getWaterPrice())
+                .internetPrice(request.getInternetPrice())
+                .cleaningFee(request.getCleaningFee())
+                .parkingFee(request.getParkingFee())
+                .status(RoomStatus.DRAFT)
+                .build();
+
+        if (request.getAmenityIds() != null && !request.getAmenityIds().isEmpty()) {
+            Set<Amenity> amenities = new HashSet<>(amenityRepository.findAllById(request.getAmenityIds()));
+            room.setAmenities(amenities);
+        }
+
+        Room savedRoom = roomRepository.save(room);
+        return commonRoomService.mapToRoomResponse(savedRoom);
+    }
+
+    @Override
+    @Transactional
+    public RoomResponse updateRoom(String email, Long id, RoomRequest request) {
+        Room room = roomRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng"));
+
+        if (!room.getLandlord().getId().equals(user.getId()) && user.getRole() != UserRole.ADMIN) {
+            throw new RuntimeException("Bạn không sở hữu tin đăng phòng trọ này");
+        }
+
+        if (room.getStatus() == RoomStatus.RENTED && !room.getPrice().equals(request.getPrice())) {
+            throw new RuntimeException("Không được thay đổi giá thuê của phòng đang có hợp đồng thuê hiệu lực.");
+        }
+
+        room.setRoomName(request.getRoomName());
+        room.setAddress(request.getAddress());
+        room.setArea(request.getArea());
+        room.setPrice(request.getPrice());
+        room.setDescription(request.getDescription());
+        room.setLatitude(request.getLatitude() != null ? request.getLatitude() : room.getLatitude());
+        room.setLongitude(request.getLongitude() != null ? request.getLongitude() : room.getLongitude());
+        room.setRoomType(request.getRoomType() != null ? ra.demo.model.enums.RoomType.valueOf(request.getRoomType()) : null);
+        room.setMaxCapacity(request.getMaxCapacity());
+        room.setFloorNumber(request.getFloorNumber());
+        room.setRoomNumber(request.getRoomNumber());
+        room.setDepositAmount(request.getDepositAmount());
+        room.setElectricityPrice(request.getElectricityPrice());
+        room.setWaterPrice(request.getWaterPrice());
+        room.setInternetPrice(request.getInternetPrice());
+        room.setCleaningFee(request.getCleaningFee());
+        room.setParkingFee(request.getParkingFee());
+
+        if (request.getAmenityIds() != null) {
+            Set<Amenity> amenities = new HashSet<>(amenityRepository.findAllById(request.getAmenityIds()));
+            room.setAmenities(amenities);
+        } else {
+            room.getAmenities().clear();
+        }
+
+        Room updatedRoom = roomRepository.save(room);
+        return commonRoomService.mapToRoomResponse(updatedRoom);
+    }
+
+    @Override
+    @Transactional
+    public void deleteRoom(String email, Long id) {
+        Room room = roomRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng"));
+
+        if (!room.getLandlord().getId().equals(user.getId()) && user.getRole() != UserRole.ADMIN) {
+            throw new RuntimeException("Bạn không sở hữu tin đăng phòng trọ này");
+        }
+
+        if (room.getStatus() != RoomStatus.DRAFT && room.getStatus() != RoomStatus.TEMPORARILY_HIDDEN) {
+            throw new RuntimeException("Chỉ có thể xóa phòng ở trạng thái Bản nháp hoặc Tạm ẩn");
+        }
+
+        try {
+            roomRepository.delete(room);
+        } catch (Exception e) {
+            throw new RuntimeException("Không thể xóa phòng vì đã có dữ liệu giao dịch/đánh giá liên quan. Vui lòng chọn cách ẩn/ngừng hoạt động phòng thay vì xóa.");
+        }
+    }
+
+    @Override
+    @Transactional
+    public RoomResponse changeRoomStatus(String email, Long id, String statusStr) {
+        Room room = roomRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng"));
+
+        if (!room.getLandlord().getId().equals(user.getId()) && user.getRole() != UserRole.ADMIN) {
+            throw new RuntimeException("Bạn không sở hữu tin đăng phòng trọ này");
+        }
+
+        RoomStatus newStatus;
+        try {
+            newStatus = RoomStatus.valueOf(statusStr.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new RuntimeException("Trạng thái phòng không hợp lệ");
+        }
+
+        if (room.getStatus() == RoomStatus.INACTIVE) {
+            throw new RuntimeException("Không thể chuyển trạng thái phòng đã ngừng hoạt động");
+        }
+
+        room.setStatus(newStatus);
+        Room updated = roomRepository.save(room);
+        return commonRoomService.mapToRoomResponse(updated);
+    }
+
+    @Override
+    @Transactional
+    public RoomResponse addRoomImage(String email, Long roomId, String imageUrl, boolean isCover) {
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng"));
+
+        if (!room.getLandlord().getId().equals(user.getId()) && user.getRole() != UserRole.ADMIN) {
+            throw new RuntimeException("Bạn không sở hữu tin đăng phòng trọ này");
+        }
+
+        if (room.getImages().size() >= 10) {
+            throw new RuntimeException("Tin đăng phải có tối đa 10 ảnh.");
+        }
+
+        if (isCover) {
+            for (RoomImage img : room.getImages()) {
+                if (img.getIsCover()) {
+                    img.setIsCover(false);
+                    roomImageRepository.save(img);
+                }
+            }
+        }
+
+        RoomImage roomImage = RoomImage.builder()
+                .room(room)
+                .imageUrl(imageUrl)
+                .isCover(isCover)
+                .build();
+
+        roomImageRepository.save(roomImage);
+        room.getImages().add(roomImage);
+
+        return commonRoomService.mapToRoomResponse(room);
+    }
+
+    @Override
+    @Transactional
+    public void deleteRoomImage(String email, Long imageId) {
+        RoomImage image = roomImageRepository.findById(imageId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy hình ảnh phòng"));
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng"));
+
+        if (!image.getRoom().getLandlord().getId().equals(user.getId()) && user.getRole() != UserRole.ADMIN) {
+            throw new RuntimeException("Bạn không sở hữu hình ảnh phòng trọ này");
+        }
+
+        Room room = image.getRoom();
+        room.getImages().remove(image);
+        roomImageRepository.delete(image);
+    }
+
+    @Override
+    public Page<RoomResponse> getMyListings(String email, Pageable pageable) {
+        User landlord = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng"));
+
+        return roomRepository.findAllByLandlord(landlord, pageable).map(commonRoomService::mapToRoomResponse);
+    }
+
+    @Override
+    public byte[] exportLandlordRoomsToExcel(String email) throws java.io.IOException {
+        User landlord = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin chủ trọ"));
+        
+        List<Room> rooms = roomRepository.findAllByLandlord(landlord);
+
+        try (org.apache.poi.xssf.usermodel.XSSFWorkbook workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook();
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+
+            org.apache.poi.xssf.usermodel.XSSFSheet sheet = workbook.createSheet("Danh sách phòng trọ");
+
+            org.apache.poi.ss.usermodel.Row headerRow = sheet.createRow(0);
+            String[] headers = {"ID", "Tên Phòng", "Trạng Thái", "Giá (VNĐ)", "Diện Tích (m2)", "Địa Chỉ", "Ngày Tạo"};
+            for (int i = 0; i < headers.length; i++) {
+                org.apache.poi.ss.usermodel.Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+            }
+
+            int rowIdx = 1;
+            for (Room room : rooms) {
+                org.apache.poi.ss.usermodel.Row row = sheet.createRow(rowIdx++);
+                row.createCell(0).setCellValue(room.getId());
+                row.createCell(1).setCellValue(room.getRoomName());
+                row.createCell(2).setCellValue(room.getStatus().name());
+                row.createCell(3).setCellValue(room.getPrice());
+                row.createCell(4).setCellValue(room.getArea());
+                row.createCell(5).setCellValue(room.getAddress());
+                row.createCell(6).setCellValue(room.getCreatedAt() != null ? room.getCreatedAt().toString() : "");
+            }
+
+            workbook.write(out);
+            return out.toByteArray();
+        }
+    }
+}
