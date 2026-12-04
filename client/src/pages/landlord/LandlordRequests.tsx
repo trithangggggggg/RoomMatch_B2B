@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../../apis/endpoints';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { useChat } from '../../store/ChatContext';
@@ -227,7 +228,7 @@ export const LandlordRequests: React.FC = () => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                         {req.tenant.avatar ? (
                           <img 
-                            src={req.tenant.avatar.startsWith('http') ? req.tenant.avatar : `http://localhost:8080${req.tenant.avatar}`} 
+                            src={req.tenant.avatar.startsWith('http') ? req.tenant.avatar : `${BACKEND_URL}${req.tenant.avatar}`}
                             alt={req.tenant.fullName} 
                             style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover' }} 
                           />

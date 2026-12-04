@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../apis/endpoints';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
@@ -432,7 +433,7 @@ export const Rooms: React.FC = () => {
                       <div className="feed-post-avatar">
                       {room.landlordAvatar ? (
                         <img 
-                          src={room.landlordAvatar.startsWith('http') ? room.landlordAvatar : `http://localhost:8080${room.landlordAvatar}`} 
+                          src={room.landlordAvatar.startsWith('http') ? room.landlordAvatar : `${BACKEND_URL}${room.landlordAvatar}`}
                           alt={room.landlordName} 
                           style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} 
                         />

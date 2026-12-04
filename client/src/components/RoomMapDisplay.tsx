@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../apis/endpoints';
 import React, { useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -74,7 +75,7 @@ export const RoomMapDisplay: React.FC<RoomMapDisplayProps> = ({ rooms, centerLat
   const getImageUrl = (url: string) => {
     if (!url) return '';
     if (url.startsWith('http')) return url;
-    return `http://localhost:8080${url}`;
+    return `${BACKEND_URL}${url}`;
   };
 
   return (

@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../../apis/endpoints';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
@@ -235,7 +236,7 @@ export const Header: React.FC = () => {
                     {user.avatar && !avatarError ? (
                       <img 
                         key={user.avatar}
-                        src={user.avatar.startsWith('http://') ? user.avatar.replace('http://', 'https://') : (user.avatar.startsWith('http') ? user.avatar : `http://localhost:8080${user.avatar}`)} 
+                        src={user.avatar.startsWith('http://') ? user.avatar.replace('http://', 'https://') : (user.avatar.startsWith('http') ? user.avatar : `${BACKEND_URL}${user.avatar}`)}
                         className="avatar" 
                         alt={user.fullName}
                         onError={() => setAvatarError(true)}

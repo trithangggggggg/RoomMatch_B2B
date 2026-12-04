@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../../apis/endpoints';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
@@ -472,7 +473,7 @@ export const Profile: React.FC = () => {
                 {user?.avatar && !avatarError ? (
                   <img 
                     key={user.avatar}
-                    src={user.avatar.startsWith('http://') ? user.avatar.replace('http://', 'https://') : (user.avatar.startsWith('http') ? user.avatar : `http://localhost:8080${user.avatar}`)} 
+                    src={user.avatar.startsWith('http://') ? user.avatar.replace('http://', 'https://') : (user.avatar.startsWith('http') ? user.avatar : `${BACKEND_URL}${user.avatar}`)}
                     alt={user.fullName} 
                     style={{ width: '80px', height: '80px', borderRadius: '50%', objectFit: 'cover' }} 
                     onError={() => setAvatarError(true)}

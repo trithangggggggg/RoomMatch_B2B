@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../apis/endpoints';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Search, MapPin, DollarSign, Home as HomeIcon, ArrowRight, Shield, Clock, Star } from 'lucide-react';
@@ -268,7 +269,7 @@ export const Home: React.FC = () => {
                       <div className="feed-post-avatar">
                       {room.landlordAvatar ? (
                         <img 
-                          src={room.landlordAvatar.startsWith('http') ? room.landlordAvatar : `http://localhost:8080${room.landlordAvatar}`} 
+                          src={room.landlordAvatar.startsWith('http') ? room.landlordAvatar : `${BACKEND_URL}${room.landlordAvatar}`}
                           alt={room.landlordName} 
                           style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} 
                         />

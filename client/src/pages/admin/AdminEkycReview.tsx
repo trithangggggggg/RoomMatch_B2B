@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../../apis/endpoints';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { CheckCircle, XCircle, Eye, X, BadgeCheck, ChevronLeft, ChevronRight, Search } from 'lucide-react';
@@ -72,7 +73,7 @@ export const AdminEkycReview: React.FC = () => {
   const getImageUrl = (url: string) => {
     if (!url) return '';
     if (url.startsWith('http')) return url;
-    return `http://localhost:8080${url}`;
+    return `${BACKEND_URL}${url}`;
   };
 
   return (

@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../../apis/endpoints';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { Eye, Check, X, ChevronLeft, ChevronRight, Edit, Trash2, Ban } from 'lucide-react';
@@ -253,7 +254,7 @@ export const AdminRooms: React.FC = () => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         {room.landlordAvatar ? (
                           <img 
-                            src={room.landlordAvatar.startsWith('http') ? room.landlordAvatar : `http://localhost:8080${room.landlordAvatar}`} 
+                            src={room.landlordAvatar.startsWith('http') ? room.landlordAvatar : `${BACKEND_URL}${room.landlordAvatar}`}
                             alt={room.landlordName} 
                             style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover' }} 
                           />

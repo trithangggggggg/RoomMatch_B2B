@@ -41,12 +41,8 @@ public class DataLoader implements CommandLineRunner {
                     .role(UserRole.ADMIN)
                     .status(UserStatus.ACTIVE)
                     .build();
-        } else {
-            admin.setPassword(passwordEncoder.encode(adminPassword));
-            admin.setRole(UserRole.ADMIN);
-            admin.setStatus(UserStatus.ACTIVE);
+            userRepository.save(admin);
         }
-        userRepository.save(admin);
 
         // Seed Amenities if empty
         if (amenityRepository.count() == 0) {

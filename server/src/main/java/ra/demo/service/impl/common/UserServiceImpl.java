@@ -132,9 +132,6 @@ public class UserServiceImpl implements UserService {
             System.err.println(">>> ⚠️ [UserService] Send Email failed: " + e.getMessage());
         }
 
-        System.out.println("==================================================");
-        System.out.println(">>> REGISTER OTP SENT FOR: " + request.getEmail() + " | CODE: " + otpCode);
-        System.out.println("==================================================");
 
         return user;
     }

@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../apis/endpoints';
 import React, { useState, useEffect, useRef } from 'react';
 import './RoomImageSlider.css';
 
@@ -49,7 +50,7 @@ export const RoomImageSlider: React.FC<RoomImageSliderProps> = ({ images }) => {
   const getUrl = (url: string) => {
     if (!url) return '';
     const secureUrl = url.startsWith('http://') ? url.replace('http://', 'https://') : url;
-    return secureUrl.startsWith('http') ? secureUrl : `http://localhost:8080${secureUrl}`;
+    return secureUrl.startsWith('http') ? secureUrl : `${BACKEND_URL}${secureUrl}`;
   };
 
   if (images.length === 1) {

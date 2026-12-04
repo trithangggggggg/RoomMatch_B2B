@@ -2,7 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { useAuth } from './AuthContext';
-import api, { API_URL } from '../apis/axiosClient';
+import api from '../apis/axiosClient';
+import { BACKEND_URL } from '../apis/endpoints';
 
 export interface ChatMessage {
   id: number;
@@ -100,7 +101,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const token = localStorage.getItem('accessToken');
     const client = new Client({
-      webSocketFactory: () => new SockJS(`${API_URL.replace('/api', '')}/ws`),
+      webSocketFactory: () => new SockJS(`${BACKEND_URL}/ws`),
       connectHeaders: {
         Authorization: `Bearer ${token}`
       },

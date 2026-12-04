@@ -1,3 +1,4 @@
+import { BACKEND_URL } from '../apis/endpoints';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
@@ -128,7 +129,7 @@ export const RoomDetails: React.FC = () => {
       const formatUrl = (url: string) => {
         if (!url) return '';
         const secureUrl = url.startsWith('http://') ? url.replace('http://', 'https://') : url;
-        return secureUrl.startsWith('http') ? secureUrl : `http://localhost:8080${secureUrl}`;
+        return secureUrl.startsWith('http') ? secureUrl : `${BACKEND_URL}${secureUrl}`;
       };
 
       const coverImg = roomRes.data.images?.find((img: RoomImage) => img.isCover) || roomRes.data.images?.[0];
@@ -306,7 +307,7 @@ export const RoomDetails: React.FC = () => {
               {room.images.map(img => {
                 const imgUrl = img.imageUrl.startsWith('http://') 
                   ? img.imageUrl.replace('http://', 'https://') 
-                  : (img.imageUrl.startsWith('http') ? img.imageUrl : `http://localhost:8080${img.imageUrl}`);
+                  : (img.imageUrl.startsWith('http') ? img.imageUrl : `${BACKEND_URL}${img.imageUrl}`);
                 return (
                   <img
                     key={img.id}
@@ -491,7 +492,7 @@ export const RoomDetails: React.FC = () => {
                         <div className="review-avatar">
                           {rev.tenant?.avatar ? (
                             <img
-                              src={rev.tenant.avatar.startsWith('http') ? rev.tenant.avatar : `http://localhost:8080${rev.tenant.avatar}`}
+                              src={rev.tenant.avatar.startsWith('http') ? rev.tenant.avatar : `${BACKEND_URL}${rev.tenant.avatar}`}
                               alt={rev.tenant.fullName}
                               style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
                             />
@@ -588,7 +589,7 @@ export const RoomDetails: React.FC = () => {
                   <div className="landlord-avatar-placeholder" style={{ overflow: 'hidden' }}>
                     {room.landlordAvatar ? (
                       <img
-                        src={room.landlordAvatar.startsWith('http') ? room.landlordAvatar : `http://localhost:8080${room.landlordAvatar}`}
+                        src={room.landlordAvatar.startsWith('http') ? room.landlordAvatar : `${BACKEND_URL}${room.landlordAvatar}`}
                         alt={room.landlordName}
                         style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
                       />

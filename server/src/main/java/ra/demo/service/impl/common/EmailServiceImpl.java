@@ -23,7 +23,7 @@ public class EmailServiceImpl implements EmailService {
             
             mailSender.send(message);
         } catch (Exception e) {
-            System.err.println(">>> ⚠️ [EmailService] SMTP send failed: " + e.getMessage() + ". OTP for " + toEmail + " IS: " + otpCode);
+            System.err.println("OTP delivery failed: " + e.getClass().getSimpleName());
         }
     }
 
@@ -38,7 +38,7 @@ public class EmailServiceImpl implements EmailService {
             
             mailSender.send(message);
         } catch (Exception e) {
-            System.err.println(">>> ⚠️ [EmailService] SMTP send failed: " + e.getMessage() + ". REGISTER OTP FOR " + toEmail + " IS: " + otpCode);
+            System.err.println("OTP delivery failed: " + e.getClass().getSimpleName());
         }
     }
 }
