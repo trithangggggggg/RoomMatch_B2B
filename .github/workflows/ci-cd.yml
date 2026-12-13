@@ -74,7 +74,7 @@ jobs:
           echo "image=${REGISTRY}/${REPO_LOWER}/app" >> "$GITHUB_OUTPUT"
           echo "frontend_image=${REGISTRY}/${REPO_LOWER}/frontend" >> "$GITHUB_OUTPUT"
 
-      - name: Build & chạy thử bằng Docker Compose
+      - name: Build & chạy thử bằng Docker Compose (PostgreSQL 16 CI)
         env:
           APP_IMAGE: ${{ steps.meta.outputs.image }}
           FRONTEND_IMAGE: ${{ steps.meta.outputs.frontend_image }}
@@ -85,7 +85,7 @@ jobs:
           ADMIN_INITIAL_EMAIL: ${{ secrets.ADMIN_INITIAL_EMAIL || 'admin@roommatch.vn' }}
           ADMIN_INITIAL_PASSWORD: ${{ secrets.ADMIN_INITIAL_PASSWORD || 'admin@123456' }}
         run: |
-          docker compose up -d --build --wait --wait-timeout 300
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build --wait --wait-timeout 300
 
       - name: Smoke test kiểm tra dịch vụ
         run: |
@@ -107,7 +107,7 @@ jobs:
 
       - name: In log container khi có lỗi
         if: failure()
-        run: docker compose logs --no-color
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml logs --no-color
 
       - name: Đăng nhập GitHub Container Registry (GHCR)
         if: success() && github.event_name == 'push'
@@ -133,7 +133,7 @@ jobs:
 
       - name: Dọn dẹp môi trường sau khi test
         if: always()
-        run: docker compose down -v
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
 
   deploy:
     name: Deploy lên VPS
@@ -167,10 +167,10 @@ jobs:
           DEPLOY_DIR: ${{ github.event.repository.name }}
           BRANCH_NAME: ${{ github.ref_name }}
           APP_PORT: ${{ secrets.APP_PORT || '80' }}
-          MYSQL_DATABASE: ${{ secrets.MYSQL_DATABASE || 'roommatch_vippro' }}
-          MYSQL_USER: ${{ secrets.MYSQL_USER || 'roommatch_user' }}
-          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
-          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          DB_URL: ${{ secrets.DB_URL || 'jdbc:postgresql://aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0' }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME || 'postgres.irinyvwwquiutvedzazj' }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_POOL_MAX: ${{ secrets.DB_POOL_MAX || '5' }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
@@ -195,7 +195,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           password: ${{ secrets.SERVER_PASSWORD }}
-          envs: APP_IMAGE,FRONTEND_IMAGE,APP_TAG,GHCR_USER,GHCR_TOKEN,REPO_URL,DEPLOY_DIR,BRANCH_NAME,APP_PORT,MYSQL_DATABASE,MYSQL_USER,MYSQL_PASSWORD,MYSQL_ROOT_PASSWORD,JWT_SECRET,CLOUDINARY_CLOUD_NAME,CLOUDINARY_API_KEY,CLOUDINARY_API_SECRET,MAIL_USERNAME,MAIL_PASSWORD,CORS_ALLOWED_ORIGINS,OAUTH2_REDIRECT_URI,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET,ADMIN_INITIAL_EMAIL,ADMIN_INITIAL_PASSWORD,ADMIN_BANK_NAME,ADMIN_BANK_ID,ADMIN_BANK_ACCOUNT_NUMBER,ADMIN_BANK_ACCOUNT_NAME,ADMIN_VIEWING_DEPOSIT
+          envs: APP_IMAGE,FRONTEND_IMAGE,APP_TAG,GHCR_USER,GHCR_TOKEN,REPO_URL,DEPLOY_DIR,BRANCH_NAME,APP_PORT,DB_URL,DB_USERNAME,DB_PASSWORD,DB_POOL_MAX,JWT_SECRET,CLOUDINARY_CLOUD_NAME,CLOUDINARY_API_KEY,CLOUDINARY_API_SECRET,MAIL_USERNAME,MAIL_PASSWORD,CORS_ALLOWED_ORIGINS,OAUTH2_REDIRECT_URI,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET,ADMIN_INITIAL_EMAIL,ADMIN_INITIAL_PASSWORD,ADMIN_BANK_NAME,ADMIN_BANK_ID,ADMIN_BANK_ACCOUNT_NUMBER,ADMIN_BANK_ACCOUNT_NAME,ADMIN_VIEWING_DEPOSIT
           script: |
             set -e
             echo ">>> [Cleanup] Giải phóng dung lượng ổ đĩa VPS trước khi deploy..."
@@ -215,7 +215,7 @@ jobs:
               cp .env.example .env 2>/dev/null || touch .env
             fi
 
-            for KEY in APP_PORT MYSQL_DATABASE MYSQL_USER MYSQL_PASSWORD MYSQL_ROOT_PASSWORD JWT_SECRET \
+            for KEY in APP_PORT DB_URL DB_USERNAME DB_PASSWORD DB_POOL_MAX JWT_SECRET \
                        CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET \
                        MAIL_USERNAME MAIL_PASSWORD CORS_ALLOWED_ORIGINS OAUTH2_REDIRECT_URI \
                        SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID \

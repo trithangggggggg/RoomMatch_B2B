@@ -1,0 +1,29 @@
+# =============================================================================
+#  docker-compose.ci.yml - Ephemeral PostgreSQL 16 cho GitHub Actions Smoke Test
+#  Giúp CI kiểm thử toàn bộ luồng PostgreSQL mà không chạm vào DB Supabase thật.
+#  Sử dụng: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build --wait
+# =============================================================================
+services:
+  postgres-ci:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ci_test_password
+      TZ: Asia/Ho_Chi_Minh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - proxy-net
+
+  app:
+    environment:
+      DB_URL: jdbc:postgresql://postgres-ci:5432/postgres
+      DB_USERNAME: postgres
+      DB_PASSWORD: ci_test_password
+    depends_on:
+      postgres-ci:
+        condition: service_healthy

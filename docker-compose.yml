@@ -1,39 +1,14 @@
 # =============================================================================
-#  docker-compose.yml - RoomMatch Production / VPS Deployment
+#  docker-compose.yml - RoomMatch Production / VPS Deployment (Supabase DB)
+#  - Database được lưu trực tiếp trên Supabase PostgreSQL (tiết kiệm RAM VPS)
 #  - Services:
-#      + mysql : MySQL 8.0 (utf8mb4, chỉ mở trong mạng nội bộ db-net)
 #      + app   : Spring Boot 4 (Java 21, non-root user, healthcheck)
 #      + nginx : Frontend React (Vite) + Reverse Proxy (/api, /ws, /oauth2)
-#  - Mạng:
-#      + proxy-net (nginx <-> app)
-#      + db-net    (app <-> mysql; MySQL không mở cổng ra Internet)
-#  - Khởi động: docker compose --env-file .env up -d --build
+#  - Khởi động trên VPS: docker compose --env-file .env up -d --build
 # =============================================================================
 name: ${COMPOSE_PROJECT_NAME:-roommatch}
 
 services:
-  # ---------------------------------------------------------------- MySQL 8.0
-  mysql:
-    image: mysql:8.0
-    restart: unless-stopped
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
-    environment:
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-roommatch_vippro}
-      MYSQL_USER: ${MYSQL_USER:-roommatch_user}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-RoomMatch@2026}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-RootRoomMatch@2026}
-      TZ: Asia/Ho_Chi_Minh
-    volumes:
-      - mysql_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 30s
-    networks:
-      - db-net
-
   # ---------------------------------------------------------------- Backend (Spring Boot)
   app:
     build:
@@ -44,9 +19,10 @@ services:
     restart: unless-stopped
     environment:
       SERVER_PORT: "8080"
-      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-roommatch_vippro}?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-      DB_USERNAME: ${MYSQL_USER:-roommatch_user}
-      DB_PASSWORD: ${MYSQL_PASSWORD:-RoomMatch@2026}
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_POOL_MAX: ${DB_POOL_MAX:-5}
       JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
       JPA_SHOW_SQL: ${JPA_SHOW_SQL:-false}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -71,9 +47,6 @@ services:
       ADMIN_BANK_ACCOUNT_NAME: ${ADMIN_BANK_ACCOUNT_NAME:-}
       ADMIN_VIEWING_DEPOSIT: ${ADMIN_VIEWING_DEPOSIT:-500000}
       TZ: Asia/Ho_Chi_Minh
-    depends_on:
-      mysql:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/amenities >/dev/null 2>&1 || exit 1"]
       interval: 10s
@@ -81,7 +54,6 @@ services:
       retries: 18
       start_period: 30s
     networks:
-      - db-net
       - proxy-net
 
   # ---------------------------------------------------------------- Frontend & Nginx Gateway
@@ -104,7 +76,3 @@ services:
 
 networks:
   proxy-net:
-  db-net:
-
-volumes:
-  mysql_data:
