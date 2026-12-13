@@ -1,0 +1,27 @@
+.admin-settings { width: 100%; min-width: 0; color: var(--text-heading); }
+.admin-settings .portal-title-row { margin-bottom: 1rem; }
+.admin-settings header h2, .company-settings h3 { margin: 0; }
+.admin-settings header p { color: var(--text-muted); margin: .4rem 0 0; font-size: .92rem; line-height: 1.5; }
+.admin-settings-body { display: grid; gap: 1rem; }
+.admin-settings-nav, .admin-settings-subnav { display: flex; flex-wrap: wrap; gap: .3rem; }
+.admin-settings-nav { justify-self: start; max-width: 100%; padding: .4rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; }
+.admin-settings-nav button, .admin-settings-subnav button { border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: .9rem; font-weight: 600; padding: .65rem 1rem; border-radius: 8px; cursor: pointer; }
+.admin-settings-nav button:hover, .admin-settings-subnav button:hover { background: var(--bg-app); }
+.admin-settings-nav button[aria-pressed="true"] { background: var(--primary); color: white; }
+.admin-settings-subnav { margin-bottom: 1.5rem; }
+.admin-settings-subnav button[aria-pressed="true"] { color: var(--primary); background: var(--bg-app); }
+.company-settings header { padding-bottom: 1.2rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); }
+.company-settings h3 { font-size: 1.25rem; }
+.company-settings fieldset { padding: 0; margin: 0 0 1.25rem; border: 0; min-width: 0; }
+.company-settings legend { color: var(--text-muted); font-size: .82rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; margin-bottom: 1rem; }
+.company-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1.2rem; }
+.company-fields label { display: grid; gap: .5rem; font-size: .88rem; font-weight: 600; }
+.company-fields .input-control { width: 100%; box-sizing: border-box; font: inherit; font-weight: 400; padding: .85rem 1rem; }
+.company-address { grid-column: 1 / -1; }
+.company-address textarea { resize: vertical; }
+@media (max-width: 680px) {
+  .company-fields { grid-template-columns: 1fr; }
+  .admin-settings-nav { justify-self: stretch; }
+  .admin-settings-nav button { flex: 1 1 auto; }
+  .admin-settings .profile-panel { padding: 1rem !important; }
+}

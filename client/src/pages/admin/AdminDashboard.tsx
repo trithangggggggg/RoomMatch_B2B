@@ -1,0 +1,138 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
+import api from '../../apis/axiosClient';
+import './AdminDashboard.css';
+
+interface Report {
+  id: number;
+  room?: { roomName: string };
+  reason: string;
+  status: string;
+}
+
+interface Listing {
+  id: number;
+  roomName: string;
+  landlordName: string;
+  price: number;
+  status: string;
+}
+const listingStatus: Record<string, string> = {
+  DRAFT: 'Chờ duyệt', DISPLAYING: 'Đang hiển thị', RENTED: 'Đã cho thuê',
+  TEMPORARILY_HIDDEN: 'Tạm ẩn', INACTIVE: 'Ngừng hoạt động',
+};
+
+interface Wallet {
+  confirmedAmount: number;
+  pendingAmount: number;
+  confirmedCount: number;
+  pendingCount: number;
+}
+
+function useDashboardData<T>(path: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get<T>(path, { signal: controller.signal })
+      .then(response => { if (!controller.signal.aborted) setData(response.data); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [path, attempt]);
+
+  function retry() {
+    setFailed(false);
+    setAttempt(value => value + 1);
+  }
+  return { data, failed, retry };
+}
+
+const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+
+function Metric({ label, path, to, queue = false }: {
+  label: string; path: string; to: string; queue?: boolean;
+}) {
+  const { data, failed, retry } = useDashboardData<{ totalElements: number } | unknown[]>(path);
+  const count = Array.isArray(data) ? data.length : data?.totalElements;
+  return <div className="admin-metric">
+    <Link to={to}>
+      <span>{label}</span>
+      <strong className={queue && count ? 'has-work' : ''} aria-label={count == null ? (failed ? 'Chưa tải được' : 'Đang tải') : undefined}>
+        {count ?? '—'}
+      </strong>
+      <ChevronRight size={16} aria-hidden="true" />
+    </Link>
+    {failed && <button onClick={retry}>Thử tải lại số liệu</button>}
+  </div>;
+}
+
+export function AdminDashboard() {
+  const wallet = useDashboardData<Wallet>('/admin/wallet?size=1');
+  const reports = useDashboardData<{ content: Report[] }>('/admin/reports?size=4');
+  const listings = useDashboardData<{ content: Listing[] }>('/admin/rooms?size=5');
+  return <div className="admin-overview">
+    <header className="admin-page-heading"><h2>Tổng quan quản trị</h2>
+      <div><Link to="/admin/amenities">Thêm tiện ích</Link>
+        <Link className="btn btn-outline btn-sm" to="/admin/users" state={{ create: true }}>Tạo tài khoản</Link></div>
+    </header>
+    <div className="admin-overview-grid">
+      <section>
+        <h3>Chờ xử lý</h3>
+        <Metric queue label="Tin đăng chờ duyệt" path="/admin/rooms?status=DRAFT&size=1" to="/admin/rooms?status=DRAFT" />
+        <Metric queue label="Hồ sơ eKYC chờ duyệt" path="/admin/ekyc/pending?size=1" to="/admin/ekyc" />
+        <Metric queue label="Báo cáo chờ xử lý" path="/admin/reports?status=PENDING&size=1" to="/admin/reports?status=PENDING" />
+        <Metric queue label="Giao dịch chờ duyệt cọc" path="/admin/rental-requests?status=DEPOSIT_SUBMITTED&size=1" to="/admin/rental-requests?status=DEPOSIT_SUBMITTED" />
+      </section>
+      <section>
+        <header><h3>Ví cọc xem phòng</h3><Link to="/admin/wallet">Chi tiết ví</Link></header>
+        {wallet.failed ? <p role="status">Chưa tải được dữ liệu ví cọc. <button onClick={wallet.retry}>Thử lại</button></p>
+          : wallet.data === null ? <p role="status">Đang tải ví cọc…</p>
+          : <>
+            <dl className="admin-wallet-totals">
+              <div><dt>Tiền cọc đã xác nhận</dt><dd>{currency.format(wallet.data.confirmedAmount)}</dd><Link to="/admin/rental-requests?status=DEPOSIT_CONFIRMED">{wallet.data.confirmedCount} giao dịch đã duyệt</Link></div>
+              <div><dt>Tiền cọc chờ duyệt</dt><dd>{currency.format(wallet.data.pendingAmount)}</dd><Link to="/admin/rental-requests?status=DEPOSIT_SUBMITTED">{wallet.data.pendingCount} giao dịch chờ duyệt</Link></div>
+            </dl>
+            {!wallet.data.confirmedCount && !wallet.data.pendingCount && <p>Chưa có khoản cọc chờ duyệt hoặc đã xác nhận.</p>}
+          </>}
+      </section>
+    </div>
+    <section>
+      <h3>Thống kê hệ thống</h3>
+      <div className="admin-summary">
+        <Metric label="Thành viên" path="/admin/users?size=1" to="/admin/users" />
+        <Metric label="Phòng trọ" path="/admin/rooms?size=1" to="/admin/rooms" />
+        <Metric label="Lịch hẹn xem phòng" path="/admin/rental-requests?size=1" to="/admin/rental-requests" />
+        <Metric label="Hợp đồng" path="/v1/contracts/admin?size=1" to="/admin/contracts" />
+        <Metric label="Đánh giá phòng" path="/admin/reviews?size=1" to="/admin/reviews" />
+        <Metric label="Danh mục tiện ích" path="/amenities" to="/admin/amenities" />
+      </div>
+    </section>
+    <div className="admin-overview-grid admin-records">
+    <section>
+      <header><h3>Tin đăng mới nhất</h3><Link to="/admin/rooms">Quản lý tin đăng</Link></header>
+      {listings.failed ? <p>Chưa tải được tin đăng. <button onClick={listings.retry}>Thử lại</button></p>
+        : !listings.data ? <p>Đang tải tin đăng…</p>
+        : !listings.data.content.length ? <p>Chưa có tin đăng.</p>
+        : <ul className="admin-recent-reports">{listings.data.content.map(room => <li key={room.id}>
+          <div><strong>{room.roomName}</strong><p>{room.landlordName} · {currency.format(room.price)}/tháng</p></div>
+          <div className="admin-row-action"><span>{listingStatus[room.status] ?? room.status}</span>
+            <Link aria-label={'Sửa ' + room.roomName} to="/admin/rooms" state={{ editRoom: room }}>Chỉnh sửa</Link></div>
+        </li>)}</ul>}
+    </section>
+    <section>
+      <header><h3>Báo cáo vi phạm gần đây</h3><Link to="/admin/reports">Xem tất cả</Link></header>
+      {reports.failed ? <p role="status">Chưa tải được báo cáo. <button onClick={reports.retry}>Thử lại</button></p>
+        : !reports.data ? <p role="status">Đang tải báo cáo…</p>
+        : reports.data.content.length === 0 ? <p>Chưa có báo cáo vi phạm.</p>
+        : <ul className="admin-recent-reports">{reports.data.content.map(report => <li key={report.id}>
+          <div><strong>{report.room?.roomName || 'Phòng chưa xác định'}</strong><p>{report.reason}</p></div>
+          <span>{report.status === 'PENDING' ? 'Chờ xử lý' : report.status === 'RESOLVED' ? 'Đã giải quyết' : 'Từ chối'}</span>
+          <Link to="/admin/reports" state={{ report }}>{report.status === 'PENDING' ? 'Xử lý' : 'Chi tiết'}</Link>
+        </li>)}</ul>}
+    </section>
+    </div>
+  </div>;
+}

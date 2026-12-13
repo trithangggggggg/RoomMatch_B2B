@@ -1,0 +1,14 @@
+build/
+.gradle/
+out/
+logs/
+uploads/
+.idea/
+.vscode/
+.env
+.env.*
+*.iml
+*.log
+Dockerfile
+.dockerignore
+HELP.md

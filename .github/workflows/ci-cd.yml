@@ -1,0 +1,240 @@
+# =============================================================================
+#  .github/workflows/ci-cd.yml - CI/CD Pipeline cho Dự án RoomMatch
+#  - Tự động chạy Backend Unit/Integration Tests (Gradle + JaCoCo) & Frontend Build (Vite)
+#  - Build & chạy Smoke Test toàn hệ thống bằng Docker Compose (MySQL + App + Nginx)
+#  - Đóng gói và đẩy Docker Image lên GitHub Container Registry (GHCR)
+#  - Tự động Deploy lên VPS qua SSH khi đã cấu hình GitHub Secrets (SERVER_HOST / SERVER_USER)
+# =============================================================================
+name: CI/CD
+
+on:
+  push:
+    branches: [ dev, main ]
+  pull_request:
+    branches: [ dev, main ]
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build:
+    name: Build, Test & Package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      frontend_image: ${{ steps.meta.outputs.frontend_image }}
+    steps:
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Kiểm tra Backend (Compile, Unit Tests & JaCoCo)
+        working-directory: ./server
+        run: |
+          chmod +x gradlew
+          ./gradlew test jacocoTestReport --no-daemon
+
+      - name: Lưu báo cáo JaCoCo Coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jacoco-report
+          path: server/build/reports/jacoco/html
+          retention-days: 7
+
+      - name: Cài đặt Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Kiểm tra Frontend (TypeScript + Vite Build)
+        working-directory: ./client
+        env:
+          VITE_API_URL: /api
+        run: |
+          npm ci
+          npm run build
+
+      - name: Đặt tên Docker Images
+        id: meta
+        run: |
+          REPO_LOWER="${GITHUB_REPOSITORY,,}"
+          echo "image=${REGISTRY}/${REPO_LOWER}/app" >> "$GITHUB_OUTPUT"
+          echo "frontend_image=${REGISTRY}/${REPO_LOWER}/frontend" >> "$GITHUB_OUTPUT"
+
+      - name: Build & chạy thử bằng Docker Compose
+        env:
+          APP_IMAGE: ${{ steps.meta.outputs.image }}
+          FRONTEND_IMAGE: ${{ steps.meta.outputs.frontend_image }}
+          APP_TAG: ${{ github.sha }}
+          APP_PORT: "8088"
+          VITE_API_URL: "/api"
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'RoomMatchCISmokeTestSecretKeyAtLeast32BytesLong2026!' }}
+          ADMIN_INITIAL_EMAIL: ${{ secrets.ADMIN_INITIAL_EMAIL || 'admin@roommatch.vn' }}
+          ADMIN_INITIAL_PASSWORD: ${{ secrets.ADMIN_INITIAL_PASSWORD || 'admin@123456' }}
+        run: |
+          docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Smoke test kiểm tra dịch vụ
+        run: |
+          BASE="http://localhost:8088"
+
+          echo "1. Kiểm tra trang chủ Frontend..."
+          curl -fsS --retry 15 --retry-delay 5 --retry-all-errors "$BASE/" | grep -qiE 'RoomMatch|<div id="root">'
+          echo "Frontend OK!"
+
+          echo "2. Kiểm tra API Amenities Backend..."
+          curl -fsS --retry 15 --retry-delay 5 --retry-all-errors "$BASE/api/amenities" | grep -q 'amenityName'
+          echo "Backend API Amenities OK!"
+
+          echo "3. Kiểm tra API Rooms Backend..."
+          curl -fsS --retry 15 --retry-delay 5 --retry-all-errors "$BASE/api/rooms?size=5" | grep -q 'content'
+          echo "Backend API Rooms OK!"
+
+          echo "All Smoke Tests PASSED!"
+
+      - name: In log container khi có lỗi
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Đăng nhập GitHub Container Registry (GHCR)
+        if: success() && github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push Images lên GHCR
+        if: success() && github.event_name == 'push'
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          FRONTEND_IMAGE: ${{ steps.meta.outputs.frontend_image }}
+        run: |
+          docker push "$IMAGE:${{ github.sha }}"
+          docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+
+          docker push "$FRONTEND_IMAGE:${{ github.sha }}"
+          docker tag "$FRONTEND_IMAGE:${{ github.sha }}" "$FRONTEND_IMAGE:latest"
+          docker push "$FRONTEND_IMAGE:latest"
+
+      - name: Dọn dẹp môi trường sau khi test
+        if: always()
+        run: docker compose down -v
+
+  deploy:
+    name: Deploy lên VPS
+    needs: build
+    if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Kiểm tra cấu hình Secrets VPS
+        id: check_secrets
+        run: |
+          if [ -n "${{ secrets.SERVER_HOST }}" ] && [ -n "${{ secrets.SERVER_USER }}" ]; then
+            echo "has_server=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_server=false" >> "$GITHUB_OUTPUT"
+            echo "Chưa cấu hình SERVER_HOST / SERVER_USER trong GitHub Secrets, bỏ qua bước deploy."
+          fi
+
+      - name: Deploy qua SSH lên VPS
+        if: steps.check_secrets.outputs.has_server == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          APP_IMAGE: ${{ needs.build.outputs.image }}
+          FRONTEND_IMAGE: ${{ needs.build.outputs.frontend_image }}
+          APP_TAG: ${{ github.sha }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          DEPLOY_DIR: ${{ github.event.repository.name }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          APP_PORT: ${{ secrets.APP_PORT || '80' }}
+          MYSQL_DATABASE: ${{ secrets.MYSQL_DATABASE || 'roommatch_vippro' }}
+          MYSQL_USER: ${{ secrets.MYSQL_USER || 'roommatch_user' }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          CORS_ALLOWED_ORIGINS: ${{ secrets.CORS_ALLOWED_ORIGINS }}
+          OAUTH2_REDIRECT_URI: ${{ secrets.OAUTH2_REDIRECT_URI }}
+          SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID: ${{ secrets.FACEBOOK_CLIENT_ID }}
+          SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET: ${{ secrets.FACEBOOK_CLIENT_SECRET }}
+          ADMIN_INITIAL_EMAIL: ${{ secrets.ADMIN_INITIAL_EMAIL || 'admin@roommatch.vn' }}
+          ADMIN_INITIAL_PASSWORD: ${{ secrets.ADMIN_INITIAL_PASSWORD }}
+          ADMIN_BANK_NAME: ${{ secrets.ADMIN_BANK_NAME || 'Vietcombank' }}
+          ADMIN_BANK_ID: ${{ secrets.ADMIN_BANK_ID || 'vcb' }}
+          ADMIN_BANK_ACCOUNT_NUMBER: ${{ secrets.ADMIN_BANK_ACCOUNT_NUMBER }}
+          ADMIN_BANK_ACCOUNT_NAME: ${{ secrets.ADMIN_BANK_ACCOUNT_NAME }}
+          ADMIN_VIEWING_DEPOSIT: ${{ secrets.ADMIN_VIEWING_DEPOSIT || '500000' }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          envs: APP_IMAGE,FRONTEND_IMAGE,APP_TAG,GHCR_USER,GHCR_TOKEN,REPO_URL,DEPLOY_DIR,BRANCH_NAME,APP_PORT,MYSQL_DATABASE,MYSQL_USER,MYSQL_PASSWORD,MYSQL_ROOT_PASSWORD,JWT_SECRET,CLOUDINARY_CLOUD_NAME,CLOUDINARY_API_KEY,CLOUDINARY_API_SECRET,MAIL_USERNAME,MAIL_PASSWORD,CORS_ALLOWED_ORIGINS,OAUTH2_REDIRECT_URI,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET,ADMIN_INITIAL_EMAIL,ADMIN_INITIAL_PASSWORD,ADMIN_BANK_NAME,ADMIN_BANK_ID,ADMIN_BANK_ACCOUNT_NUMBER,ADMIN_BANK_ACCOUNT_NAME,ADMIN_VIEWING_DEPOSIT
+          script: |
+            set -e
+            echo ">>> [Cleanup] Giải phóng dung lượng ổ đĩa VPS trước khi deploy..."
+            docker container prune -f || true
+            docker image prune -af || true
+            docker builder prune -af || true
+            df -h /
+
+            if [ ! -d "$HOME/$DEPLOY_DIR/.git" ]; then
+              git clone --depth 1 -b "$BRANCH_NAME" "$REPO_URL" "$HOME/$DEPLOY_DIR"
+            fi
+            cd "$HOME/$DEPLOY_DIR"
+            git fetch --depth 1 origin "$BRANCH_NAME"
+            git reset --hard "origin/$BRANCH_NAME"
+
+            if [ ! -f .env ]; then
+              cp .env.example .env 2>/dev/null || touch .env
+            fi
+
+            for KEY in APP_PORT MYSQL_DATABASE MYSQL_USER MYSQL_PASSWORD MYSQL_ROOT_PASSWORD JWT_SECRET \
+                       CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET \
+                       MAIL_USERNAME MAIL_PASSWORD CORS_ALLOWED_ORIGINS OAUTH2_REDIRECT_URI \
+                       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID \
+                       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET \
+                       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID \
+                       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET \
+                       ADMIN_INITIAL_EMAIL ADMIN_INITIAL_PASSWORD ADMIN_BANK_NAME ADMIN_BANK_ID \
+                       ADMIN_BANK_ACCOUNT_NUMBER ADMIN_BANK_ACCOUNT_NAME ADMIN_VIEWING_DEPOSIT; do
+              VAL=$(eval "printf '%s' \"\$$KEY\"")
+              if [ -n "$VAL" ]; then
+                ESC_VAL=$(printf '%s' "$VAL" | sed -e 's/[&|\\]/\\&/g')
+                grep -q "^${KEY}=" .env && sed -i "s|^${KEY}=.*|${KEY}=${ESC_VAL}|g" .env || echo "${KEY}=${VAL}" >> .env
+              fi
+            done
+
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            export APP_IMAGE FRONTEND_IMAGE APP_TAG
+            docker compose --env-file .env pull app nginx
+            docker compose --env-file .env up -d --no-build --wait --wait-timeout 300
+            docker logout ghcr.io
+            docker image prune -f || true
+            docker compose --env-file .env ps

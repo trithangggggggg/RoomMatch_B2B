@@ -1,0 +1,33 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+!server/.env.example
+!client/.env.example
+
+# Logs & runtime uploads
+logs/
+server/logs/
+*.log
+*.log.*.gz
+uploads/
+server/uploads/
+
+# Build & dependencies
+node_modules/
+client/node_modules/
+client/dist/
+server/build/
+server/.gradle/
+
+# IDE & OS
+.idea/
+server/.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local docs & tracking outputs
+docs/
+outputs/
