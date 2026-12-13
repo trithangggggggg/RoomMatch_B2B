@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
+import React, { useState } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { Eye, Check, X, ChevronLeft, ChevronRight, Edit, Trash2, Ban } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -21,13 +23,10 @@ interface Room {
 export const AdminRooms: React.FC = () => {
   const { showToast } = useAuth();
 
-  const [rooms, setRooms] = useState<Room[]>([]);
   const [params, setParams] = useSearchParams();
   const statusFilter = params.get('status') || '';
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
 
   // Edit Modal
   const initialRoom = useLocation().state?.editRoom as Room | undefined;
@@ -35,32 +34,18 @@ export const AdminRooms: React.FC = () => {
   const [editingRoom, setEditingRoom] = useState<Room | null>(initialRoom ?? null);
   const [formLoading, setFormLoading] = useState(false);
 
-  const fetchRooms = async () => {
-    setLoading(true);
-    try {
-      let query = `/admin/rooms?page=${page}&size=10`;
-      if (statusFilter) query += `&status=${statusFilter}`;
-      if (search) query += `&search=${encodeURIComponent(search)}`;
-      
-      const res = await api.get(query);
-      setRooms(res.data.content || []);
-      setTotalPages(res.data.totalPages || 1);
-    } catch (err) {
-      console.error(err);
-      showToast('Không thể tải danh sách phòng trọ', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchRooms();
-  }, [page, statusFilter]);
+  const [submittedSearch, setSubmittedSearch] = useState('');
+  let query = `/admin/rooms?page=${page}&size=10`;
+  if (statusFilter) query += `&status=${statusFilter}`;
+  if (submittedSearch) query += `&search=${encodeURIComponent(submittedSearch)}`;
+  const { data, isPending: loading } = usePortalQuery<PortalPage<Room>>('rooms', query);
+  const rooms = data?.content ?? [];
+  const totalPages = data?.totalPages || 1;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(0);
-    fetchRooms();
+    setSubmittedSearch(search);
   };
 
   const handleChangeStatus = async (roomId: number, status: string) => {
@@ -80,7 +65,6 @@ export const AdminRooms: React.FC = () => {
 
     try {
       await api.put(`/admin/rooms/${roomId}/status?status=${status}`);
-      setRooms(prev => prev.map(r => r.id === roomId ? { ...r, status } : r));
       showToast(status === 'DISPLAYING' ? 'Phê duyệt phòng trọ thành công' : 'Đã ẩn phòng trọ', 'success');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Thao tác thất bại', 'error');
@@ -100,7 +84,6 @@ export const AdminRooms: React.FC = () => {
     
     try {
       await api.delete(`/rooms/${roomId}`);
-      setRooms(prev => prev.map(r => r.id === roomId ? { ...r, status: 'INACTIVE' } : r));
       showToast('Đã xóa phòng trọ', 'success');
     } catch (err: any) {
       showToast('Lỗi khi xóa phòng', 'error');
@@ -121,7 +104,6 @@ export const AdminRooms: React.FC = () => {
     
     try {
       await api.delete(`/admin/rooms/${roomId}/ban-landlord`);
-      fetchRooms();
       showToast('Đã xóa phòng trọ và khóa tài khoản chủ trọ', 'success');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Lỗi khi xử lý', 'error');
@@ -147,7 +129,6 @@ export const AdminRooms: React.FC = () => {
       });
       showToast('Cập nhật phòng trọ thành công!', 'success');
       setShowEditModal(false);
-      fetchRooms();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Lỗi khi cập nhật phòng', 'error');
     } finally {
@@ -222,7 +203,7 @@ export const AdminRooms: React.FC = () => {
 
       {/* Rooms table */}
       {loading ? (
-        <p style={{ color: 'var(--text-muted)' }}>Đang tải danh sách phòng trọ...</p>
+        <TableSkeleton />
       ) : rooms.length === 0 ? (
         <div style={{ padding: '16px', textAlign: 'center', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', color: 'var(--text-muted)' }}>
           Không tìm thấy phòng trọ nào.

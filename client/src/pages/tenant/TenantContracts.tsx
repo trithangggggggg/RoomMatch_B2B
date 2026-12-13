@@ -1,3 +1,5 @@
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch } from '../../components/common/TableControls';
 import React, { useEffect, useState } from "react";
 import { Eye, Star, Users, ChevronLeft, ChevronRight, CheckCircle, XCircle } from "lucide-react";
@@ -11,8 +13,6 @@ import { RoommateManagerModal } from "../../components/contracts/RoommateManager
 export const TenantContracts: React.FC = () => {
   const { showToast } = useAuth();
 
-  const [contracts, setContracts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [tableFilter, setTableFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -61,7 +61,6 @@ export const TenantContracts: React.FC = () => {
     try {
       await api.put(`/v1/contracts/tenant/${contractId}/confirm`);
       showToast("Ký xác nhận hợp đồng thành công!", "success");
-      fetchContracts();
     } catch (err: any) {
       showToast(err.response?.data?.message || "Không thể xác nhận hợp đồng", "error");
     }
@@ -81,26 +80,13 @@ export const TenantContracts: React.FC = () => {
     try {
       await api.put(`/v1/contracts/tenant/${contractId}/reject`, null, { params: { reason } });
       showToast("Đã từ chối dự thảo hợp đồng", "info");
-      fetchContracts();
     } catch (err: any) {
       showToast(err.response?.data?.message || "Không thể từ chối hợp đồng", "error");
     }
   };
 
-  const fetchContracts = async () => {
-    try {
-      const res = await api.get(`/v1/contracts/tenant?size=1000`);
-      setContracts(res.data.content || []);
-    } catch {
-      showToast("Không thể tải danh sách hợp đồng", "error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchContracts();
-  }, []);
+  const { data, isPending: loading } = usePortalQuery<PortalPage<any>>('contracts', `/v1/contracts/tenant?size=1000`);
+  const contracts = data?.content ?? [];
 
   useEffect(() => {
     setCurrentPage(1);
@@ -123,23 +109,12 @@ export const TenantContracts: React.FC = () => {
   const handleReviewSuccess = () => {
     showToast("Đánh giá thành công", "success");
 
-    setContracts((prev) =>
-      prev.map((item) =>
-        item.id === reviewContract.id
-          ? {
-              ...item,
-              reviewed: true,
-            }
-          : item,
-      ),
-    );
-
     setShowReviewModal(false);
     setReviewContract(null);
   };
 
   if (loading) {
-    return <div style={{ padding: "2rem" }}>Đang tải...</div>;
+    return <TableSkeleton />;
   }
 
   return (

@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { Eye, Check, X, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -142,7 +143,7 @@ export const AdminReports: React.FC = () => {
   };
 
   if (loading) {
-    return <div style={{ color: 'var(--text-muted)' }}>Đang tải báo cáo vi phạm...</div>;
+    return <TableSkeleton />;
   }
 
   return (

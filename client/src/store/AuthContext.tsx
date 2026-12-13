@@ -1,3 +1,4 @@
+import { queryClient } from '../apis/queryClient';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../apis/axiosClient';
 import type { User } from '../types';
@@ -163,6 +164,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
          throw new Error('Tài khoản của bạn không có quyền truy cập cổng này.');
       }
 
+      queryClient.clear();
       localStorage.setItem('accessToken', token);
       localStorage.removeItem('refreshToken');
       localStorage.setItem('user', JSON.stringify(userData));
@@ -200,6 +202,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const performLogout = () => {
+    queryClient.clear();
     const refreshToken = localStorage.getItem('refreshToken');
     api.post('/auth/logout', { refreshToken }).catch(() => {});
     localStorage.removeItem('accessToken');

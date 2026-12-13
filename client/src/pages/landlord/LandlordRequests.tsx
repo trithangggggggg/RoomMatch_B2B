@@ -1,3 +1,5 @@
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch, requestStatuses } from '../../components/common/TableControls';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
@@ -37,12 +39,10 @@ export const LandlordRequests: React.FC = () => {
   const { showToast } = useAuth();
   const { startConversationWith } = useChat();
   
-  const [requests, setRequests] = useState<Request[]>([]);
   const [tableFilter, setTableFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
-  const [loading, setLoading] = useState(true);
 
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [selectedRequestId, setSelectedRequestId] = useState<number | null>(null);
@@ -65,22 +65,8 @@ export const LandlordRequests: React.FC = () => {
     await startConversationWith(tenantId, roomId);
   };
 
-  const fetchRequests = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get(`/rental-requests/landlord?size=1000`);
-      setRequests(res.data.content || []);
-    } catch (err) {
-      console.error(err);
-      showToast('Không thể tải danh sách yêu cầu thuê', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchRequests();
-  }, []);
+  const { data, isPending: loading } = usePortalQuery<PortalPage<Request>>('requests', `/rental-requests/landlord?size=1000`);
+  const requests = data?.content ?? [];
 
   useEffect(() => {
     setCurrentPage(1);
@@ -104,7 +90,6 @@ export const LandlordRequests: React.FC = () => {
     try {
       await api.put(`/rental-requests/${id}/status?status=ACCEPTED`);
       showToast('Đã chấp nhận yêu cầu thuê trọ', 'success');
-      fetchRequests();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Thao tác thất bại', 'error');
     }
@@ -128,7 +113,6 @@ export const LandlordRequests: React.FC = () => {
       showToast('Đã từ chối yêu cầu thuê trọ', 'success');
       setRejectModalOpen(false);
       setRejectReason('');
-      fetchRequests();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Thao tác thất bại', 'error');
     } finally {
@@ -149,7 +133,6 @@ export const LandlordRequests: React.FC = () => {
       await api.delete(`/rental-requests/${selectedRequestId}`);
       showToast('Đã xóa lịch hẹn', 'success');
       setDeleteModalOpen(false);
-      fetchRequests();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Không thể xóa lịch hẹn', 'error');
     } finally {
@@ -175,7 +158,7 @@ export const LandlordRequests: React.FC = () => {
 
 
   if (loading) {
-    return <div style={{ color: 'var(--text-muted)' }}>Đang tải yêu cầu thuê phòng...</div>;
+    return <TableSkeleton />;
   }
 
   return (

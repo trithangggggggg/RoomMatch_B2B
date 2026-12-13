@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch } from '../../components/common/TableControls';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
@@ -141,7 +142,7 @@ export const AdminWallet: React.FC = () => {
   };
 
   if (loading && !data) {
-    return <div style={{ padding: '12px', color: 'var(--text-muted)' }}>Đang tải dữ liệu ví cọc...</div>;
+    return <TableSkeleton />;
   }
 
   return (

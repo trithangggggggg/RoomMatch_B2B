@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
@@ -199,7 +200,7 @@ export const LandlordEditRoom: React.FC = () => {
   };
 
   if (loading) {
-    return <div style={{ color: 'var(--text-muted)' }}>Đang tải thông tin phòng trọ...</div>;
+    return <TableSkeleton />;
   }
 
   return (

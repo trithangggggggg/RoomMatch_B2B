@@ -1,3 +1,5 @@
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { roomPoster } from '../../apis/roomMedia';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
@@ -50,11 +52,9 @@ export const TenantRequests: React.FC = () => {
   const [depositStep, setDepositStep] = useState(1);
   const [confirmingDeposit, setConfirmingDeposit] = useState(false);
 
-  const [requests, setRequests] = useState<Request[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
-  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('ALL');
 
   // Modal hủy yêu cầu
@@ -76,7 +76,6 @@ export const TenantRequests: React.FC = () => {
       await api.put(`/rental-requests/${requestId}/tenant-confirm-deposit`);
       showToast("Báo cáo chuyển khoản cọc giữ phòng thành công! Vui lòng chờ Admin phê duyệt.", "success");
       setShowPayDepositModal(false);
-      fetchRequests();
     } catch (err: any) {
       showToast(err.response?.data?.message || "Báo cáo chuyển khoản thất bại", "error");
     } finally {
@@ -84,22 +83,8 @@ export const TenantRequests: React.FC = () => {
     }
   };
 
-  const fetchRequests = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get(`/rental-requests/my-requests?size=1000`);
-      setRequests(res.data.content || []);
-    } catch (err) {
-      console.error(err);
-      showToast('Không thể tải lịch sử yêu cầu', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchRequests();
-  }, []);
+  const { data, isPending: loading } = usePortalQuery<PortalPage<Request>>('requests', `/rental-requests/my-requests?size=1000`);
+  const requests = data?.content ?? [];
 
   useEffect(() => {
     setCurrentPage(1);
@@ -133,7 +118,6 @@ export const TenantRequests: React.FC = () => {
       await api.put(`/rental-requests/${selectedRequestId}/cancel`);
       showToast('Đã hủy yêu cầu thuê phòng', 'success');
       setCancelModalOpen(false);
-      fetchRequests();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Không thể hủy yêu cầu', 'error');
     } finally {
@@ -154,7 +138,6 @@ export const TenantRequests: React.FC = () => {
       await api.delete(`/rental-requests/${selectedRequestId}`);
       showToast('Đã xóa lịch hẹn', 'success');
       setDeleteModalOpen(false);
-      fetchRequests();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Không thể xóa lịch hẹn', 'error');
     } finally {
@@ -193,7 +176,7 @@ export const TenantRequests: React.FC = () => {
 
 
   if (loading) {
-    return <div style={{ color: 'var(--text-muted)' }}>Đang tải lịch sử yêu cầu...</div>;
+    return <TableSkeleton />;
   }
 
   return (

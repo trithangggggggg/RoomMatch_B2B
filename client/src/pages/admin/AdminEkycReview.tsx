@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch } from '../../components/common/TableControls';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
@@ -89,7 +90,7 @@ export const AdminEkycReview: React.FC = () => {
             label="Tất cả hồ sơ" options={{ complete: "Đủ hai mặt CCCD", missing: "Thiếu ảnh CCCD" }} />
 
       {loading ? (
-        <p style={{ color: 'var(--text-muted)' }}>Đang tải danh sách chờ duyệt...</p>
+        <TableSkeleton />
       ) : filteredUsers.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '4rem', backgroundColor: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
           <CheckCircle size={48} color="var(--success)" style={{ margin: '0 auto 1rem' }} />

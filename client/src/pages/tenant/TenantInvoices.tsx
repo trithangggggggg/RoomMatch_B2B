@@ -1,3 +1,5 @@
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch } from '../../components/common/TableControls';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -9,8 +11,6 @@ import Swal from 'sweetalert2';
 
 export const TenantInvoices: React.FC = () => {
   const { showToast } = useAuth();
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [tableFilter, setTableFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -19,21 +19,8 @@ export const TenantInvoices: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const showDetailId = searchParams.get('showDetail');
 
-  const fetchInvoices = async () => {
-    try {
-      setLoading(true);
-      const res = await api.get(`/v1/invoices/tenant?size=1000`);
-      setInvoices(res.data.content || []);
-    } catch (err) {
-      showToast('Không thể tải danh sách hóa đơn', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchInvoices();
-  }, [showToast]);
+  const { data, isPending: loading } = usePortalQuery<PortalPage<any>>('invoices', `/v1/invoices/tenant?size=1000`);
+  const invoices = data?.content ?? [];
 
   useEffect(() => {
     setCurrentPage(1);
@@ -68,7 +55,6 @@ export const TenantInvoices: React.FC = () => {
     try {
       await api.put(`/v1/invoices/${invoiceId}/tenant-confirm`);
       showToast('Đã báo chuyển khoản thành công! Chờ chủ trọ xác nhận.', 'success');
-      fetchInvoices();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Lỗi khi xác nhận', 'error');
     }
@@ -93,7 +79,7 @@ export const TenantInvoices: React.FC = () => {
   };
 
   if (loading) {
-    return <div style={{ padding: '2rem' }}>Đang tải hóa đơn...</div>;
+    return <TableSkeleton />;
   }
 
   return (

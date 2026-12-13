@@ -2,6 +2,17 @@ import { roomMediaUrl, roomPoster } from '../apis/roomMedia';
 import React, { useState, useEffect, useRef } from 'react';
 import './RoomImageSlider.css';
 
+function Slide({ src, alt, width }: { src: string; alt: string; width: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <div className={loaded ? '' : 'skeleton-box'} style={{ width, height: '100%', flexShrink: 0 }}>
+      <img src={src} alt={alt} loading="lazy" decoding="async"
+        onLoad={() => setLoaded(true)} onError={() => setLoaded(true)}
+        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: loaded ? 1 : 0 }} />
+    </div>
+  );
+}
+
 interface RoomImageSliderProps {
   images: any[];
 }
@@ -49,7 +60,8 @@ export const RoomImageSlider: React.FC<RoomImageSliderProps> = ({ images }) => {
 
 
   if (images.length === 1) {
-    return <img src={roomMediaUrl(roomPoster(images[0].imageUrl))} alt="Ảnh phòng" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />;
+    const src = roomMediaUrl(roomPoster(images[0].imageUrl));
+    return <Slide key={src} src={src} alt="Ảnh phòng" width="100%" />;
   }
 
   // Clone ảnh đầu tiên để tạo hiệu ứng cuộn vô hạn mượt mà
@@ -68,11 +80,10 @@ export const RoomImageSlider: React.FC<RoomImageSliderProps> = ({ images }) => {
         }}
       >
         {displayImages.map((img, idx) => (
-          <img 
-            key={`${img.id || 'clone'}-${idx}`} 
+          <Slide key={img.imageUrl + idx}
             src={roomMediaUrl(roomPoster(img.imageUrl))} 
             alt={idx === images.length ? '' : `Ảnh phòng ${idx + 1}`} 
-            style={{ width: `${imgWidth}%`, height: '100%', objectFit: 'cover' }} 
+            width={`${imgWidth}%`}
           />
         ))}
       </div>

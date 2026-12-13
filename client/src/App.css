@@ -135,7 +135,7 @@
 }
 .listing-card:hover { border-color: var(--primary); }
 .listing-link { height: 100%; display: flex; flex-direction: column; color: var(--text-heading); }
-.listing-photo { aspect-ratio: 4/3; overflow: hidden; background: var(--bg-hover); }
+.listing-photo { aspect-ratio: 4/3; overflow: hidden; background-color: var(--bg-hover); }
 .listing-save {
   position: absolute; z-index: 2; right: 12px; top: 12px; display: grid; place-items: center;
   width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-color);
@@ -503,8 +503,7 @@
 .search-page .sticky-toolbar { margin-bottom: 8px; }
 .search-page .sticky-toolbar h1 { font-size: clamp(20px, 1.6vw, 26px); }
 .search-page .active-search-filters:not(:empty) { margin-bottom: 8px; }
-.search-page .listing-photo, .search-page .skeleton-img { aspect-ratio: 16/9; max-height: 165px; }
-.search-page .skeleton-img { width: 100%; height: auto; }
+.search-page .listing-photo { aspect-ratio: 16/9; max-height: 165px; }
 .search-page .listing-copy { padding: 9px 11px; gap: 3px; }
 .search-page .listing-copy strong { font-size: 16px; }
 .search-page .listing-copy h3 { font-size: 14px; line-height: 1.35; margin: 0; }

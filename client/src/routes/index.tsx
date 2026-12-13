@@ -1,3 +1,4 @@
+import { DashboardSkeleton } from '../components/skeleton/DashboardSkeleton';
 import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { PortalLayout } from '../layouts/PortalLayout';
@@ -52,11 +53,7 @@ const AdminRentalRequests = lazy(() => import('../pages/admin/AdminRentalRequest
 const AdminContracts = lazy(() => import('../pages/admin/AdminContracts').then((m) => ({ default: m.AdminContracts })));
 const AdminWallet = lazy(() => import('../pages/admin/AdminWallet').then((m) => ({ default: m.AdminWallet })));
 
-const RouteFallback = () => (
-  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh', color: 'var(--text-muted)' }}>
-    Đang tải trang...
-  </div>
-);
+const RouteFallback = () => <div className="container"><DashboardSkeleton /></div>;
 
 const GuestRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();

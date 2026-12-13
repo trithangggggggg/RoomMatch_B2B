@@ -1,3 +1,5 @@
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch } from '../../components/common/TableControls';
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../store/AuthContext';
@@ -14,8 +16,6 @@ import { useNavigate } from 'react-router-dom';
 export const LandlordContracts: React.FC = () => {
   const { showToast, user } = useAuth();
   const navigate = useNavigate();
-  const [contracts, setContracts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [tableFilter, setTableFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -88,20 +88,8 @@ export const LandlordContracts: React.FC = () => {
   const [showDetailPreview, setShowDetailPreview] = useState(false);
   const [roommateContractId, setRoommateContractId] = useState<number | null>(null);
 
-  const fetchContracts = async () => {
-    try {
-      const res = await api.get(`/v1/contracts/landlord?size=1000`);
-      setContracts(res.data.content || []);
-    } catch (err) {
-      showToast('Không thể tải danh sách hợp đồng', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchContracts();
-  }, [showToast]);
+  const { data, isPending: loading } = usePortalQuery<PortalPage<any>>('contracts', `/v1/contracts/landlord?size=1000`);
+  const contracts = data?.content ?? [];
 
   useEffect(() => {
     setCurrentPage(1);
@@ -208,7 +196,6 @@ export const LandlordContracts: React.FC = () => {
       showToast('Lưu hợp đồng thành công', 'success');
       setShowForm(false);
       setShowPreview(false); 
-      fetchContracts();
     } catch (err: any) {
       console.error('Lỗi khi lưu hợp đồng:', err.response?.data || err);  // ← thêm để debug sau này
       showToast(err.response?.data?.message || 'Lỗi khi lưu hợp đồng', 'error');
@@ -280,7 +267,6 @@ export const LandlordContracts: React.FC = () => {
       showToast('Đã hủy hợp đồng thành công', 'success');
       setShowDetailPreview(false);
       setSelectedContract(null);
-      fetchContracts();
     } catch (err: any) {
       console.error('Lỗi khi hủy hợp đồng:', err);
       showToast(
@@ -309,7 +295,6 @@ export const LandlordContracts: React.FC = () => {
     try {
       await api.delete(`/v1/contracts/${contractId}`);
       showToast('Đã xóa hợp đồng thành công', 'success');
-      fetchContracts();
     } catch (err: any) {
       console.error('Lỗi khi xóa hợp đồng:', err);
       showToast(
@@ -320,7 +305,7 @@ export const LandlordContracts: React.FC = () => {
   };
 
   if (loading) {
-    return <div style={{ padding: '2rem' }}>Đang tải danh sách hợp đồng...</div>;
+    return <TableSkeleton />;
   }
 
   return (

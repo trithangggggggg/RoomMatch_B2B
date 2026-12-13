@@ -1,0 +1,53 @@
+import { queryOptions } from '@tanstack/react-query';
+import api from './axiosClient';
+import { queryKeys } from './queryClient';
+
+interface RoomImage {
+  id: number;
+  imageUrl: string;
+  isCover: boolean;
+}
+
+interface Amenity {
+  id: number;
+  amenityName: string;
+  amenityIcon: string;
+}
+
+interface Room {
+  id: number;
+  landlordId: number;
+  landlordName: string;
+  landlordAvatar?: string;
+  landlordPhone: string;
+  landlordVerified: boolean;
+  roomName: string;
+  address: string;
+  area: number;
+  price: number;
+  description: string;
+  status: string;
+  amenities: Amenity[];
+  images: RoomImage[];
+  ratingAverage: number;
+  ratingCount: number;
+  latitude?: number;
+  longitude?: number;
+  roomType?: string;
+  maxCapacity?: number;
+  floorNumber?: number;
+  depositAmount?: number;
+  electricityPrice?: number;
+  waterPrice?: number;
+  internetPrice?: number;
+  cleaningFee?: number;
+  parkingFee?: number;
+  createdAt: string;
+}
+
+export function roomDetailOptions(id: string | number) {
+  return queryOptions({
+    queryKey: queryKeys.roomDetail(id),
+    queryFn: () => api.get<Room>(`/rooms/${id}`).then(r => r.data),
+  });
+}

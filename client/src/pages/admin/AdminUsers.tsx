@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
+import React, { useState } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { ToggleLeft, ToggleRight, Search, ChevronLeft, ChevronRight, Plus, Edit, Eye, Trash2, X } from 'lucide-react';
 import api from '../../apis/axiosClient';
@@ -17,12 +19,9 @@ interface User {
 export const AdminUsers: React.FC = () => {
   const { user: currentUser, showToast } = useAuth();
 
-  const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
 
   // Modals state
   const [viewUser, setViewUser] = useState<User | null>(null);
@@ -41,32 +40,18 @@ export const AdminUsers: React.FC = () => {
   });
   const [formLoading, setFormLoading] = useState(false);
 
-  const fetchUsers = async () => {
-    setLoading(true);
-    try {
-      let query = `/admin/users?page=${page}&size=10`;
-      if (search) query += `&search=${encodeURIComponent(search)}`;
-      if (roleFilter) query += `&role=${roleFilter}`;
-      
-      const res = await api.get(query);
-      setUsers(res.data.content || []);
-      setTotalPages(res.data.totalPages || 1);
-    } catch (err) {
-      console.error(err);
-      showToast('Không thể tải danh sách tài khoản', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchUsers();
-  }, [page, roleFilter]);
+  const [submittedSearch, setSubmittedSearch] = useState('');
+  let query = `/admin/users?page=${page}&size=10`;
+  if (submittedSearch) query += `&search=${encodeURIComponent(submittedSearch)}`;
+  if (roleFilter) query += `&role=${roleFilter}`;
+  const { data, isPending: loading } = usePortalQuery<PortalPage<User>>('users', query);
+  const users = data?.content ?? [];
+  const totalPages = data?.totalPages || 1;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(0);
-    fetchUsers();
+    setSubmittedSearch(search);
   };
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
@@ -76,7 +61,6 @@ export const AdminUsers: React.FC = () => {
       await api.post('/admin/users', formData);
       showToast('Tạo tài khoản mới thành công!', 'success');
       setShowCreateModal(false);
-      fetchUsers();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Lỗi khi tạo tài khoản', 'error');
     } finally {
@@ -95,7 +79,6 @@ export const AdminUsers: React.FC = () => {
       });
       showToast('Cập nhật tài khoản thành công!', 'success');
       setShowEditModal(false);
-      fetchUsers();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Lỗi khi cập nhật tài khoản', 'error');
     } finally {
@@ -136,7 +119,6 @@ export const AdminUsers: React.FC = () => {
 
     try {
       await api.put(`/admin/users/${user.id}/status?status=${nextStatus}`);
-      setUsers(prev => prev.map(u => u.id === user.id ? { ...u, status: nextStatus } : u));
       showToast(`Đã ${nextStatus === 'LOCKED' ? 'khóa' : 'mở khóa'} tài khoản thành công`, 'success');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Thao tác thất bại', 'error');
@@ -161,7 +143,6 @@ export const AdminUsers: React.FC = () => {
 
     try {
       await api.put(`/admin/users/${user.id}/status?status=SOFT_DELETED`);
-      setUsers(prev => prev.map(u => u.id === user.id ? { ...u, status: 'SOFT_DELETED' } : u));
       showToast('Đã xóa mềm tài khoản', 'success');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Thao tác thất bại', 'error');
@@ -220,7 +201,7 @@ export const AdminUsers: React.FC = () => {
 
       {/* Users table */}
       {loading ? (
-        <p style={{ color: 'var(--text-muted)' }}>Đang tải danh sách thành viên...</p>
+        <TableSkeleton />
       ) : users.length === 0 ? (
         <div style={{ padding: '16px', textAlign: 'center', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', color: 'var(--text-muted)' }}>
           Không tìm thấy tài khoản người dùng nào.

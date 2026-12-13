@@ -35,13 +35,25 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
                               @Param("search") String search,
                               Pageable pageable);
 
-    @Query("SELECT DISTINCT r FROM Room r LEFT JOIN r.amenities a WHERE " +
-            "r.status = 'DISPLAYING' AND (:roomType IS NULL OR r.roomType = :roomType) AND " +
-            "(:search IS NULL OR LOWER(r.address) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR LOWER(r.roomName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))) AND " +
-            "(:priceMin IS NULL OR r.price >= :priceMin) AND " +
-            "(:priceMax IS NULL OR r.price <= :priceMax) AND " +
-            "(:areaMin IS NULL OR r.area >= :areaMin) AND " +
-            "(:areaMax IS NULL OR r.area <= :areaMax) AND " +
+    String TENANT_FILTERS = """
+            r.status = 'DISPLAYING' AND (:roomType IS NULL OR r.roomType = :roomType)
+            AND (CAST(:search AS string) IS NULL
+                OR LOWER(r.address) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))
+                OR LOWER(r.roomName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
+            AND (:priceMin IS NULL OR r.price >= :priceMin)
+            AND (:priceMax IS NULL OR r.price <= :priceMax)
+            AND (:areaMin IS NULL OR r.area >= :areaMin)
+            AND (:areaMax IS NULL OR r.area <= :areaMax)
+            AND (CAST(:minCapacity AS integer) IS NULL OR r.maxCapacity >= :minCapacity)
+            AND (:verifiedOnly = false OR r.landlord.ekycStatus = ra.demo.model.enums.EkycStatus.VERIFIED)
+            AND (CAST(:floorMin AS integer) IS NULL OR r.floorNumber >= :floorMin)
+            AND (CAST(:floorMax AS integer) IS NULL OR r.floorNumber <= :floorMax)
+            AND (CAST(:minRating AS double) IS NULL OR
+                (SELECT COALESCE(AVG(rv.rating), 0.0) FROM Review rv WHERE rv.room.id = r.id) >= :minRating)
+            """;
+
+    @Query("SELECT DISTINCT r FROM Room r LEFT JOIN r.amenities a WHERE " + TENANT_FILTERS +
+            "AND " +
             "(:amenityCount IS NULL OR :amenityCount = 0L OR " +
             "  (SELECT COUNT(DISTINCT am.id) FROM Room rm JOIN rm.amenities am WHERE rm.id = r.id AND am.id IN :amenityIds) = :amenityCount) AND " +
             "(:lat IS NULL OR :lng IS NULL OR :radius IS NULL OR " +
@@ -52,6 +64,11 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
                                     @Param("priceMax") Double priceMax,
                                     @Param("areaMin") Double areaMin,
                                     @Param("areaMax") Double areaMax,
+                                    @Param("minCapacity") Integer minCapacity,
+                                    @Param("verifiedOnly") boolean verifiedOnly,
+                                    @Param("floorMin") Integer floorMin,
+                                    @Param("floorMax") Integer floorMax,
+                                    @Param("minRating") Double minRating,
                                     @Param("amenityIds") Set<Long> amenityIds,
                                     @Param("amenityCount") Long amenityCount,
                                     @Param("lat") Double lat,
@@ -59,18 +76,17 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
                                     @Param("radius") Double radius,
                                     Pageable pageable);
 
-    @Query("SELECT DISTINCT r FROM Room r WHERE " +
-            "r.status = 'DISPLAYING' AND (:roomType IS NULL OR r.roomType = :roomType) AND " +
-            "(:search IS NULL OR LOWER(r.address) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR LOWER(r.roomName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))) AND " +
-            "(:priceMin IS NULL OR r.price >= :priceMin) AND " +
-            "(:priceMax IS NULL OR r.price <= :priceMax) AND " +
-            "(:areaMin IS NULL OR r.area >= :areaMin) AND " +
-            "(:areaMax IS NULL OR r.area <= :areaMax)")
+    @Query("SELECT DISTINCT r FROM Room r WHERE " + TENANT_FILTERS)
     Page<Room> searchRoomsForTenantSimple(@Param("search") String search, @Param("roomType") RoomType roomType,
                                           @Param("priceMin") Double priceMin,
                                           @Param("priceMax") Double priceMax,
                                           @Param("areaMin") Double areaMin,
                                           @Param("areaMax") Double areaMax,
+                                          @Param("minCapacity") Integer minCapacity,
+                                          @Param("verifiedOnly") boolean verifiedOnly,
+                                          @Param("floorMin") Integer floorMin,
+                                          @Param("floorMax") Integer floorMax,
+                                          @Param("minRating") Double minRating,
                                           Pageable pageable);
 }
 

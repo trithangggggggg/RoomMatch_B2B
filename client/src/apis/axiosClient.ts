@@ -1,3 +1,4 @@
+import { invalidateAfterWrite, queryClient } from './queryClient';
 import axios, { type AxiosRequestConfig } from 'axios';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
@@ -44,7 +45,13 @@ api.interceptors.request.use(
 
 // Xử lý refresh token khi response lỗi 401 (hàng đợi single-flight)
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const { method, url } = response.config;
+    if (url && method && ['post', 'put', 'patch', 'delete'].includes(method)) {
+      invalidateAfterWrite(url);
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
 
@@ -87,6 +94,7 @@ api.interceptors.response.use(
           throw new Error('Invalid refresh response');
         } catch (refreshError) {
           processQueue(refreshError, null);
+          queryClient.clear();
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
           localStorage.removeItem('user');

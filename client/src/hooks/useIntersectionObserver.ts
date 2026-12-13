@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 interface UseIntersectionObserverOptions {
+  once?: boolean;
   root?: Element | null;
   rootMargin?: string;
   threshold?: number | number[];
@@ -13,6 +14,7 @@ export function useIntersectionObserver(options: UseIntersectionObserverOptions 
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => {
       setIsIntersecting(entry.isIntersecting);
+      if (entry.isIntersecting && options.once) observer.disconnect();
     }, options);
 
     const currentTarget = targetRef.current;
@@ -25,7 +27,7 @@ export function useIntersectionObserver(options: UseIntersectionObserverOptions 
         observer.unobserve(currentTarget);
       }
     };
-  }, [options.root, options.rootMargin, options.threshold]); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options.once, options.root, options.rootMargin, options.threshold]); // eslint-disable-next-line react-hooks/exhaustive-deps
 
   return { targetRef, isIntersecting };
 }

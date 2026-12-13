@@ -47,7 +47,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
   if (loading) {
     return (
       <div style={{ padding: '6rem 0', textAlign: 'center', color: 'var(--text-muted)' }}>
-        <div className="skeleton-line medium" style={{ width: '200px', height: '20px', margin: '0 auto' }} />
+        <div className="skeleton-box" style={{ width: '200px', height: '20px', margin: '0 auto' }} />
       </div>
     );
   }

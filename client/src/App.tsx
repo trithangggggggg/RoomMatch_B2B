@@ -1,3 +1,5 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './apis/queryClient';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './store/AuthContext';
 import { ChatProvider } from './store/ChatContext';
@@ -12,17 +14,19 @@ import './App.css';
 function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <ChatProvider>
-          <BrowserRouter>
-            <ScrollToTop />
-            <Header />
-            <AppRoutes />
-            <ChatWidget />
-            <Footer />
-          </BrowserRouter>
-        </ChatProvider>
-      </AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <ChatProvider>
+            <BrowserRouter>
+              <ScrollToTop />
+              <Header />
+              <AppRoutes />
+              <ChatWidget />
+              <Footer />
+            </BrowserRouter>
+          </ChatProvider>
+        </AuthProvider>
+      </QueryClientProvider>
     </ErrorBoundary>
   );
 }

@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '../../apis/queryClient';
+import { DashboardSkeleton } from '../../components/skeleton/DashboardSkeleton';
+import { SkeletonBox } from '../../components/skeleton/SkeletonBox';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import api from '../../apis/axiosClient';
@@ -31,23 +34,11 @@ interface Wallet {
 }
 
 function useDashboardData<T>(path: string) {
-  const [data, setData] = useState<T | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    api.get<T>(path, { signal: controller.signal })
-      .then(response => { if (!controller.signal.aborted) setData(response.data); })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    return () => controller.abort();
-  }, [path, attempt]);
-
-  function retry() {
-    setFailed(false);
-    setAttempt(value => value + 1);
-  }
-  return { data, failed, retry };
+  const query = useQuery({
+    queryKey: [...queryKeys.adminDashboard, path],
+    queryFn: ({ signal }) => api.get<T>(path, { signal }).then(r => r.data),
+  });
+  return { data: query.data, failed: query.isError, pending: query.isPending, retry: () => query.refetch() };
 }
 
 const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
@@ -73,6 +64,7 @@ export function AdminDashboard() {
   const wallet = useDashboardData<Wallet>('/admin/wallet?size=1');
   const reports = useDashboardData<{ content: Report[] }>('/admin/reports?size=4');
   const listings = useDashboardData<{ content: Listing[] }>('/admin/rooms?size=5');
+  if (wallet.pending && reports.pending && listings.pending) return <DashboardSkeleton />;
   return <div className="admin-overview">
     <header className="admin-page-heading"><h2>Tổng quan quản trị</h2>
       <div><Link to="/admin/amenities">Thêm tiện ích</Link>
@@ -89,7 +81,7 @@ export function AdminDashboard() {
       <section>
         <header><h3>Ví cọc xem phòng</h3><Link to="/admin/wallet">Chi tiết ví</Link></header>
         {wallet.failed ? <p role="status">Chưa tải được dữ liệu ví cọc. <button onClick={wallet.retry}>Thử lại</button></p>
-          : wallet.data === null ? <p role="status">Đang tải ví cọc…</p>
+          : !wallet.data ? <SkeletonBox height={120} />
           : <>
             <dl className="admin-wallet-totals">
               <div><dt>Tiền cọc đã xác nhận</dt><dd>{currency.format(wallet.data.confirmedAmount)}</dd><Link to="/admin/rental-requests?status=DEPOSIT_CONFIRMED">{wallet.data.confirmedCount} giao dịch đã duyệt</Link></div>
@@ -114,7 +106,7 @@ export function AdminDashboard() {
     <section>
       <header><h3>Tin đăng mới nhất</h3><Link to="/admin/rooms">Quản lý tin đăng</Link></header>
       {listings.failed ? <p>Chưa tải được tin đăng. <button onClick={listings.retry}>Thử lại</button></p>
-        : !listings.data ? <p>Đang tải tin đăng…</p>
+        : !listings.data ? <SkeletonBox height={120} />
         : !listings.data.content.length ? <p>Chưa có tin đăng.</p>
         : <ul className="admin-recent-reports">{listings.data.content.map(room => <li key={room.id}>
           <div><strong>{room.roomName}</strong><p>{room.landlordName} · {currency.format(room.price)}/tháng</p></div>
@@ -125,7 +117,7 @@ export function AdminDashboard() {
     <section>
       <header><h3>Báo cáo vi phạm gần đây</h3><Link to="/admin/reports">Xem tất cả</Link></header>
       {reports.failed ? <p role="status">Chưa tải được báo cáo. <button onClick={reports.retry}>Thử lại</button></p>
-        : !reports.data ? <p role="status">Đang tải báo cáo…</p>
+        : !reports.data ? <SkeletonBox height={120} />
         : reports.data.content.length === 0 ? <p>Chưa có báo cáo vi phạm.</p>
         : <ul className="admin-recent-reports">{reports.data.content.map(report => <li key={report.id}>
           <div><strong>{report.room?.roomName || 'Phòng chưa xác định'}</strong><p>{report.reason}</p></div>

@@ -7,62 +7,27 @@ import { useChat } from '../store/ChatContext';
 import { MapPin, Calendar, ShieldAlert, Star, Phone, User, Send, BadgeCheck, MessageSquare } from 'lucide-react';
 import { AmenityIcon as DynamicIcon } from '../utils/amenityIcons';
 import api from '../apis/axiosClient';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
-import L from 'leaflet';
+import { lazy, Suspense } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { roomDetailOptions } from '../apis/roomDetail';
+import { queryKeys } from '../apis/queryClient';
+import { RoomDetailsSkeleton } from '../components/skeleton/RoomDetailsSkeleton';
+import { SkeletonBox } from '../components/skeleton/SkeletonBox';
+import { useIntersectionObserver } from '../hooks/useIntersectionObserver';
+import type { LocationProps } from '../components/RoomLocationMap';
 
-// Fix leaflet marker icon issue in React
-import icon from 'leaflet/dist/images/marker-icon.png';
-import iconShadow from 'leaflet/dist/images/marker-shadow.png';
-let DefaultIcon = L.icon({
-  iconUrl: icon,
-  shadowUrl: iconShadow,
-  iconSize: [25, 41],
-  iconAnchor: [12, 41]
-});
-L.Marker.prototype.options.icon = DefaultIcon;
+const RoomLocationMap = lazy(() => import('../components/RoomLocationMap'));
 
-interface RoomImage {
-  id: number;
-  imageUrl: string;
-  isCover: boolean;
-}
-
-interface Amenity {
-  id: number;
-  amenityName: string;
-  amenityIcon: string;
-}
-
-interface Room {
-  id: number;
-  landlordId: number;
-  landlordName: string;
-  landlordAvatar?: string;
-  landlordPhone: string;
-  landlordVerified: boolean;
-  roomName: string;
-  address: string;
-  area: number;
-  price: number;
-  description: string;
-  status: string;
-  amenities: Amenity[];
-  images: RoomImage[];
-  ratingAverage: number;
-  ratingCount: number;
-  latitude?: number;
-  longitude?: number;
-  roomType?: string;
-  maxCapacity?: number;
-  floorNumber?: number;
-  depositAmount?: number;
-  electricityPrice?: number;
-  waterPrice?: number;
-  internetPrice?: number;
-  cleaningFee?: number;
-  parkingFee?: number;
-  createdAt: string;
+function DeferredMap(props: LocationProps) {
+  const { targetRef, isIntersecting } = useIntersectionObserver({ rootMargin: '200px', once: true });
+  const placeholder = <SkeletonBox height={350} />;
+  return (
+    <div ref={targetRef} style={{ height: 350 }}>
+      {isIntersecting
+        ? <Suspense fallback={placeholder}><RoomLocationMap {...props} /></Suspense>
+        : placeholder}
+    </div>
+  );
 }
 
 interface Review {
@@ -79,15 +44,32 @@ interface Review {
 }
 
 export const RoomDetails: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const { user, showToast } = useAuth();
   const { startConversationWith } = useChat();
   const navigate = useNavigate();
 
-  const [room, setRoom] = useState<Room | null>(null);
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [activeImage, setActiveImage] = useState<string>('');
-  const [loading, setLoading] = useState(true);
+  const roomQuery = useQuery(roomDetailOptions(id));
+  const room = roomQuery.data;
+  const reviewsQuery = useQuery({
+    queryKey: queryKeys.roomReviews(id),
+    queryFn: () => api.get<Review[]>(`/reviews/room/${id}`).then(r => r.data),
+  });
+  const reviews = reviewsQuery.data ?? [];
+  const { data: contracts } = useQuery({
+    queryKey: ['portal', 'contracts', user?.id, 'review'],
+    enabled: user?.role === 'TENANT',
+    queryFn: async ({ signal }) => {
+      type Contract = { id: number; roomId: number; status: string; reviewed: boolean };
+      return (await api.get<{ content: Contract[] }>('/v1/contracts/tenant?size=100', { signal })).data.content;
+    },
+  });
+  const eligibleContractId = user?.role === 'TENANT' && contracts?.find(c =>
+    c.roomId === Number(id) && ['TERMINATED', 'EXPIRED'].includes(c.status) && !c.reviewed
+  )?.id;
+  const [selection, setSelection] = useState<{ id: string; url: string }>();
+  const cover = room?.images?.find(img => img.isCover) ?? room?.images?.[0];
+  const activeImage = selection?.id === id ? selection.url : cover ? roomMediaUrl(cover.imageUrl) : '';
 
   // Modal Đặt phòng
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
@@ -104,47 +86,12 @@ export const RoomDetails: React.FC = () => {
   const [newRating, setNewRating] = useState(5);
   const [newComment, setNewComment] = useState('');
   const [reviewLoading, setReviewLoading] = useState(false);
-  const [hasRented, setHasRented] = useState(false);
-  const [hasReviewed, setHasReviewed] = useState(false);
-  const [eligibleContractId, setEligibleContractId] = useState<number | null>(null);
-
-  const fetchRoomDetails = async () => {
-    try {
-      const roomRes = await api.get(`/rooms/${id}`);
-      setRoom(roomRes.data);
-
-
-      const coverImg = roomRes.data.images?.find((img: RoomImage) => img.isCover) || roomRes.data.images?.[0];
-      setActiveImage(coverImg ? roomMediaUrl(coverImg.imageUrl) : '');
-
-      const reviewsRes = await api.get(`/reviews/room/${id}`);
-      setReviews(reviewsRes.data);
-
-      // Kiểm tra quyền đánh giá
-      if (user && user.role === 'TENANT') {
-        // Kiểm tra xem có hợp đồng nào kết thúc hoặc hết hạn cho phòng này và chưa được đánh giá không
-        const contractsRes = await api.get('/v1/contracts/tenant?size=100');
-        const eligibleContract = contractsRes.data.content?.find(
-          (c: any) => c.roomId === Number(id) &&
-            (c.status === 'TERMINATED' || c.status === 'EXPIRED') &&
-            !c.reviewed
-        );
-        setHasRented(!!eligibleContract);
-        setHasReviewed(!eligibleContract);
-        setEligibleContractId(eligibleContract ? eligibleContract.id : null);
-      }
-
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Không thể tải chi tiết phòng', 'error');
-      navigate('/rooms');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchRoomDetails();
-  }, [id, user]);
+    if (roomQuery.isError && !room) {
+      showToast('Không thể tải chi tiết phòng', 'error');
+      navigate('/rooms', { replace: true });
+    }
+  }, [roomQuery.isError, room, navigate, showToast]);
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -207,8 +154,6 @@ export const RoomDetails: React.FC = () => {
       });
       showToast('Gửi đánh giá thành công!', 'success');
       setNewComment('');
-      // Tải lại chi tiết
-      fetchRoomDetails();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Đánh giá thất bại', 'error');
     } finally {
@@ -218,38 +163,7 @@ export const RoomDetails: React.FC = () => {
 
   const formatPrice = (p: number) => p.toLocaleString('vi-VN') + ' đ/tháng';
 
-  if (loading) {
-    return (
-      <div className="container">
-        <div className="breadcrumb">
-          <Link to="/">Trang chủ</Link>
-          <span className="separator">/</span>
-          <Link to="/rooms">Phòng trọ</Link>
-          <span className="separator">/</span>
-          <span className="current">Đang tải...</span>
-        </div>
-        <div className="detail-layout" style={{ marginTop: '1rem' }}>
-          <div className="detail-main">
-            <div className="skeleton-card" style={{ height: '460px' }}>
-              <div className="skeleton-img" style={{ height: '100%' }} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div className="skeleton-line short" style={{ height: '24px' }} />
-              <div className="skeleton-line medium" style={{ height: '32px' }} />
-              <div className="skeleton-line full" />
-              <div className="skeleton-line full" />
-            </div>
-          </div>
-          <div>
-            <div className="skeleton-card" style={{ padding: '1.5rem' }}>
-              <div className="skeleton-line full" style={{ height: '44px', marginBottom: '0.75rem' }} />
-              <div className="skeleton-line full" style={{ height: '44px' }} />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (roomQuery.isPending) return <RoomDetailsSkeleton />;
 
   if (!room) return null;
 
@@ -281,7 +195,7 @@ export const RoomDetails: React.FC = () => {
                 return (
                   <button key={img.id} type="button" className={`gallery-thumb media-thumb ${activeImage === imgUrl ? 'active' : ''}`}
                     aria-label={`Xem ${isRoomVideo(imgUrl) ? 'video' : 'ảnh'} ${img.id}`} aria-pressed={activeImage === imgUrl}
-                    onClick={() => setActiveImage(imgUrl)}>
+                    onClick={() => setSelection({ id, url: imgUrl })}>
                     <img src={roomPoster(imgUrl)} alt="" />
                     {isRoomVideo(imgUrl) && <span aria-hidden="true">▶ Video</span>}
                   </button>
@@ -368,22 +282,8 @@ export const RoomDetails: React.FC = () => {
             <div>
               <h3 style={{ marginBottom: '0.625rem' }}>Vị trí trên bản đồ</h3>
               <div style={{ height: '350px', width: '100%', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', marginBottom: '1.5rem' }}>
-                <MapContainer
-                  center={[room.latitude, room.longitude]}
-                  zoom={15}
-                  style={{ height: '100%', width: '100%', zIndex: 1 }}
-                >
-                  <TileLayer
-                    url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  />
-                  <Marker position={[room.latitude, room.longitude]}>
-                    <Popup>
-                      <strong>{room.roomName}</strong><br />
-                      {room.address}
-                    </Popup>
-                  </Marker>
-                </MapContainer>
+                <DeferredMap key={id} latitude={room.latitude} longitude={room.longitude}
+                  roomName={room.roomName} address={room.address} />
               </div>
             </div>
           )}
@@ -412,7 +312,7 @@ export const RoomDetails: React.FC = () => {
             </h3>
 
             {/* Review Input for Rented Tenant */}
-            {hasRented && !hasReviewed && (
+            {eligibleContractId && (
               <form onSubmit={handleReviewSubmit} style={{
                 backgroundColor: 'var(--bg-app)',
                 border: '1px solid var(--border-color)',
@@ -457,7 +357,9 @@ export const RoomDetails: React.FC = () => {
               </form>
             )}
 
-            {reviews.length === 0 ? (
+            {reviewsQuery.isPending ? <SkeletonBox height={96} /> :
+              reviewsQuery.isError && !reviewsQuery.data ? <button onClick={() => reviewsQuery.refetch()}>Thử tải lại đánh giá</button> :
+              reviews.length === 0 ? (
               <div className="empty-state" style={{ padding: '2rem' }}>
                 <p>Chưa có đánh giá nào cho phòng trọ này.</p>
               </div>

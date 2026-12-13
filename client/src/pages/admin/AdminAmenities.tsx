@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch } from '../../components/common/TableControls';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
@@ -254,7 +255,7 @@ export const AdminAmenities: React.FC = () => {
             label="Tất cả biểu tượng" options={{ with: "Có biểu tượng", without: "Chưa có biểu tượng" }} />
 
           {loading ? (
-            <p style={{ color: 'var(--text-muted)' }}>Đang tải danh mục tiện nghi...</p>
+            <TableSkeleton />
           ) : filteredAmenities.length === 0 ? (
             <div style={{ padding: '16px', textAlign: 'center', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', color: 'var(--text-muted)' }}>
               Chưa có danh mục tiện ích nào được tạo hoặc không tìm thấy kết quả.

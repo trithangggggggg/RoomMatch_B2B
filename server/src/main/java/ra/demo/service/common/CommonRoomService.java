@@ -10,6 +10,8 @@ import java.util.Set;
 
 public interface CommonRoomService {
     RoomResponse getRoomDetails(Long id);
-    Page<RoomResponse> searchRooms(String search, RoomType roomType, Double priceMin, Double priceMax, Double areaMin, Double areaMax, Set<Long> amenityIds, Double lat, Double lng, Double radius, Pageable pageable);
+    Page<RoomResponse> searchRooms(String search, RoomType roomType, Double priceMin, Double priceMax, Double areaMin, Double areaMax,
+            Integer minCapacity, Boolean verifiedOnly, Integer floorMin, Integer floorMax, Double minRating,
+            Set<Long> amenityIds, Double lat, Double lng, Double radius, Pageable pageable);
     RoomResponse mapToRoomResponse(Room room);
 }

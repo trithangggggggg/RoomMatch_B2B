@@ -1,36 +1,13 @@
-import { BACKEND_ORIGIN } from '../apis/axiosClient';
-import { roomPoster } from '../apis/roomMedia';
-import React, { useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
+import { Circle, MapContainer, Marker, Popup, useMap } from 'react-leaflet';
 import { Link } from 'react-router-dom';
-import { MapPin } from 'lucide-react';
-
-// Custom Map Marker Icon for Rooms
-const roomIconHtml = `
-  <div style="background-color: var(--primary); color: white; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-  </div>
-`;
-
-const roomIcon = L.divIcon({
-  html: roomIconHtml,
-  className: 'custom-room-icon',
-  iconSize: [30, 30],
-  iconAnchor: [15, 30],
-  popupAnchor: [0, -30]
-});
-
-// Fix default icon for the search center marker
-import icon from 'leaflet/dist/images/marker-icon.png';
-import iconShadow from 'leaflet/dist/images/marker-shadow.png';
-let DefaultIcon = L.icon({
-  iconUrl: icon,
-  shadowUrl: iconShadow,
-  iconSize: [25, 41],
-  iconAnchor: [12, 41]
-});
+import { Crosshair, ExternalLink, MapPin } from 'lucide-react';
+import { roomMediaUrl, roomPoster } from '../apis/roomMedia';
+import {
+  CartoTiles, formatShortPrice, getGoogleMapsViewUrl, isInVietnam,
+  MAP_ZOOM_CONFIG, mapOptions, MapResizeHandler,
+} from './map/mapConfig';
 
 interface RoomMapDisplayProps {
   rooms: any[];
@@ -40,137 +17,136 @@ interface RoomMapDisplayProps {
   onCenterChange?: (lat: number, lng: number) => void;
 }
 
-// Component to handle map center changes
-const MapEffect = ({ centerLat, centerLng, onCenterChange }: any) => {
+interface MapRoom {
+  id: number;
+  latitude: number;
+  longitude: number;
+  price: number;
+  roomName: string;
+  address: string;
+  images?: { imageUrl: string; isCover: boolean }[];
+}
+
+const centerIcon = L.divIcon({
+  className: 'rm-search-center-dot',
+  iconSize: [16, 16],
+  iconAnchor: [8, 8],
+});
+
+function moved(center: L.LatLng, lat: number, lng: number) {
+  return Math.abs(center.lat - lat) > 0.0005 || Math.abs(center.lng - lng) > 0.0005;
+}
+
+function MapEffect({ centerLat, centerLng, onCenterChange }: Omit<RoomMapDisplayProps, 'rooms' | 'radius'>) {
   const map = useMap();
+  const reportCenter = useEffectEvent(() => {
+    const center = map.getCenter();
+    if (moved(center, centerLat, centerLng)) onCenterChange?.(center.lat, center.lng);
+  });
 
   useEffect(() => {
-    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
-    observer.observe(map.getContainer());
-    return () => observer.disconnect();
-  }, [map]);
-  
-  useEffect(() => {
-    map.setView([centerLat, centerLng], map.getZoom());
-  }, [centerLat, centerLng, map]);
-
-  useEffect(() => {
-    if (onCenterChange) {
-      const onMoveEnd = () => {
-        const center = map.getCenter();
-        onCenterChange(center.lat, center.lng);
-      };
-      map.on('moveend', onMoveEnd);
-      return () => {
-        map.off('moveend', onMoveEnd);
-      };
+    if (moved(map.getCenter(), centerLat, centerLng)) {
+      map.setView([centerLat, centerLng], map.getZoom(), { animate: true });
     }
-  }, [map, onCenterChange]);
 
+    // Only user drags should trigger a search. Ignore popup auto-pan, resize and setView.
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      timer = setTimeout(() => reportCenter(), 300);
+    };
+    const cancel = () => {
+      clearTimeout(timer);
+      map.off('moveend', schedule);
+    };
+    // Wait for inertia to finish before reading the final center.
+    const afterDrag = () => map.once('moveend', schedule);
+    map.on('dragstart', cancel);
+    map.on('dragend', afterDrag);
+    return () => {
+      cancel();
+      map.off('dragstart', cancel);
+      map.off('dragend', afterDrag);
+    };
+  }, [map, centerLat, centerLng]);
   return null;
-};
+}
+
+function RoomMarker({ room }: { room: MapRoom }) {
+  const [selected, setSelected] = useState(false);
+  const icon = useMemo(() => L.divIcon({
+    className: 'rm-price-marker',
+    html: `<span class="rm-price-pill${selected ? ' is-active' : ''}">${formatShortPrice(Number(room.price))}</span>`,
+    iconSize: [64, 30],
+    iconAnchor: [32, 34],
+    popupAnchor: [0, -32],
+  }), [room.price, selected]);
+  const cover = room.images?.find(image => image.isCover) ?? room.images?.[0];
+  return (
+    <Marker
+      position={[room.latitude, room.longitude]}
+      title={`${room.roomName} · ${formatShortPrice(room.price)}`}
+      icon={icon}
+      riseOnHover
+      riseOffset={1500}
+      zIndexOffset={selected ? 2000 : 0}
+      eventHandlers={{ popupopen: () => setSelected(true), popupclose: () => setSelected(false) }}
+    >
+      <Popup className="rm-map-popup" minWidth={244} maxWidth={244} autoPanPadding={[12, 14]}>
+        <div className="rm-popup-cover">
+          {cover?.imageUrl
+            ? <img src={roomMediaUrl(roomPoster(cover.imageUrl))} alt={room.roomName} decoding="async" />
+            : <MapPin size={32} />}
+          <strong>{room.price.toLocaleString('vi-VN')} đ/tháng</strong>
+        </div>
+        <div className="rm-popup-body">
+          <strong>{room.roomName}</strong>
+          <div className="rm-popup-address">
+            <MapPin size={14} /><span title={room.address}>{room.address}</span>
+          </div>
+          <div className="rm-popup-actions">
+            <Link className="rm-primary" to={`/rooms/${room.id}`}>Xem chi tiết</Link>
+            <a href={getGoogleMapsViewUrl(room.latitude, room.longitude)} target="_blank" rel="noopener noreferrer">
+              Google Maps <ExternalLink size={13} />
+            </a>
+          </div>
+        </div>
+      </Popup>
+    </Marker>
+  );
+}
 
 export const RoomMapDisplay: React.FC<RoomMapDisplayProps> = ({ rooms, centerLat, centerLng, radius, onCenterChange }) => {
-  
-  const formatPrice = (price: number) => {
-    if (price >= 1000000) {
-      return (price / 1000000).toFixed(1).replace('.0', '') + ' triệu';
-    }
-    return price.toLocaleString('vi-VN') + 'đ';
-  };
+  const mapRef = useRef<L.Map>(null);
+  const center: L.LatLngTuple = [centerLat, centerLng];
+  const validRooms: MapRoom[] = rooms.filter(room => isInVietnam(room.latitude, room.longitude));
 
-  const getImageUrl = (url: string) => {
-    if (!url) return '';
-    if (url.startsWith('http')) return url;
-    return `${BACKEND_ORIGIN}${url}`;
-  };
+  function recenter() {
+    const map = mapRef.current;
+    if (!map) return;
+    map.closePopup();
+    map.flyTo(center, MAP_ZOOM_CONFIG.search.default, {
+      animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      duration: 0.5,
+    });
+  }
 
   return (
-    <div style={{ height: '100%', width: '100%', borderRadius: '12px', overflow: 'hidden', position: 'relative' }}>
-      <MapContainer 
-        center={[centerLat, centerLng]} 
-        zoom={13} 
-        style={{ height: '100%', width: '100%', zIndex: 1 }}
-      >
-        <TileLayer
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        />
-        
+    <div className="rm-map-shell">
+      <MapContainer ref={mapRef} center={center} {...mapOptions('search')}>
+        <CartoTiles />
+        <MapResizeHandler />
         <MapEffect centerLat={centerLat} centerLng={centerLng} onCenterChange={onCenterChange} />
-
-        {/* User Search Center Marker */}
-        <Marker position={[centerLat, centerLng]} icon={DefaultIcon} zIndexOffset={1000}>
-          <Popup>
-            <div style={{ textAlign: 'center' }}>
-              <strong>Vị trí tìm kiếm</strong>
-              <div style={{ color: 'var(--text-muted)' }}>Bán kính {radius}km</div>
-            </div>
-          </Popup>
-        </Marker>
-
-        {rooms.map(room => {
-          if (!room.latitude || !room.longitude) return null;
-          
-          const coverImage = room.images?.find((img: any) => img.isCover)?.imageUrl || room.images?.[0]?.imageUrl;
-          
-          return (
-            <Marker 
-              key={room.id} 
-              position={[room.latitude, room.longitude]}
-              icon={roomIcon}
-            >
-              <Popup className="room-popup">
-                <div style={{ width: '220px' }}>
-                  {coverImage ? (
-                    <img 
-                      src={getImageUrl(roomPoster(coverImage))} 
-                      alt={room.roomName} 
-                      style={{ width: '100%', height: '120px', objectFit: 'cover', borderRadius: '8px 8px 0 0', margin: '-14px -20px 10px -20px', maxWidth: 'calc(100% + 40px)' }}
-                    />
-                  ) : (
-                    <div style={{ width: '100%', height: '120px', backgroundColor: '#e2e8f0', borderRadius: '8px 8px 0 0', margin: '-14px -20px 10px -20px', maxWidth: 'calc(100% + 40px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <span style={{ color: '#94a3b8' }}>No Image</span>
-                    </div>
-                  )}
-                  
-                  <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '1rem', lineHeight: '1.4' }}>
-                    <Link to={`/rooms/${room.id}`} style={{ color: 'var(--text-heading)', textDecoration: 'none' }}>
-                      {room.roomName}
-                    </Link>
-                  </h4>
-                  
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary)', fontWeight: 'bold', fontSize: '1.1rem', marginBottom: '0.5rem' }}>
-                    {formatPrice(room.price)}/tháng
-                  </div>
-                  
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                    <MapPin size={12} />
-                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.address}</span>
-                  </div>
-                </div>
-              </Popup>
-            </Marker>
-          );
-        })}
+        <Circle center={center} radius={radius * 1000} interactive={false}
+          pathOptions={{ color: 'var(--primary)', fillOpacity: 0.08, weight: 1.5, dashArray: '6 6' }} />
+        <Marker position={center} icon={centerIcon} interactive={false} keyboard={false} />
+        {validRooms.map(room => <RoomMarker key={room.id} room={room} />)}
       </MapContainer>
-      
-      {/* Target icon overlaid on map to indicate drag center */}
-      <div style={{
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
-        pointerEvents: 'none',
-        zIndex: 2,
-        opacity: 0.5,
-        display: onCenterChange ? 'block' : 'none'
-      }}>
-        <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="20" cy="20" r="2" fill="var(--primary)" />
-          <circle cx="20" cy="20" r="15" fill="none" stroke="var(--primary)" strokeWidth="1" strokeDasharray="4 4" />
-          <path d="M20 0 L20 10 M20 30 L20 40 M0 20 L10 20 M30 20 L40 20" stroke="var(--primary)" strokeWidth="1" />
-        </svg>
+      <span className="rm-map-zoom-badge">{validRooms.length} phòng trong bán kính {radius} km</span>
+      <div className="rm-map-floating-actions">
+        <button type="button" onClick={recenter}><Crosshair size={15} /> Về tâm tìm kiếm</button>
+        <a className="rm-primary" href={getGoogleMapsViewUrl(centerLat, centerLng)} target="_blank" rel="noopener noreferrer">
+          <ExternalLink size={15} /> Mở khu vực trên Google Maps
+        </a>
       </div>
     </div>
   );

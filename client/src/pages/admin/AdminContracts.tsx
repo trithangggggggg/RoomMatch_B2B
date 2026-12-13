@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { Eye, ChevronLeft, ChevronRight, X, Search } from 'lucide-react';
@@ -154,7 +155,7 @@ export const AdminContracts: React.FC = () => {
       </div>
 
       {loading ? (
-        <div style={{ color: 'var(--text-muted)' }}>Đang tải danh sách hợp đồng...</div>
+        <TableSkeleton />
       ) : filteredContracts.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon">📄</div>

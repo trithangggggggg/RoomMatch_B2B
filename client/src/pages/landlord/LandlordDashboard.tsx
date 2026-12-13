@@ -1,9 +1,10 @@
+import { DashboardSkeleton } from '../../components/skeleton/DashboardSkeleton';
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { LandlordVerificationNotice } from '../../components/LandlordVerificationNotice';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { Home, ChevronRight, Inbox, Activity, Download } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../../apis/axiosClient';
 import Swal from 'sweetalert2';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import {
@@ -45,12 +46,16 @@ export const LandlordDashboard: React.FC = () => {
   const { user, showToast } = useAuth();
   const navigate = useNavigate();
   
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [pendingCount, setPendingCount] = useState(0);
-  const [requests, setRequests] = useState<Request[]>([]);
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [revenueStats, setRevenueStats] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const listings = usePortalQuery<PortalPage<Room>>('rooms', '/rooms/my-listings?size=100');
+  const pending = usePortalQuery<PortalPage<Request>>('requests', '/rental-requests/landlord?size=5&status=PENDING');
+  const billing = usePortalQuery<PortalPage<Invoice>>('invoices', '/v1/invoices/landlord?size=100');
+  const revenue = usePortalQuery<{ monthlyBreakdown: any[] }>('invoices', '/v1/invoices/landlord/revenue-stats');
+  const rooms = listings.data?.content ?? [];
+  const requests = pending.data?.content ?? [];
+  const pendingCount = pending.data?.totalElements ?? 0;
+  const invoices = billing.data?.content ?? [];
+  const revenueStats = revenue.data?.monthlyBreakdown ?? [];
+  const loading = listings.isPending || pending.isPending || billing.isPending || revenue.isPending;
 
   const handleCreateRoomClick = () => {
     if (user?.ekycStatus !== 'VERIFIED') {
@@ -62,34 +67,6 @@ export const LandlordDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        const roomsRes = await api.get('/rooms/my-listings?size=100');
-        setRooms(roomsRes.data.content || []);
-
-        const reqRes = await api.get('/rental-requests/landlord?size=5&status=PENDING');
-        setRequests(reqRes.data.content || []);
-        setPendingCount(reqRes.data.totalElements || 0);
-
-        try {
-          const invoicesRes = await api.get('/v1/invoices/landlord?size=100');
-          setInvoices(invoicesRes.data.content || []);
-          const statsRes = await api.get('/v1/invoices/landlord/revenue-stats');
-          if (statsRes.data && statsRes.data.monthlyBreakdown) {
-            setRevenueStats(statsRes.data.monthlyBreakdown);
-          }
-        } catch (invoiceErr) {
-          console.error("Failed to load invoices", invoiceErr);
-        }
-      } catch (err) {
-        console.error(err);
-        showToast('Không thể tải số liệu thống kê', 'error');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchDashboardData();
-
     // Check onboarding guide
     if (!localStorage.getItem('landlordHasSeenGuide')) {
       showOnboardingGuide();
@@ -183,26 +160,7 @@ export const LandlordDashboard: React.FC = () => {
   const reviewCount = safeRooms.reduce((n, room) => n + (room.ratingCount || 0), 0);
   const averageRating = reviewCount ? safeRooms.reduce((n, room) => n + (room.ratingAverage || 0) * (room.ratingCount || 0), 0) / reviewCount : 0;
 
-  if (loading) {
-    return (
-      <div>
-        <div className="portal-title-row">
-          <div className="skeleton-line" style={{ width: '280px', height: '28px' }} />
-        </div>
-        <div className="stats-grid">
-          {[1, 2, 3, 4].map(i => (
-            <div key={i} className="stat-card">
-              <div className="skeleton" style={{ width: '44px', height: '44px', borderRadius: 'var(--radius-md)' }} />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem', flex: 1 }}>
-                <div className="skeleton-line short" style={{ height: '20px' }} />
-                <div className="skeleton-line medium" style={{ height: '14px' }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <DashboardSkeleton />;
 
   return (
     <div className="landlord-dashboard animate-fadeIn">

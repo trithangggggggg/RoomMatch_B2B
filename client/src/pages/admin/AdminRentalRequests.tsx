@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { Search, ChevronLeft, ChevronRight, Eye, X, ClipboardList, CheckCircle } from 'lucide-react';
@@ -175,7 +176,7 @@ export const AdminRentalRequests: React.FC = () => {
       </div>
 
       {loading ? (
-        <p style={{ color: 'var(--text-muted)' }}>Đang tải danh sách yêu cầu thuê...</p>
+        <TableSkeleton />
       ) : requests.length === 0 ? (
         <div style={{ padding: '16px', textAlign: 'center', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', color: 'var(--text-muted)' }}>
           Không tìm thấy yêu cầu thuê nào.

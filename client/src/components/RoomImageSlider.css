@@ -12,3 +12,9 @@
   height: 100%;
   will-change: transform;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .listing-photo img, .room-image-slider-track img, .card-img-container img {
+    transition: opacity 0.25s ease;
+  }
+}

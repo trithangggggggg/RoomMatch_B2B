@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
 import { useChat } from '../../store/ChatContext';
@@ -10,8 +12,6 @@ import Swal from 'sweetalert2';
 export const LandlordInvoices: React.FC = () => {
   const { showToast } = useAuth();
   const { sendMessage, startConversationWith } = useChat();
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [contracts, setContracts] = useState<any[]>([]);
@@ -37,21 +37,8 @@ export const LandlordInvoices: React.FC = () => {
     additionalFee: ''
   });
 
-  const fetchInvoices = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await api.get(`/v1/invoices/landlord?size=1000`);
-      setInvoices(res.data.content || []);
-    } catch (err) {
-      showToast('Không thể tải danh sách hóa đơn', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [showToast]);
-
-  useEffect(() => {
-    fetchInvoices();
-  }, [fetchInvoices]);
+  const { data, isPending: loading } = usePortalQuery<PortalPage<any>>('invoices', `/v1/invoices/landlord?size=1000`);
+  const invoices = data?.content ?? [];
 
   useEffect(() => {
     setCurrentPage(1);
@@ -149,7 +136,6 @@ export const LandlordInvoices: React.FC = () => {
         showToast('Chốt điện nước thành công', 'success');
       }
       setShowForm(false);
-      fetchInvoices();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Lỗi khi lưu hóa đơn', 'error');
     } finally {
@@ -173,7 +159,6 @@ export const LandlordInvoices: React.FC = () => {
     try {
       await api.delete(`/v1/invoices/landlord/${id}`);
       showToast('Đã xóa hóa đơn', 'success');
-      fetchInvoices();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Lỗi khi xóa hóa đơn', 'error');
     }
@@ -212,7 +197,6 @@ export const LandlordInvoices: React.FC = () => {
     try {
       await api.put(`/v1/invoices/${invoiceId}/pay`);
       showToast('Xác nhận thanh toán thành công!', 'success');
-      fetchInvoices();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Lỗi khi xác nhận', 'error');
     }
@@ -421,7 +405,7 @@ export const LandlordInvoices: React.FC = () => {
       )}
 
       {loading ? (
-        <div style={{ padding: '2rem' }}>Đang tải danh sách hóa đơn...</div>
+        <TableSkeleton />
       ) : filteredInvoices.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon">💰</div>

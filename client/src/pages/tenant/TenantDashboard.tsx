@@ -1,10 +1,11 @@
+import { DashboardSkeleton } from '../../components/skeleton/DashboardSkeleton';
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSearch, TablePager, useTablePage, requestStatuses } from '../../components/common/TableControls';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { RoomImageSlider } from '../../components/RoomImageSlider';
 import { Heart, Search, Calendar, ChevronRight, MapPin, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import api from '../../apis/axiosClient';
 import Swal from 'sweetalert2';
 
 interface Request {
@@ -31,28 +32,13 @@ interface Room {
 
 export const TenantDashboard: React.FC = () => {
   const { user } = useAuth();
-  const [requests, setRequests] = useState<Request[]>([]);
-  const [recommendedRooms, setRecommendedRooms] = useState<Room[]>([]);
-  const [loading, setLoading] = useState(true);
+  const recent = usePortalQuery<PortalPage<Request>>('requests', '/rental-requests/my-requests?size=5');
+  const suggested = usePortalQuery<PortalPage<Room>>('rooms', '/rooms?size=3');
+  const requests = recent.data?.content ?? [];
+  const recommendedRooms = suggested.data?.content ?? [];
+  const loading = recent.isPending || suggested.isPending;
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        // Lấy yêu cầu thuê phòng gần đây
-        const reqRes = await api.get('/rental-requests/my-requests?size=5');
-        setRequests(reqRes.data.content || []);
-
-        // Lấy danh sách phòng gợi ý
-        const roomsRes = await api.get('/rooms/search?size=3');
-        setRecommendedRooms(roomsRes.data.content || []);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchDashboardData();
-
     // Check onboarding guide
     if (!localStorage.getItem('tenantHasSeenGuide')) {
       showOnboardingGuide();
@@ -105,14 +91,7 @@ export const TenantDashboard: React.FC = () => {
       (value || '').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
   const pagination = useTablePage(filtered, 3);
 
-  if (loading) {
-    return (
-      <div className="animate-fadeIn">
-        <div className="skeleton-line" style={{ width: '300px', height: '32px', marginBottom: '2rem' }} />
-        <div className="skeleton" style={{ width: '100%', height: '200px', borderRadius: 'var(--radius-lg)', marginBottom: '2rem' }} />
-      </div>
-    );
-  }
+  if (loading) return <DashboardSkeleton />;
 
   return (
     <div className="animate-fadeIn" style={{ maxWidth: '1000px', margin: '0 auto' }}>

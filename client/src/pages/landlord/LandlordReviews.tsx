@@ -1,3 +1,4 @@
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { Star, Send, ChevronDown, ChevronUp, MessageCircle } from 'lucide-react';
@@ -109,7 +110,7 @@ export const LandlordReviews: React.FC = () => {
   };
 
   if (loading) {
-    return <div style={{ color: 'var(--text-muted)' }}>Đang tải danh sách phòng...</div>;
+    return <TableSkeleton />;
   }
 
   return (
@@ -194,7 +195,7 @@ export const LandlordReviews: React.FC = () => {
                 {isExpanded && (
                   <div style={{ padding: '1.5rem', borderTop: '1px solid var(--border-color)', backgroundColor: 'var(--bg-app)' }}>
                     {isLoading ? (
-                      <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '1rem' }}>Đang tải đánh giá...</div>
+                      <TableSkeleton />
                     ) : !roomReviews || roomReviews.length === 0 ? (
                       <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
                         <MessageCircle size={32} style={{ opacity: 0.5 }} />

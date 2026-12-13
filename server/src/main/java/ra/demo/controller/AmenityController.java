@@ -22,7 +22,7 @@ public class AmenityController {
     public ResponseEntity<?> getAllAmenities() {
         try {
             List<Amenity> list = amenityService.getAllAmenities();
-            return ResponseEntity.ok(list);
+            return ResponseEntity.ok().header("Cache-Control", "public, max-age=300").body(list);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
         }

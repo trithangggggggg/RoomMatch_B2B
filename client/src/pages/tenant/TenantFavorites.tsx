@@ -1,52 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../../store/AuthContext';
+import React from 'react';
+import { useRoomFavorites } from '../../hooks/useRoomFavorites';
+import { ListingGridSkeleton } from '../../components/skeleton/ListingCardSkeleton';
 import { MapPin, Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import api from '../../apis/axiosClient';
 import { RoomImageSlider } from '../../components/RoomImageSlider';
 
-interface Room {
-  id: number;
-  roomName: string;
-  address: string;
-  area: number;
-  price: number;
-  images: Array<{ id: number; imageUrl: string; isCover: boolean }>;
-  ratingAverage: number;
-  ratingCount: number;
-}
-
 export const TenantFavorites: React.FC = () => {
-  const { showToast } = useAuth();
-  const [favoriteRooms, setFavoriteRooms] = useState<Room[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const fetchFavorites = async () => {
-    try {
-      const res = await api.get('/favorites');
-      setFavoriteRooms(res.data);
-    } catch (err) {
-      console.error(err);
-      showToast('Không thể tải danh sách phòng yêu thích', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchFavorites();
-  }, []);
-
-  const handleUnfavorite = async (roomId: number, e: React.MouseEvent) => {
-    e.preventDefault();
-    try {
-      await api.delete(`/favorites/${roomId}`);
-      setFavoriteRooms(prev => prev.filter(r => r.id !== roomId));
-      showToast('Đã xóa khỏi danh sách yêu thích', 'success');
-    } catch (err) {
-      showToast('Có lỗi xảy ra', 'error');
-    }
-  };
+  const { favoriteRooms, loading, isError, handleToggleFavorite } = useRoomFavorites();
 
   const formatPrice = (p: number) => {
     if (p >= 1000000) {
@@ -56,8 +16,10 @@ export const TenantFavorites: React.FC = () => {
   };
 
   if (loading) {
-    return <div style={{ color: 'var(--text-muted)' }}>Đang tải danh sách...</div>;
+    return <div className="room-grid" style={{ marginTop: 0 }}><ListingGridSkeleton /></div>;
   }
+
+  if (isError && !favoriteRooms.length) return <p>Không thể tải danh sách phòng yêu thích</p>;
 
   return (
     <div>
@@ -78,9 +40,9 @@ export const TenantFavorites: React.FC = () => {
                   <RoomImageSlider images={room.images} />
                   <span className="card-badge badge-displaying">Đang hiển thị</span>
                 </Link>
-                  
-                <button 
-                  onClick={(e) => handleUnfavorite(room.id, e)} 
+
+                <button
+                  onClick={(e) => handleToggleFavorite(room.id, e)}
                   className="card-favorite-btn active"
                 >
                   <Heart size={16} fill="var(--danger)" />
@@ -94,7 +56,7 @@ export const TenantFavorites: React.FC = () => {
                   <div className="card-address">
                     <MapPin size={14} /> {room.address}
                   </div>
-                  
+
                   <div className="card-specs">
                     <span>📐 {room.area} m²</span>
                     {room.ratingCount > 0 ? (

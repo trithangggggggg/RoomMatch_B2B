@@ -1,16 +1,24 @@
-import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLayoutEffect, useRef } from 'react';
+import { useLocation, useNavigationType } from 'react-router-dom';
 
 export function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { key } = useLocation();
+  const action = useNavigationType();
+  const positions = useRef(new Map<string, number>());
 
-  useEffect(() => {
-    window.scrollTo({
-      top: 0,
-      left: 0,
-      behavior: 'instant'
-    });
-  }, [pathname]);
+  useLayoutEffect(() => {
+    const previous = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    return () => { history.scrollRestoration = previous; };
+  }, []);
+
+  useLayoutEffect(() => {
+    const saved = positions.current;
+    window.scrollTo({ top: action === 'POP' ? saved.get(key) ?? 0 : 0, behavior: 'instant' });
+    const remember = () => saved.set(key, window.scrollY);
+    window.addEventListener('scroll', remember, { passive: true });
+    return () => window.removeEventListener('scroll', remember);
+  }, [action, key]);
 
   return null;
 }

@@ -1,7 +1,9 @@
+import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
+import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { uploadRoomFile } from '../../apis/roomMedia';
 import { RoomMediaPicker } from '../../components/RoomMediaPicker';
 import { LandlordVerificationNotice } from '../../components/LandlordVerificationNotice';
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useLayoutEffect, useRef } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { Home, Eye, Edit, Trash2, Image, ToggleLeft, ToggleRight, Plus, Send, PowerOff, Search, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -26,8 +28,6 @@ export const LandlordRooms: React.FC = () => {
   const { showToast, user } = useAuth();
   const navigate = useNavigate();
   
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   
   // Search and Pagination State
@@ -42,21 +42,8 @@ export const LandlordRooms: React.FC = () => {
   const [isCover, setIsCover] = useState(false);
   const [uploadLoading, setUploadLoading] = useState(false);
 
-  const fetchRooms = async () => {
-    try {
-      const res = await api.get('/rooms/my-listings?size=100');
-      setRooms(res.data.content || []);
-    } catch (err) {
-      console.error(err);
-      showToast('Không thể tải danh sách phòng', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchRooms();
-  }, []);
+  const { data, isPending: loading } = usePortalQuery<PortalPage<Room>>('rooms', '/rooms/my-listings?size=100');
+  const rooms = data?.content ?? [];
 
   const handleDeleteRoom = async (id: number) => {
     const result = await Swal.fire({
@@ -72,7 +59,6 @@ export const LandlordRooms: React.FC = () => {
     try {
       await api.delete(`/rooms/${id}`);
       showToast('Ngừng hoạt động phòng trọ thành công', 'success');
-      setRooms(rooms.map(room => room.id === id ? { ...room, status: 'INACTIVE' } : room));
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Không thể ngừng hoạt động phòng trọ', 'error');
     }
@@ -138,8 +124,7 @@ export const LandlordRooms: React.FC = () => {
     }
 
     try {
-      const res = await api.put(`/rooms/${roomId}/status?status=${nextStatus}`);
-      setRooms(prev => prev.map(r => r.id === roomId ? { ...r, status: res.data.status } : r));
+      await api.put(`/rooms/${roomId}/status?status=${nextStatus}`);
       showToast('Đã cập nhật trạng thái phòng', 'success');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Đổi trạng thái thất bại', 'error');
@@ -169,7 +154,6 @@ export const LandlordRooms: React.FC = () => {
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Tải tệp thất bại. Bạn có thể thử lại các tệp còn lại.', 'error');
     } finally {
-      await fetchRooms();
       setUploadLoading(false);
     }
   };
@@ -212,7 +196,7 @@ export const LandlordRooms: React.FC = () => {
   const currentRooms = filteredRooms.slice((currentPage - 1) * ROOMS_PER_PAGE, currentPage * ROOMS_PER_PAGE);
 
   if (loading) {
-    return <div style={{ color: 'var(--text-muted)' }}>Đang tải danh sách phòng...</div>;
+    return <TableSkeleton />;
   }
 
   return (

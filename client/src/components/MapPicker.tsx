@@ -1,25 +1,12 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
+import { MapContainer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { Search, MapPin, Navigation, Loader, X } from 'lucide-react';
+import { Search, MapPin, Navigation, Loader, X, ExternalLink } from 'lucide-react';
 import { useAuth } from '../store/AuthContext';
 
-// Fix leaflet marker icon issue in React
-import iconUrl from 'leaflet/dist/images/marker-icon.png';
-import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png';
-import iconShadow from 'leaflet/dist/images/marker-shadow.png';
-
-const DefaultIcon = L.icon({
-  iconUrl,
-  iconRetinaUrl,
-  shadowUrl: iconShadow,
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
-  shadowSize: [41, 41],
-});
-L.Marker.prototype.options.icon = DefaultIcon;
+import {
+  CartoTiles, detailPin, getGoogleMapsViewUrl, isInVietnam, mapOptions, MapResizeHandler,
+} from './map/mapConfig';
 
 interface MapPickerProps {
   latitude: number;
@@ -48,7 +35,7 @@ const LocationMarker = ({
     },
   });
 
-  return position === null ? null : <Marker position={position} />;
+  return position === null ? null : <Marker position={position} icon={detailPin} title="Vị trí đã chọn" />;
 };
 
 // Sub-component to fly the map to a specific position
@@ -69,10 +56,8 @@ export const MapPicker: React.FC<MapPickerProps> = ({
   onAddressSuggestion,
 }) => {
   const { showToast } = useAuth();
-  const [position, setPosition] = useState<L.LatLng | null>(
-    latitude && longitude
-      ? new L.LatLng(latitude, longitude)
-      : new L.LatLng(21.0285, 105.8542)
+  const [position, setPosition] = useState<L.LatLng | null>(() =>
+    isInVietnam(latitude, longitude) ? L.latLng(latitude, longitude) : null
   );
   const [flyTarget, setFlyTarget] = useState<L.LatLng | null>(null);
 
@@ -92,26 +77,33 @@ export const MapPicker: React.FC<MapPickerProps> = ({
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
-  // Propagate position changes to parent
+  // A map click moves the pin without flying. External updates, GPS and search also move the camera.
+  const lastSelection = useRef(position);
   useEffect(() => {
-    if (position) {
-      // Only call onChange if it differs from the current props to prevent loops
-      if (position.lat !== latitude || position.lng !== longitude) {
-        onChange(position.lat, position.lng);
-      }
+    if (!isInVietnam(latitude, longitude)) {
+      lastSelection.current = null;
+      setPosition(null);
+      setFlyTarget(null);
+      return;
     }
-  }, [position]);
-
-  // Respond to position changes from parent (e.g. Geocoding from outside)
-  useEffect(() => {
-    if (latitude !== undefined && longitude !== undefined) {
-      if (!position || position.lat !== latitude || position.lng !== longitude) {
-        const newPos = new L.LatLng(latitude, longitude);
-        setPosition(newPos);
-        setFlyTarget(newPos);
-      }
-    }
+    const next = L.latLng(latitude, longitude);
+    if (lastSelection.current?.equals(next)) return;
+    lastSelection.current = next;
+    setPosition(next);
+    setFlyTarget(next);
   }, [latitude, longitude]);
+
+  const selectPosition = (next: L.LatLng, fly: boolean) => {
+    if (!isInVietnam(next.lat, next.lng)) {
+      showToast('Vui lòng chọn một vị trí trong phạm vi bản đồ Việt Nam.', 'warning');
+      return;
+    }
+    lastSelection.current = next;
+    setPosition(next);
+    setResolvedAddress('');
+    if (fly) setFlyTarget(next);
+    onChange(next.lat, next.lng);
+  };
 
   // Close search dropdown on outside click
   useEffect(() => {
@@ -153,7 +145,7 @@ export const MapPicker: React.FC<MapPickerProps> = ({
       );
       const data = await response.json();
       if (Array.isArray(data)) {
-        setSearchResults(data);
+        setSearchResults(data.filter(item => isInVietnam(Number(item.lat), Number(item.lon))));
         setShowResults(true);
       } else {
         setSearchResults([]);
@@ -184,8 +176,7 @@ export const MapPicker: React.FC<MapPickerProps> = ({
     const lat = parseFloat(result.lat);
     const lng = parseFloat(result.lon);
     const newPos = new L.LatLng(lat, lng);
-    setPosition(newPos);
-    setFlyTarget(newPos);
+    selectPosition(newPos, true);
     setSearchQuery(result.display_name);
     setShowResults(false);
     setResolvedAddress(result.display_name);
@@ -237,8 +228,7 @@ export const MapPicker: React.FC<MapPickerProps> = ({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const newPos = new L.LatLng(pos.coords.latitude, pos.coords.longitude);
-        setPosition(newPos);
-        setFlyTarget(newPos);
+        selectPosition(newPos, true);
         setIsLocating(false);
       },
       (err) => {
@@ -251,12 +241,6 @@ export const MapPicker: React.FC<MapPickerProps> = ({
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
-  };
-
-  // Handle position set from map click
-  const handlePositionChange = (newPos: L.LatLng) => {
-    setPosition(newPos);
-    // Don't fly — the user clicked directly on the map
   };
 
   return (
@@ -321,20 +305,14 @@ export const MapPicker: React.FC<MapPickerProps> = ({
       </div>
 
       {/* Map */}
-      <div className="map-picker-map-container">
+      <div className="map-picker-map-container rm-map-shell">
         <MapContainer
           center={position || [21.0285, 105.8542]}
-          zoom={13}
-          style={{ height: '100%', width: '100%', zIndex: 1 }}
+          {...mapOptions('picker')}
         >
-          <TileLayer
-            url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-          />
-          <LocationMarker
-            position={position}
-            setPosition={handlePositionChange}
-          />
+          <CartoTiles />
+          <MapResizeHandler />
+          <LocationMarker position={position} setPosition={next => selectPosition(next, false)} />
           <FlyToPosition position={flyTarget} />
         </MapContainer>
 
@@ -386,7 +364,10 @@ export const MapPicker: React.FC<MapPickerProps> = ({
         {/* Coordinates */}
         {position && (
           <div className="map-picker-coords">
-            <span>📍 {position.lat.toFixed(6)}, {position.lng.toFixed(6)}</span>
+            <span>{position.lat.toFixed(6)}, {position.lng.toFixed(6)}</span>
+            <a href={getGoogleMapsViewUrl(position.lat, position.lng)} target="_blank" rel="noopener noreferrer">
+              <ExternalLink size={14} /> Kiểm tra trên Google Maps
+            </a>
           </div>
         )}
       </div>

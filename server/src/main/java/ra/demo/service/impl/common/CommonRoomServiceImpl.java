@@ -7,7 +7,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import ra.demo.model.dto.response.RoomResponse;
 import ra.demo.model.entity.Amenity;
-import ra.demo.model.entity.Review;
 import ra.demo.model.entity.Room;
 import ra.demo.model.entity.RoomImage;
 import ra.demo.model.enums.EkycStatus;
@@ -42,25 +41,33 @@ public class CommonRoomServiceImpl implements CommonRoomService {
     }
 
     @Override
-    public Page<RoomResponse> searchRooms(String search, RoomType roomType, Double priceMin, Double priceMax, Double areaMin, Double areaMax, Set<Long> amenityIds, Double lat, Double lng, Double radius, Pageable pageable) {
+    public Page<RoomResponse> searchRooms(String search, RoomType roomType, Double priceMin, Double priceMax, Double areaMin, Double areaMax,
+            Integer minCapacity, Boolean verifiedOnly, Integer floorMin, Integer floorMax, Double minRating,
+            Set<Long> amenityIds, Double lat, Double lng, Double radius, Pageable pageable) {
         if (search != null && search.trim().isEmpty()) {
             search = null;
         }
+
+        boolean verified = Boolean.TRUE.equals(verifiedOnly);
+        if (minCapacity != null && minCapacity <= 0) minCapacity = null;
+        if (minRating != null && minRating <= 0) minRating = null;
 
         boolean hasAmenities = amenityIds != null && !amenityIds.isEmpty();
         boolean hasLocation = lat != null && lng != null && radius != null;
 
         if (!hasAmenities && !hasLocation) {
-            return roomRepository.searchRoomsForTenantSimple(search, roomType, priceMin, priceMax, areaMin, areaMax, pageable)
+            return roomRepository.searchRoomsForTenantSimple(search, roomType, priceMin, priceMax, areaMin, areaMax,
+                    minCapacity, verified, floorMin, floorMax, minRating, pageable)
                     .map(this::mapToRoomResponse);
         }
 
         Long amenityCount = hasAmenities ? (long) amenityIds.size() : 0L;
         if (!hasAmenities) {
-            amenityIds = null;
+            amenityIds = Set.of();
         }
 
-        return roomRepository.searchRoomsForTenant(search, roomType, priceMin, priceMax, areaMin, areaMax, amenityIds, amenityCount, lat, lng, radius, pageable)
+        return roomRepository.searchRoomsForTenant(search, roomType, priceMin, priceMax, areaMin, areaMax,
+                minCapacity, verified, floorMin, floorMax, minRating, amenityIds, amenityCount, lat, lng, radius, pageable)
                 .map(this::mapToRoomResponse);
     }
 

@@ -32,6 +32,11 @@ public class CommonRoomController {
             @RequestParam(value = "priceMax", required = false) Double priceMax,
             @RequestParam(value = "areaMin", required = false) Double areaMin,
             @RequestParam(value = "areaMax", required = false) Double areaMax,
+            @RequestParam(value = "minCapacity", required = false) Integer minCapacity,
+            @RequestParam(value = "verifiedOnly", required = false) Boolean verifiedOnly,
+            @RequestParam(value = "floorMin", required = false) Integer floorMin,
+            @RequestParam(value = "floorMax", required = false) Integer floorMax,
+            @RequestParam(value = "minRating", required = false) Double minRating,
             @RequestParam(value = "amenityIds", required = false) Set<Long> amenityIds,
             @RequestParam(value = "lat", required = false) Double lat,
             @RequestParam(value = "lng", required = false) Double lng,
@@ -49,7 +54,8 @@ public class CommonRoomController {
         sort = sort.and(Sort.by("id").descending());
         Pageable pageable = PageRequest.of(safePage, safeSize, sort);
 
-        Page<RoomResponse> result = commonRoomService.searchRooms(search, roomType, priceMin, priceMax, areaMin, areaMax, amenityIds, lat, lng, radius, pageable);
+        Page<RoomResponse> result = commonRoomService.searchRooms(search, roomType, priceMin, priceMax, areaMin, areaMax,
+                minCapacity, verifiedOnly, floorMin, floorMax, minRating, amenityIds, lat, lng, radius, pageable);
         return ResponseEntity.ok(result);
     }
 

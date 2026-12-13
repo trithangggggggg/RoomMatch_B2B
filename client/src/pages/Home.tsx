@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '../apis/queryClient';
+import { ListingGridSkeleton } from '../components/skeleton/ListingCardSkeleton';
 import { roomTypeLabels } from '../types/roomType';
 import React, { useState, useEffect, useId, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
@@ -116,9 +119,10 @@ export const Home: React.FC = () => {
   const { user } = useAuth();
   const postLink = !user ? '/register/landlord' : user.role === 'LANDLORD' ? '/landlord/rooms/new' : user.role === 'ADMIN' ? '/admin/rooms' : '/tenant/profile';
   const { favorites, handleToggleFavorite } = useRoomFavorites();
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const { data: rooms = [], isPending, isError: loadError } = useQuery({
+    queryKey: queryKeys.featuredRooms,
+    queryFn: () => api.get<{ content: Room[] }>('/rooms?size=6').then(r => r.data.content),
+  });
   const [region, setRegion] = useState('');
   const [roomType, setRoomType] = useState('');
   const [priceMax, setPriceMax] = useState('');
@@ -129,14 +133,6 @@ export const Home: React.FC = () => {
     const timer = window.setInterval(() => setSlide(i => (i + 1) % photos.length), 9000);
     return () => window.clearInterval(timer);
   }, [paused]);
-  useEffect(() => {
-    const controller = new AbortController();
-    api.get('/rooms', { params: { page: 0, size: 4 }, signal: controller.signal })
-      .then(({data}) => setRooms(data.content || []))
-      .catch(() => { if (!controller.signal.aborted) setLoadError(true); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, []);
   function submit(event: React.FormEvent) {
     event.preventDefault();
     const params = new URLSearchParams();
@@ -152,7 +148,7 @@ export const Home: React.FC = () => {
   return (
     <main className="discovery-home">
       <section className="discovery-hero">
-        <div className="hero-scenes" aria-hidden="true">{photos.map((src,i) => <img key={src} className={i === slide ? 'visible' : ''} src={src} alt="" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = '/home/sunlit-room.jpg'; }} />)}</div>
+        <div className="hero-scenes" aria-hidden="true">{photos.map((src,i) => <img key={src} fetchPriority={i === 0 ? "high" : "low"} decoding="async" className={i === slide ? 'visible' : ''} src={src} alt="" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = '/home/sunlit-room.jpg'; }} />)}</div>
         <div className="discovery-wrap discovery-intro">
           <h1>Tìm phòng trọ phù hợp<br/><em>với bạn</em></h1>
           <p>Khám phá phòng trọ, nhà trọ, căn hộ mini trên toàn quốc.<br/>Tìm kiếm nhanh chóng, thông tin rõ ràng, liên hệ trực tiếp.</p>
@@ -168,7 +164,7 @@ export const Home: React.FC = () => {
       <section className="discovery-wrap benefits" aria-label="Tiện ích RoomMatch">{benefits.map(({icon:Icon,title,detail})=><div key={title}><i><Icon/></i><div><b>{title}</b><small>{detail}</small></div></div>)}</section>
       <section className="featured-band"><div className="discovery-wrap home-section">
         <header><h2>Phòng trọ nổi bật</h2><Link to="/rooms">Xem thêm <ArrowRight/></Link></header>
-        {loading ? <p role="status">Đang tải phòng…</p> : rooms.length ? <div className="featured-grid">{rooms.map(room=><ListingCard key={room.id} room={room} saved={favorites.has(room.id)} onSave={handleToggleFavorite}/>)}</div> : <p>{loadError ? 'Chưa thể tải danh sách phòng.' : 'Chưa có phòng đang hiển thị.'}</p>}
+        {isPending ? <div className="featured-grid"><ListingGridSkeleton count={6} /></div> : rooms.length ? <div className="featured-grid">{rooms.map(room=><ListingCard key={room.id} room={room} saved={favorites.has(room.id)} onSave={handleToggleFavorite}/>)}</div> : <p>{loadError ? 'Chưa thể tải danh sách phòng.' : 'Chưa có phòng đang hiển thị.'}</p>}
       </div></section>
       <section className="discovery-wrap home-section">
         <header><h2>Khu vực được quan tâm</h2><Link to="/rooms">Xem tất cả <ArrowRight/></Link></header>

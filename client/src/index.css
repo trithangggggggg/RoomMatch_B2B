@@ -2046,42 +2046,6 @@ select.input-control {
   border-radius: var(--radius-sm);
 }
 
-.skeleton-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.skeleton-img {
-  height: 200px;
-  background: linear-gradient(
-    90deg,
-    var(--border-light) 25%,
-    var(--bg-hover) 50%,
-    var(--border-light) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
-}
-
-.skeleton-line {
-  height: 14px;
-  border-radius: var(--radius-sm);
-  background: linear-gradient(
-    90deg,
-    var(--border-light) 25%,
-    var(--bg-hover) 50%,
-    var(--border-light) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
-}
-
-.skeleton-line.short { width: 60%; }
-.skeleton-line.medium { width: 80%; }
-.skeleton-line.full { width: 100%; }
-
 /* ================================================================
    TOAST NOTIFICATIONS
    ================================================================ */
