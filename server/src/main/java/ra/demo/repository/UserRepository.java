@@ -29,9 +29,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u FROM User u WHERE " +
             "u.status != ra.demo.model.enums.UserStatus.SOFT_DELETED AND " +
             "(:role IS NULL OR u.role = :role) AND " +
-            "(:search IS NULL OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :search, '%')) " +
-            "OR LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%')) " +
-            "OR u.phoneNumber LIKE CONCAT('%', :search, '%'))")
+            "(:search IS NULL OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
+            "OR LOWER(u.email) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
+            "OR u.phoneNumber LIKE CONCAT('%', CAST(:search AS string), '%'))")
     Page<User> searchUsers(@Param("role") UserRole role, 
                            @Param("search") String search, 
                            Pageable pageable);

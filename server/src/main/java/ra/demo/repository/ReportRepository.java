@@ -17,8 +17,8 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     List<Report> findAllByOrderByCreatedAtDesc();
 
     @Query("SELECT r FROM Report r WHERE (:status IS NULL OR r.status = :status) AND " +
-           "(:search IS NULL OR LOWER(r.reporter.fullName) LIKE LOWER(CONCAT('%', :search, '%')) " +
-           "OR LOWER(r.room.roomName) LIKE LOWER(CONCAT('%', :search, '%')))")
+           "(:search IS NULL OR LOWER(r.reporter.fullName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
+           "OR LOWER(r.room.roomName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))")
     Page<Report> searchReports(@Param("search") String search, @Param("status") ReportStatus status, Pageable pageable);
 }
 

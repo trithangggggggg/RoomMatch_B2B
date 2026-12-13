@@ -28,8 +28,8 @@ public interface RentalRequestRepository extends JpaRepository<RentalRequest, Lo
     List<RentalRequest> findAllByRoomAndStatus(Room room, RequestStatus status);
 
     @Query("SELECT r FROM RentalRequest r WHERE " +
-           "(:search IS NULL OR LOWER(r.tenant.fullName) LIKE LOWER(CONCAT('%', :search, '%')) " +
-           "OR LOWER(r.room.roomName) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+           "(:search IS NULL OR LOWER(r.tenant.fullName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
+           "OR LOWER(r.room.roomName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))) " +
            "AND (:status IS NULL OR r.status = :status)")
     Page<RentalRequest> searchAllRequestsForAdmin(@Param("search") String search, @Param("status") RequestStatus status, Pageable pageable);
 

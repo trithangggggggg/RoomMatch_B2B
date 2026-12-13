@@ -28,8 +28,8 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     @Query("SELECT r FROM Room r WHERE " +
             "(:status IS NULL OR r.status = :status) AND " +
             "(:landlordId IS NULL OR r.landlord.id = :landlordId) AND " +
-            "(:search IS NULL OR LOWER(r.roomName) LIKE LOWER(CONCAT('%', :search, '%')) " +
-            "OR LOWER(r.address) LIKE LOWER(CONCAT('%', :search, '%')))")
+            "(:search IS NULL OR LOWER(r.roomName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
+            "OR LOWER(r.address) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))")
     Page<Room> searchAllRooms(@Param("status") RoomStatus status,
                               @Param("landlordId") Long landlordId,
                               @Param("search") String search,
@@ -37,7 +37,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     @Query("SELECT DISTINCT r FROM Room r LEFT JOIN r.amenities a WHERE " +
             "r.status = 'DISPLAYING' AND (:roomType IS NULL OR r.roomType = :roomType) AND " +
-            "(:search IS NULL OR LOWER(r.address) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(r.roomName) LIKE LOWER(CONCAT('%', :search, '%'))) AND " +
+            "(:search IS NULL OR LOWER(r.address) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR LOWER(r.roomName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))) AND " +
             "(:priceMin IS NULL OR r.price >= :priceMin) AND " +
             "(:priceMax IS NULL OR r.price <= :priceMax) AND " +
             "(:areaMin IS NULL OR r.area >= :areaMin) AND " +
@@ -61,7 +61,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     @Query("SELECT DISTINCT r FROM Room r WHERE " +
             "r.status = 'DISPLAYING' AND (:roomType IS NULL OR r.roomType = :roomType) AND " +
-            "(:search IS NULL OR LOWER(r.address) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(r.roomName) LIKE LOWER(CONCAT('%', :search, '%'))) AND " +
+            "(:search IS NULL OR LOWER(r.address) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR LOWER(r.roomName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))) AND " +
             "(:priceMin IS NULL OR r.price >= :priceMin) AND " +
             "(:priceMax IS NULL OR r.price <= :priceMax) AND " +
             "(:areaMin IS NULL OR r.area >= :areaMin) AND " +
