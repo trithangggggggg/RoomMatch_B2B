@@ -22,6 +22,7 @@ export const LandlordContracts: React.FC = () => {
   const ITEMS_PER_PAGE = 10;
 
   const statusMap: Record<string, string> = {
+    PENDING_CONFIRM: 'Chờ khách ký',
     ACTIVE: 'Đang hiệu lực',
     EXPIRED: 'Đã hết hạn',
     TERMINATED: 'Đã hủy hợp đồng',
@@ -29,6 +30,8 @@ export const LandlordContracts: React.FC = () => {
 
   const getContractStatusBadge = (status: string) => {
     switch (status) {
+      case 'PENDING_CONFIRM':
+        return 'badge-pending';
       case 'ACTIVE':
         return 'badge-displaying';
       case 'EXPIRED':

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
-import { Save, ArrowLeft, MapPin } from 'lucide-react';
+import { Save, ArrowLeft, MapPin, Trash2 } from 'lucide-react';
 import api from '../../apis/axiosClient';
+import { roomMediaUrl, isRoomVideo } from '../../apis/roomMedia';
 import { MapPicker } from '../../components/MapPicker';
 
 interface Amenity {
@@ -45,6 +46,8 @@ export const LandlordEditRoom: React.FC = () => {
   
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [existingImages, setExistingImages] = useState<Array<{ id: number; imageUrl: string; isCover?: boolean }>>([]);
+  const [deletingImageId, setDeletingImageId] = useState<number | null>(null);
 
   // Auto-geocode state
   const [isGeocodingAddress, setIsGeocodingAddress] = useState(false);
@@ -79,6 +82,7 @@ export const LandlordEditRoom: React.FC = () => {
 
         setDescription(room.description || '');
         setRoomStatus(room.status);
+        setExistingImages(room.images || []);
         
         const selectedIds = new Set<number>(room.amenities.map((a: any) => a.id));
         setSelectedAmenities(selectedIds);
@@ -91,6 +95,19 @@ export const LandlordEditRoom: React.FC = () => {
     };
     fetchRoomAndAmenities();
   }, [id]);
+
+  const handleDeleteExistingImage = async (imageId: number) => {
+    setDeletingImageId(imageId);
+    try {
+      await api.delete(`/rooms/images/${imageId}`);
+      setExistingImages(prev => prev.filter(img => img.id !== imageId));
+      showToast('Đã xóa ảnh/video phòng', 'success');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Không thể xóa ảnh', 'error');
+    } finally {
+      setDeletingImageId(null);
+    }
+  };
 
   const handleAmenityChange = (id: number) => {
     const updated = new Set(selectedAmenities);
@@ -441,6 +458,40 @@ export const LandlordEditRoom: React.FC = () => {
               disabled={saving}
             />
           </div>
+
+          {/* Section 5: Existing Room Images */}
+          {existingImages.length > 0 && (
+            <div style={{ marginTop: '2rem' }}>
+              <h3 style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', marginBottom: '1rem', color: 'var(--text-heading)' }}>
+                5. Ảnh / Video hiện có ({existingImages.length}/10)
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '0.75rem' }}>
+                {existingImages.map((img) => (
+                  <div key={img.id} style={{ position: 'relative', borderRadius: '8px', overflow: 'hidden', border: img.isCover ? '2px solid var(--primary)' : '1px solid var(--border-color)', aspectRatio: '4 / 3', backgroundColor: '#111' }}>
+                    {isRoomVideo(img.imageUrl) ? (
+                      <video src={roomMediaUrl(img.imageUrl)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} muted />
+                    ) : (
+                      <img src={roomMediaUrl(img.imageUrl)} alt="Ảnh phòng" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    )}
+                    {img.isCover && (
+                      <span style={{ position: 'absolute', top: '6px', left: '6px', background: 'var(--primary)', color: '#fff', fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                        Ảnh bìa
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={deletingImageId === img.id}
+                      onClick={() => handleDeleteExistingImage(img.id)}
+                      title="Xóa ảnh/video này"
+                      style={{ position: 'absolute', top: '6px', right: '6px', background: 'rgba(239,68,68,0.9)', color: '#fff', border: 'none', borderRadius: '6px', padding: '4px 6px', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '2rem', padding: '1rem', fontSize: '1.1rem' }} disabled={saving}>
             <Save size={20} /> {saving ? 'Đang lưu...' : 'Cập nhật thông tin'}

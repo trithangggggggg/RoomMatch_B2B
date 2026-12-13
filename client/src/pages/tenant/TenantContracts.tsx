@@ -1,6 +1,7 @@
 import { TableSearch } from '../../components/common/TableControls';
 import React, { useEffect, useState } from "react";
-import { Eye, Star, Users, ChevronLeft, ChevronRight, } from "lucide-react";
+import { Eye, Star, Users, ChevronLeft, ChevronRight, CheckCircle, XCircle } from "lucide-react";
+import Swal from "sweetalert2";
 import api from "../../apis/axiosClient";
 import { useAuth } from "../../store/AuthContext";
 import { ContractDetailModal } from "../../components/contracts/ContractDetailModal";
@@ -25,6 +26,7 @@ export const TenantContracts: React.FC = () => {
   const [roommateContractId, setRoommateContractId] = useState<number | null>(null);
 
   const statusMap: Record<string, string> = {
+    PENDING_CONFIRM: "Chờ bạn ký xác nhận",
     ACTIVE: "Đang hiệu lực",
     EXPIRED: "Đã hết hạn",
     TERMINATED: "Đã hủy hợp đồng",
@@ -32,6 +34,8 @@ export const TenantContracts: React.FC = () => {
 
   const getContractStatusBadge = (status: string) => {
     switch (status) {
+      case 'PENDING_CONFIRM':
+        return 'badge-pending';
       case 'ACTIVE':
         return 'badge-displaying';
       case 'EXPIRED':
@@ -40,6 +44,46 @@ export const TenantContracts: React.FC = () => {
         return 'badge-rented';
       default:
         return 'badge-hidden';
+    }
+  };
+
+  const handleConfirmContract = async (contractId: number) => {
+    const result = await Swal.fire({
+      title: "Xác nhận ký hợp đồng?",
+      text: "Sau khi xác nhận, hợp đồng sẽ có hiệu lực và hóa đơn kỳ đầu tiên sẽ được tạo.",
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: "Đồng ý ký hợp đồng",
+      cancelButtonText: "Xem lại",
+      confirmButtonColor: "#10b981",
+    });
+    if (!result.isConfirmed) return;
+    try {
+      await api.put(`/v1/contracts/tenant/${contractId}/confirm`);
+      showToast("Ký xác nhận hợp đồng thành công!", "success");
+      fetchContracts();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || "Không thể xác nhận hợp đồng", "error");
+    }
+  };
+
+  const handleRejectContract = async (contractId: number) => {
+    const { value: reason, isConfirmed } = await Swal.fire({
+      title: "Từ chối dự thảo hợp đồng?",
+      input: "text",
+      inputPlaceholder: "Nhập lý do từ chối (không bắt buộc)...",
+      showCancelButton: true,
+      confirmButtonText: "Từ chối",
+      cancelButtonText: "Hủy",
+      confirmButtonColor: "#ef4444",
+    });
+    if (!isConfirmed) return;
+    try {
+      await api.put(`/v1/contracts/tenant/${contractId}/reject`, null, { params: { reason } });
+      showToast("Đã từ chối dự thảo hợp đồng", "info");
+      fetchContracts();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || "Không thể từ chối hợp đồng", "error");
     }
   };
 
@@ -183,6 +227,27 @@ export const TenantContracts: React.FC = () => {
                         <Eye size={16} />
                         Xem chi tiết
                       </button>
+
+                      {contract.status === 'PENDING_CONFIRM' && (
+                        <>
+                          <button
+                            className="btn btn-primary btn-sm"
+                            style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}
+                            onClick={() => handleConfirmContract(contract.id)}
+                          >
+                            <CheckCircle size={15} />
+                            Ký xác nhận
+                          </button>
+                          <button
+                            className="btn btn-outline btn-sm"
+                            style={{ color: '#ef4444', borderColor: '#ef4444' }}
+                            onClick={() => handleRejectContract(contract.id)}
+                          >
+                            <XCircle size={15} />
+                            Từ chối
+                          </button>
+                        </>
+                      )}
 
                       {contract.status === 'ACTIVE' && (
                         <button

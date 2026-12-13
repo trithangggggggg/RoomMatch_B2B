@@ -129,6 +129,16 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
           // Update conversation list
           fetchConversations();
         });
+
+        // Subscribe to real-time user notifications
+        client.subscribe('/user/queue/notifications', (msg) => {
+          try {
+            const notif = JSON.parse(msg.body);
+            window.dispatchEvent(new CustomEvent('roommatch:notification', { detail: notif }));
+          } catch (e) {
+            console.error('Failed to parse real-time notification', e);
+          }
+        });
       },
       onStompError: (frame) => {
         console.error('Broker reported error: ' + frame.headers['message']);

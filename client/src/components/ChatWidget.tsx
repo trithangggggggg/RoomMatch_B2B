@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageSquare, X, Send, User as UserIcon, Phone, Video, Minus, Image, Smile, Search, ChevronLeft, MoreHorizontal } from 'lucide-react';
+import { MessageSquare, X, Send, User as UserIcon, Minus, Search, ChevronLeft, MoreHorizontal } from 'lucide-react';
 import { useChat } from '../store/ChatContext';
 import { useAuth } from '../store/AuthContext';
 import { Link } from 'react-router-dom';
@@ -91,12 +91,9 @@ export const ChatWidget: React.FC = () => {
                 </div>
                 <div className="partner-meta">
                   <span className="partner-name">{activeConversation.partnerName}</span>
-                  <span className="partner-status">Đang hoạt động</span>
                 </div>
               </div>
               <div className="header-actions">
-                <button className="action-btn" title="Bắt đầu cuộc gọi thoại"><Phone size={18} /></button>
-                <button className="action-btn" title="Bắt đầu cuộc gọi video"><Video size={18} /></button>
                 <button className="action-btn" title="Thu nhỏ" onClick={() => setActiveConversation(null)}><Minus size={18} /></button>
                 <button className="close-btn" onClick={closeChat} title="Đóng"><X size={18} /></button>
               </div>
@@ -248,10 +245,6 @@ export const ChatWidget: React.FC = () => {
           {/* Footer (Input) */}
           {activeConversation && (
             <div className="chat-footer">
-              <div className="footer-actions-left">
-                <button type="button" className="footer-action-btn" title="Đính kèm hình ảnh"><Image size={20} /></button>
-                <button type="button" className="footer-action-btn" title="Biểu tượng cảm xúc"><Smile size={20} /></button>
-              </div>
               <form onSubmit={handleSend} className="chat-input-form">
                 <textarea 
                   placeholder="Aa" 

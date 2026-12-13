@@ -1,6 +1,7 @@
 package ra.demo.service.common;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ra.demo.model.entity.Notification;
@@ -19,6 +20,9 @@ public class NotificationService {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired(required = false)
+    private SimpMessagingTemplate messagingTemplate;
+
     @Transactional
     public void sendNotification(User user, String title, String content) {
         sendNotification(user, title, content, null);
@@ -33,7 +37,20 @@ public class NotificationService {
                 .link(link)
                 .isRead(false)
                 .build();
-        notificationRepository.save(notification);
+        Notification saved = notificationRepository.save(notification);
+
+        // Push real-time notification over STOMP WebSocket
+        if (messagingTemplate != null && user != null && user.getEmail() != null) {
+            try {
+                messagingTemplate.convertAndSendToUser(
+                        user.getEmail(),
+                        "/queue/notifications",
+                        saved
+                );
+            } catch (Exception ignored) {
+                // Fallback gracefully if user has no active WebSocket session
+            }
+        }
     }
 
     public List<Notification> getNotificationsForUser(String email) {
@@ -76,4 +93,3 @@ public class NotificationService {
         notificationRepository.delete(notification);
     }
 }
-

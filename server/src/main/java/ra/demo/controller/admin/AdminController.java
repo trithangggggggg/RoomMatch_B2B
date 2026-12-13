@@ -25,7 +25,11 @@ import ra.demo.service.tenant.ReviewService;
 import ra.demo.service.admin.AdminRentalRequestService;
 import ra.demo.service.admin.AdminRoomService;
 import ra.demo.service.common.UserService;
+import ra.demo.repository.ContractRepository;
 import ra.demo.repository.RentalRequestRepository;
+import ra.demo.repository.ReportRepository;
+import ra.demo.repository.RoomRepository;
+import ra.demo.service.common.AuditLogService;
 import ra.demo.service.common.CommonRentalRequestService;
 
 import java.security.Principal;
@@ -65,6 +69,18 @@ public class AdminController {
 
     @Autowired
     private RefreshTokenService refreshTokenService;
+
+    @Autowired
+    private AuditLogService auditLogService;
+
+    @Autowired
+    private RoomRepository roomRepository;
+
+    @Autowired
+    private ContractRepository contractRepository;
+
+    @Autowired
+    private ReportRepository reportRepository;
 
     @Autowired
     private ra.demo.service.admin.AdminRevenueService adminRevenueService;
@@ -143,6 +159,14 @@ public class AdminController {
             if (status != UserStatus.ACTIVE) {
                 refreshTokenService.deleteByUserId(user.getId());
             }
+
+            auditLogService.record(
+                    currentAdmin.getEmail(),
+                    "CHANGE_USER_STATUS",
+                    "User",
+                    user.getId(),
+                    "Updated status to " + status.name()
+            );
 
             return ResponseEntity.ok(new ApiResponse(true, "Cập nhật trạng thái người dùng thành công"));
         } catch (Exception e) {
@@ -374,6 +398,39 @@ public class AdminController {
             response.put("history", history);
             
             return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/dashboard/summary")
+    public ResponseEntity<?> getDashboardSummary() {
+        try {
+            java.util.Map<String, Object> summary = new java.util.LinkedHashMap<>();
+            summary.put("totalUsers", userRepository.count());
+            summary.put("totalRooms", roomRepository.count());
+            summary.put("totalContracts", contractRepository.count());
+            summary.put("totalReports", reportRepository.count());
+            long confirmedDeposits = rentalRequestRepository.countByStatus(RequestStatus.DEPOSIT_CONFIRMED);
+            long pendingDeposits = rentalRequestRepository.countByStatus(RequestStatus.DEPOSIT_SUBMITTED);
+            summary.put("confirmedDepositCount", confirmedDeposits);
+            summary.put("pendingDepositCount", pendingDeposits);
+            summary.put("confirmedDepositAmount", confirmedDeposits * viewingDeposit);
+            summary.put("pendingDepositAmount", pendingDeposits * viewingDeposit);
+            return ResponseEntity.ok(summary);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/audit-logs")
+    public ResponseEntity<?> getAuditLogs(
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        try {
+            int safeSize = ra.demo.util.FileValidationUtils.clampPageSize(size);
+            Pageable pageable = PageRequest.of(Math.max(0, page), safeSize);
+            return ResponseEntity.ok(auditLogService.getRecentLogs(pageable));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
         }

@@ -59,8 +59,9 @@ public class LandlordContractServiceImpl implements LandlordContractService {
             throw new CustomException("Phòng này không ở trạng thái trống để cho thuê", 400);
         }
 
-        if (!contractRepository.findByRoomIdAndStatus(room.getId(), ContractStatus.ACTIVE).isEmpty()) {
-            throw new CustomException("Phòng này hiện đã có hợp đồng đang hiệu lực", 400);
+        if (!contractRepository.findByRoomIdAndStatus(room.getId(), ContractStatus.ACTIVE).isEmpty()
+                || !contractRepository.findByRoomIdAndStatus(room.getId(), ContractStatus.PENDING_CONFIRM).isEmpty()) {
+            throw new CustomException("Phòng này hiện đã có hợp đồng đang hiệu lực hoặc đang chờ khách xác nhận", 400);
         }
 
         if (request.getStartDate() == null || request.getEndDate() == null || !request.getEndDate().isAfter(request.getStartDate())) {
@@ -101,7 +102,7 @@ public class LandlordContractServiceImpl implements LandlordContractService {
                 .endDate(request.getEndDate())
                 .depositAmount(request.getDepositAmount())
                 .monthlyRent(request.getMonthlyRent())
-                .status(ContractStatus.ACTIVE)
+                .status(ContractStatus.PENDING_CONFIRM)
                 .notes(request.getNotes())
                 .landlordDob(request.getLandlordDob())
                 .landlordHktt(request.getLandlordHktt())
@@ -122,76 +123,18 @@ public class LandlordContractServiceImpl implements LandlordContractService {
 
         contract = contractRepository.save(contract);
 
-        room.setStatus(RoomStatus.RENTED);
-        roomRepository.save(room);
-
-        LocalDate startDate = contract.getStartDate();
-        Double rawDeposit = contract.getDepositAmount() != null ? contract.getDepositAmount() : 0.0;
-        Double roomFee = contract.getMonthlyRent() != null ? contract.getMonthlyRent() : 0.0;
-
-        // Kiểm tra xem khách thuê có khoản cọc giữ chỗ đã được Admin xác nhận cho phòng này không
-        java.util.List<ra.demo.model.entity.RentalRequest> roomRequests = rentalRequestRepository.findAllByRoom(room);
-        boolean hasConfirmedViewingDeposit = roomRequests.stream().anyMatch(req ->
-                req.getTenant().getId().equals(tenant.getId()) &&
-                req.getStatus() == ra.demo.model.enums.RequestStatus.DEPOSIT_CONFIRMED);
-        Double viewingDepositCredit = (hasConfirmedViewingDeposit && adminViewingDeposit != null && adminViewingDeposit > 0)
-                ? adminViewingDeposit : 0.0;
-        Double depositFee = Math.max(0.0, rawDeposit - viewingDepositCredit);
-        Double totalAmount = depositFee + roomFee;
-
-        Invoice invoice = Invoice.builder()
-                .contract(contract)
-                .month(startDate.getMonthValue())
-                .year(startDate.getYear())
-                .electricityIndex(0.0)
-                .waterIndex(0.0)
-                .electricityFee(0.0)
-                .waterFee(0.0)
-                .internetFee(0.0)
-                .serviceFee(0.0)
-                .depositFee(depositFee)
-                .roomFee(roomFee)
-                .totalAmount(totalAmount)
-                .status(InvoiceStatus.UNPAID)
-                .dueDate(LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(3))
-                .billingStartDate(startDate)
-                .billingEndDate(startDate.plusMonths(1).minusDays(1))
-                .build();
-
-        invoiceRepository.save(invoice);
-
-        NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("vi", "VN"));
-        String formattedAmount = currencyFormat.format(totalAmount);
+        // Giữ phòng tạm ẩn trong lúc chờ khách thuê xem & ký xác nhận hợp đồng
+        if (room.getStatus() == RoomStatus.DISPLAYING) {
+            room.setStatus(RoomStatus.TEMPORARILY_HIDDEN);
+            roomRepository.save(room);
+        }
 
         notificationService.sendNotification(
                 tenant,
-                "Hợp đồng thuê phòng mới & Hóa đơn kỳ đầu tiên",
-                "Chủ trọ " + room.getLandlord().getFullName() + " đã tạo hợp đồng phòng " + room.getRoomName() + ". Hóa đơn kỳ đầu (cọc và tiền phòng) là " + formattedAmount + ". Vui lòng kiểm tra và thanh toán.",
-                "/tenant/invoices"
+                "Yêu cầu ký xác nhận hợp đồng thuê phòng",
+                "Chủ trọ " + room.getLandlord().getFullName() + " đã gửi dự thảo hợp đồng phòng " + room.getRoomName() + ". Vui lòng kiểm tra điều khoản và bấm Xác nhận ký.",
+                "/tenant/contracts"
         );
-
-        // Tự động từ chối các Yêu cầu xem/cọc phòng của khách khác; KHÔNG tự ý gán DEPOSIT_CONFIRMED làm sai lệch Ví Admin
-        try {
-            for (ra.demo.model.entity.RentalRequest req : roomRequests) {
-                boolean isOpenRequest = req.getStatus() == ra.demo.model.enums.RequestStatus.PENDING
-                        || req.getStatus() == ra.demo.model.enums.RequestStatus.ACCEPTED
-                        || req.getStatus() == ra.demo.model.enums.RequestStatus.DEPOSIT_SUBMITTED;
-                if (isOpenRequest && !req.getTenant().getId().equals(tenant.getId())) {
-                    req.setStatus(ra.demo.model.enums.RequestStatus.REJECTED);
-                    req.setRejectReason("Phòng trọ này đã được cho thuê");
-                    rentalRequestRepository.save(req);
-
-                    notificationService.sendNotification(
-                            req.getTenant(),
-                            "Yêu cầu thuê phòng đã được hoàn tất",
-                            "Yêu cầu xem/cọc phòng " + room.getRoomName() + " của bạn không thể tiếp tục do phòng đã được cho thuê.",
-                            "/tenant/requests"
-                    );
-                }
-            }
-        } catch (Exception e) {
-            // Không làm gián đoạn luồng chính nếu có lỗi nhỏ xử lý request
-        }
 
         return mapToResponse(contract);
     }

@@ -6,4 +6,6 @@ import ra.demo.model.dto.response.ContractResponse;
 
 public interface TenantContractService {
     Page<ContractResponse> getTenantContracts(Long tenantId, Pageable pageable);
+    ContractResponse confirmContract(Long tenantId, Long contractId);
+    ContractResponse rejectContract(Long tenantId, Long contractId, String reason);
 }

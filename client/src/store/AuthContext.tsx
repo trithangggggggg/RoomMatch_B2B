@@ -95,6 +95,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, 3000);
   }, []);
 
+  useEffect(() => {
+    const handleRealtimeNotification = (event: Event) => {
+      const customEvent = event as CustomEvent<Notification>;
+      const incoming = customEvent.detail;
+      if (!incoming || !incoming.id) return;
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === incoming.id)) return prev;
+        const next = [incoming, ...prev];
+        const unread = next.filter((n) => !n.isRead).length;
+        setUnreadCount(unread);
+        favico.badge(unread);
+        return next;
+      });
+      if (incoming.title) {
+        showToast(incoming.title, 'info');
+      }
+    };
+    window.addEventListener('roommatch:notification', handleRealtimeNotification);
+    return () => window.removeEventListener('roommatch:notification', handleRealtimeNotification);
+  }, [showToast]);
+
   const fetchNotifications = async () => {
     try {
       const res = await api.get('/notifications');
