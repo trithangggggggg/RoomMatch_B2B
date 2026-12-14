@@ -40,41 +40,9 @@ public class CommonInvoiceServiceImpl implements CommonInvoiceService {
         return mapToResponse(invoice);
     }
 
-    private InvoiceResponse mapToResponse(Invoice invoice) {
-        User landlord = invoice.getContract().getLandlord();
+    private final ra.demo.service.common.InvoiceMapper mapper;
 
-        return InvoiceResponse.builder()
-                .id(invoice.getId())
-                .contractId(invoice.getContract().getId())
-                .roomId(invoice.getContract().getRoom().getId())
-                .roomName(invoice.getContract().getRoom().getRoomName())
-                .roomAddress(invoice.getContract().getRoom().getAddress())
-                .roomNumber(invoice.getContract().getRoomNumber())
-                .tenantId(invoice.getContract().getTenant().getId())
-                .tenantName(invoice.getContract().getTenant().getFullName())
-                .month(invoice.getMonth())
-                .year(invoice.getYear())
-                .electricityIndex(invoice.getElectricityIndex())
-                .waterIndex(invoice.getWaterIndex())
-                .electricityFee(invoice.getElectricityFee())
-                .waterFee(invoice.getWaterFee())
-                .internetFee(invoice.getInternetFee())
-                .serviceFee(invoice.getServiceFee())
-                .depositFee(invoice.getDepositFee())
-                .additionalFee(invoice.getAdditionalFee())
-                .roomFee(invoice.getRoomFee())
-                .totalAmount(invoice.getTotalAmount())
-                .status(invoice.getStatus())
-                .dueDate(invoice.getDueDate())
-                .billingStartDate(invoice.getBillingStartDate())
-                .billingEndDate(invoice.getBillingEndDate())
-                .tenantConfirmedAt(invoice.getTenantConfirmedAt())
-                .paidAt(invoice.getPaidAt())
-                .landlordBankName(landlord.getBankName())
-                .landlordBankAccount(landlord.getBankAccountNumber())
-                .landlordBankAccountName(landlord.getBankAccountName())
-                .createdAt(invoice.getCreatedAt())
-                .build();
+    private InvoiceResponse mapToResponse(Invoice invoice) {
+        return mapper.map(invoice);
     }
 }
-

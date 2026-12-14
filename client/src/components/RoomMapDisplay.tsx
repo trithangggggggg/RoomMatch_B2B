@@ -1,8 +1,8 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Circle, MapContainer, Marker, Popup, useMap } from 'react-leaflet';
+import { Circle, MapContainer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import { Link } from 'react-router-dom';
-import { Crosshair, ExternalLink, MapPin } from 'lucide-react';
+import { Crosshair, ExternalLink, LocateFixed, MapPin, X } from 'lucide-react';
 import { roomMediaUrl, roomPoster } from '../apis/roomMedia';
 import {
   CartoTiles, formatShortPrice, getGoogleMapsViewUrl, isInVietnam,
@@ -14,7 +14,13 @@ interface RoomMapDisplayProps {
   centerLat: number;
   centerLng: number;
   radius: number;
-  onCenterChange?: (lat: number, lng: number) => void;
+  radiusEnabled: boolean;
+  anchorLabel: string;
+  isPinning: boolean;
+  locating: boolean;
+  onPinLocation: (lat: number, lng: number) => void;
+  onTogglePinning: () => void;
+  onUseCurrentLocation: () => void;
 }
 
 interface MapRoom {
@@ -37,37 +43,37 @@ function moved(center: L.LatLng, lat: number, lng: number) {
   return Math.abs(center.lat - lat) > 0.0005 || Math.abs(center.lng - lng) > 0.0005;
 }
 
-function MapEffect({ centerLat, centerLng, onCenterChange }: Omit<RoomMapDisplayProps, 'rooms' | 'radius'>) {
+function MapController({
+  centerLat,
+  centerLng,
+  radiusEnabled,
+  isPinning,
+  onPinLocation,
+}: {
+  centerLat: number;
+  centerLng: number;
+  radiusEnabled: boolean;
+  isPinning: boolean;
+  onPinLocation: (lat: number, lng: number) => void;
+}) {
   const map = useMap();
-  const reportCenter = useEffectEvent(() => {
-    const center = map.getCenter();
-    if (moved(center, centerLat, centerLng)) onCenterChange?.(center.lat, center.lng);
-  });
 
   useEffect(() => {
-    if (moved(map.getCenter(), centerLat, centerLng)) {
-      map.setView([centerLat, centerLng], map.getZoom(), { animate: true });
+    if (radiusEnabled && moved(map.getCenter(), centerLat, centerLng)) {
+      map.flyTo([centerLat, centerLng], Math.max(map.getZoom(), MAP_ZOOM_CONFIG.search.default), {
+        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        duration: 0.55,
+      });
     }
+  }, [map, centerLat, centerLng, radiusEnabled]);
 
-    // Only user drags should trigger a search. Ignore popup auto-pan, resize and setView.
-    let timer: ReturnType<typeof setTimeout>;
-    const schedule = () => {
-      timer = setTimeout(() => reportCenter(), 300);
-    };
-    const cancel = () => {
-      clearTimeout(timer);
-      map.off('moveend', schedule);
-    };
-    // Wait for inertia to finish before reading the final center.
-    const afterDrag = () => map.once('moveend', schedule);
-    map.on('dragstart', cancel);
-    map.on('dragend', afterDrag);
-    return () => {
-      cancel();
-      map.off('dragstart', cancel);
-      map.off('dragend', afterDrag);
-    };
-  }, [map, centerLat, centerLng]);
+  useMapEvents({
+    click(event) {
+      if (!isPinning) return;
+      onPinLocation(event.latlng.lat, event.latlng.lng);
+    },
+  });
+
   return null;
 }
 
@@ -115,7 +121,19 @@ function RoomMarker({ room }: { room: MapRoom }) {
   );
 }
 
-export const RoomMapDisplay: React.FC<RoomMapDisplayProps> = ({ rooms, centerLat, centerLng, radius, onCenterChange }) => {
+export const RoomMapDisplay: React.FC<RoomMapDisplayProps> = ({
+  rooms,
+  centerLat,
+  centerLng,
+  radius,
+  radiusEnabled,
+  anchorLabel,
+  isPinning,
+  locating,
+  onPinLocation,
+  onTogglePinning,
+  onUseCurrentLocation,
+}) => {
   const mapRef = useRef<L.Map>(null);
   const center: L.LatLngTuple = [centerLat, centerLng];
   const validRooms: MapRoom[] = rooms.filter(room => isInVietnam(room.latitude, room.longitude));
@@ -131,21 +149,52 @@ export const RoomMapDisplay: React.FC<RoomMapDisplayProps> = ({ rooms, centerLat
   }
 
   return (
-    <div className="rm-map-shell">
+    <div className={`rm-map-shell${isPinning ? ' is-pinning' : ''}`}>
       <MapContainer ref={mapRef} center={center} {...mapOptions('search')}>
         <CartoTiles />
         <MapResizeHandler />
-        <MapEffect centerLat={centerLat} centerLng={centerLng} onCenterChange={onCenterChange} />
-        <Circle center={center} radius={radius * 1000} interactive={false}
-          pathOptions={{ color: 'var(--primary)', fillOpacity: 0.08, weight: 1.5, dashArray: '6 6' }} />
-        <Marker position={center} icon={centerIcon} interactive={false} keyboard={false} />
+        <MapController
+          centerLat={centerLat}
+          centerLng={centerLng}
+          radiusEnabled={radiusEnabled}
+          isPinning={isPinning}
+          onPinLocation={onPinLocation}
+        />
+        {radiusEnabled && (
+          <>
+            <Circle center={center} radius={radius * 1000} interactive={false}
+              pathOptions={{ color: 'var(--primary)', fillOpacity: 0.08, weight: 1.5, dashArray: '6 6' }} />
+            <Marker position={center} icon={centerIcon} interactive={false} keyboard={false} />
+          </>
+        )}
         {validRooms.map(room => <RoomMarker key={room.id} room={room} />)}
       </MapContainer>
-      <span className="rm-map-zoom-badge">{validRooms.length} phòng trong bán kính {radius} km</span>
+
+      {isPinning ? (
+        <div className="rm-map-pin-banner" role="status">
+          <span><MapPin size={14} /> Nhấp vào vị trí trên bản đồ để ghim tâm bán kính</span>
+          <button type="button" onClick={onTogglePinning} aria-label="Hủy ghim vị trí"><X size={14} /> Hủy</button>
+        </div>
+      ) : (
+        <span className="rm-map-zoom-badge" title={anchorLabel}>
+          {radiusEnabled
+            ? `${validRooms.length} phòng · ${radius} km quanh ${anchorLabel}`
+            : `${validRooms.length} phòng hiển thị trên bản đồ`}
+        </span>
+      )}
+
       <div className="rm-map-floating-actions">
-        <button type="button" onClick={recenter}><Crosshair size={15} /> Về tâm tìm kiếm</button>
+        <button type="button" onClick={onUseCurrentLocation} disabled={locating}>
+          <LocateFixed size={15} /> {locating ? 'Đang định vị...' : 'Vị trí của tôi'}
+        </button>
+        <button type="button" className={isPinning ? 'rm-primary' : undefined} onClick={onTogglePinning}>
+          <MapPin size={15} /> {isPinning ? 'Đang ghim...' : 'Ghim vị trí'}
+        </button>
+        {radiusEnabled && (
+          <button type="button" onClick={recenter}><Crosshair size={15} /> Về tâm</button>
+        )}
         <a className="rm-primary" href={getGoogleMapsViewUrl(centerLat, centerLng)} target="_blank" rel="noopener noreferrer">
-          <ExternalLink size={15} /> Mở khu vực trên Google Maps
+          <ExternalLink size={15} /> Google Maps
         </a>
       </div>
     </div>

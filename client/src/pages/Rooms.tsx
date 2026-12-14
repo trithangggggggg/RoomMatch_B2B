@@ -1,5 +1,6 @@
 import { ActiveFilters, RoomFilters } from '../components/RoomFilters';
 import { SORT_OPTIONS, updateParams } from '../constants/roomFilters';
+import { isInVietnam } from '../components/map/mapConfig';
 import './Rooms.css';
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -11,6 +12,7 @@ import { queryKeys } from '../apis/queryClient';
 import { ListingGridSkeleton } from '../components/skeleton/ListingCardSkeleton';
 import { SkeletonBox } from '../components/skeleton/SkeletonBox';
 import { ListingCard } from '../components/ListingCard';
+import { RoomsNotFoundBanner } from '../components/ConciergeBanner';
 import { useRoomFavorites } from '../hooks/useRoomFavorites';
 
 const RoomMapDisplay = lazy(() => import('../components/RoomMapDisplay').then(m => ({ default: m.RoomMapDisplay })));
@@ -58,12 +60,17 @@ export const Rooms: React.FC = () => {
   const geocoding = React.useRef<AbortController | null>(null);
   useEffect(() => () => geocoding.current?.abort(), [searchParams]);
 
-  // Map state
+  // Map & radius anchor state (anchor stays fixed until user explicitly sets GPS / searches address / pins on map)
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [isMapView, setIsMapView] = useState(false);
+  const [radiusEnabled, setRadiusEnabled] = useState(Boolean(searchParams.get('radius')));
   const [radius, setRadius] = useState(searchParams.get('radius') || '5');
   const [centerLat, setCenterLat] = useState(21.0285);
   const [centerLng, setCenterLng] = useState(105.8542);
+  const [anchorLabel, setAnchorLabel] = useState('Trung tâm Hà Nội');
+  const [isPinning, setIsPinning] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [geocodingPlace, setGeocodingPlace] = useState(false);
 
   const { favorites, handleToggleFavorite } = useRoomFavorites();
   const { data: allAmenities = [] } = useQuery({
@@ -72,20 +79,21 @@ export const Rooms: React.FC = () => {
   });
   const paramsString = searchParams.toString();
   const filters = new URLSearchParams(paramsString);
-  if (isMapView) {
+  if (radiusEnabled) {
     filters.set('lat', String(centerLat));
     filters.set('lng', String(centerLng));
     filters.set('radius', radius);
   }
   filters.sort();
   const filterKey = filters.toString();
+  const pageSize = isMapView ? '30' : '9';
   const { data, isPending, isFetching, isFetchingNextPage, isError, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
-    queryKey: queryKeys.roomsList(filterKey),
+    queryKey: [...queryKeys.roomsList(filterKey), pageSize],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
       const params = new URLSearchParams(filterKey);
       params.set('page', String(pageParam));
-      params.set('size', '9');
+      params.set('size', pageSize);
       return (await api.get<RoomPage>('/rooms', { params, signal })).data;
     },
     getNextPageParam: lastPage => lastPage.last ? undefined : lastPage.number + 1,
@@ -118,7 +126,103 @@ export const Rooms: React.FC = () => {
 
   const handleClearFilters = () => {
     geocoding.current?.abort();
+    setRadiusEnabled(false);
+    setIsPinning(false);
     commit(new URLSearchParams());
+  };
+
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      showToast('Trình duyệt của bạn không hỗ trợ định vị GPS.', 'warning');
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        setLocating(false);
+        const { latitude, longitude } = position.coords;
+        if (!isInVietnam(latitude, longitude)) {
+          showToast('Vị trí GPS của bạn đang nằm ngoài phạm vi Việt Nam.', 'warning');
+          return;
+        }
+        setCenterLat(latitude);
+        setCenterLng(longitude);
+        setAnchorLabel('Vị trí hiện tại của bạn');
+        setRadiusEnabled(true);
+        setIsPinning(false);
+        setIsMapView(true);
+        setFiltersOpen(false);
+        showToast(`Đã đặt tâm tìm kiếm tại vị trí của bạn (${radius} km).`, 'success');
+      },
+      error => {
+        setLocating(false);
+        const msg = error.code === error.PERMISSION_DENIED
+          ? 'Bạn đã từ chối quyền truy cập vị trí. Hãy cho phép định vị hoặc ghim trực tiếp trên bản đồ.'
+          : 'Không lấy được vị trí hiện tại. Vui lòng thử lại hoặc nhập địa điểm.';
+        showToast(msg, 'warning');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
+  const handleLocateAddress = async (queryText: string) => {
+    geocoding.current?.abort();
+    const controller = new AbortController();
+    geocoding.current = controller;
+    setGeocodingPlace(true);
+    try {
+      const query = new URLSearchParams({
+        format: 'json',
+        q: `${queryText}, Việt Nam`,
+        limit: '1',
+        countrycodes: 'vn',
+      });
+      const response = await fetch('https://nominatim.openstreetmap.org/search?' + query, { signal: controller.signal });
+      const [location] = await response.json();
+      if (controller.signal.aborted) return;
+      if (!location) {
+        showToast(`Không tìm thấy địa điểm "${queryText}". Thử nhập cụ thể hơn nhé.`, 'warning');
+        return;
+      }
+      const lat = Number(location.lat);
+      const lng = Number(location.lon);
+      if (!isInVietnam(lat, lng)) {
+        showToast('Địa điểm tìm thấy nằm ngoài phạm vi Việt Nam.', 'warning');
+        return;
+      }
+      const shortName = String(location.display_name || queryText).split(',').slice(0, 2).join(', ');
+      setCenterLat(lat);
+      setCenterLng(lng);
+      setAnchorLabel(shortName);
+      setRadiusEnabled(true);
+      setIsPinning(false);
+      setIsMapView(true);
+      setFiltersOpen(false);
+      showToast(`Đã chuyển tâm bản đồ đến ${shortName}.`, 'success');
+    } catch {
+      if (!controller.signal.aborted) showToast('Không tra cứu được tọa độ địa điểm. Vui lòng thử lại.', 'warning');
+    } finally {
+      if (!controller.signal.aborted) setGeocodingPlace(false);
+    }
+  };
+
+  const handlePinLocation = (lat: number, lng: number) => {
+    if (!isInVietnam(lat, lng)) {
+      showToast('Vui lòng ghim vị trí trong lãnh thổ Việt Nam.', 'warning');
+      return;
+    }
+    setCenterLat(lat);
+    setCenterLng(lng);
+    setAnchorLabel(`Điểm đã ghim (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+    setRadiusEnabled(true);
+    setIsPinning(false);
+    showToast(`Đã ghim tâm tìm kiếm mới (bán kính ${radius} km).`, 'success');
+  };
+
+  const handleStartPinning = () => {
+    setIsMapView(true);
+    setIsPinning(prev => !prev);
+    setFiltersOpen(false);
   };
 
   const handleApplyFilters = async (params: URLSearchParams) => {
@@ -157,7 +261,17 @@ export const Rooms: React.FC = () => {
       <div className={`search-layout ${isMapView ? 'with-map' : ''}`}>
         <RoomFilters key={applied.toString()} params={applied} amenities={allAmenities}
           open={filtersOpen} onClose={() => setFiltersOpen(false)}
-          radius={isMapView ? radius : undefined} onRadiusChange={setRadius}
+          radius={radius}
+          radiusEnabled={radiusEnabled}
+          anchorLabel={anchorLabel}
+          isPinning={isPinning}
+          locating={locating}
+          geocodingPlace={geocodingPlace}
+          onRadiusChange={setRadius}
+          onToggleRadius={enabled => { setRadiusEnabled(enabled); if (!enabled) setIsPinning(false); }}
+          onUseCurrentLocation={handleUseCurrentLocation}
+          onLocateAddress={handleLocateAddress}
+          onStartPinning={handleStartPinning}
           onApply={handleApplyFilters} onClear={handleClearFilters} />
         <main className="results-pane">
           <div className="sticky-toolbar">
@@ -211,6 +325,9 @@ export const Rooms: React.FC = () => {
           {!isMapView && hasNextPage && (isError
             ? <button className="btn btn-outline" onClick={() => fetchNextPage()}>Thử tải thêm phòng</button>
             : <div ref={sentinel} aria-hidden="true" style={{ height: 1 }} />)}
+          {!isPending && !hasNextPage && rooms.length > 0 && (
+            <RoomsNotFoundBanner currentSearch={searchParams.get('search') || ''} />
+          )}
         </main>
 
         {isMapView && (
@@ -221,7 +338,13 @@ export const Rooms: React.FC = () => {
                 centerLat={centerLat}
                 centerLng={centerLng}
                 radius={Number(radius)}
-                onCenterChange={(lat, lng) => { setCenterLat(lat); setCenterLng(lng); }}
+                radiusEnabled={radiusEnabled}
+                anchorLabel={anchorLabel}
+                isPinning={isPinning}
+                locating={locating}
+                onPinLocation={handlePinLocation}
+                onTogglePinning={() => setIsPinning(prev => !prev)}
+                onUseCurrentLocation={handleUseCurrentLocation}
               />
             </Suspense>
           </aside>

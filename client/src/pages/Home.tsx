@@ -1,15 +1,17 @@
+import { normalizeConfig, DEFAULT_HOMEPAGE_CONFIG, useHomepageConfig } from '../apis/homepageConfig';
 import { useQuery } from '@tanstack/react-query';
-import { queryKeys } from '../apis/queryClient';
+import { queryClient, queryKeys } from '../apis/queryClient';
 import { ListingGridSkeleton } from '../components/skeleton/ListingCardSkeleton';
 import { roomTypeLabels } from '../types/roomType';
 import React, { useState, useEffect, useId, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Search, MapPin, Wallet, BedDouble, ArrowRight, Pause, Play, House, ShieldCheck, Zap, Heart, Phone, FileCheck, Check, ChevronDown, Building2, Users, GraduationCap, Maximize2, TramFront, Link as LinkIcon } from 'lucide-react';
+import { Search, MapPin, Wallet, BedDouble, ArrowRight, Pause, Play, House, ShieldCheck, Zap, Heart, Phone, FileCheck, Check, ChevronDown, Building2, Users, GraduationCap, Maximize2, TramFront, Link as LinkIcon, X } from 'lucide-react';
 import { useAuth } from '../store/AuthContext';
 
 import './Home.css';
 import api from '../apis/axiosClient';
 import { ListingCard } from '../components/ListingCard';
+import { RoomVerificationSection } from '../components/ConciergeBanner';
 import { useRoomFavorites } from '../hooks/useRoomFavorites';
 
 interface Room {
@@ -29,32 +31,139 @@ interface Room {
   createdAt: string;
 }
 
-const districts = [
-  ['Cầu Giấy', 'Hà Nội', 'cau-giay'], ['Bình Thạnh', 'TP. Hồ Chí Minh', 'binh-thanh'],
-  ['Hải Châu', 'Đà Nẵng', 'hai-chau'], ['Quận 7', 'TP. Hồ Chí Minh', 'quan-7'], ['Thủ Đức', 'TP. Hồ Chí Minh', 'thu-duc'],
-];
-const benefits = [
-  { icon: House, title: 'Đa dạng lựa chọn', detail: 'Phòng trọ, nhà trọ, căn hộ mini' },
-  { icon: ShieldCheck, title: 'Thông tin minh bạch', detail: 'Xem ảnh thật và chi phí thuê' },
-  { icon: Zap, title: 'Liên hệ trực tiếp', detail: 'Kết nối nhanh với chủ trọ' },
-  { icon: Heart, title: 'Lưu tin yêu thích', detail: 'Dễ dàng theo dõi và so sánh' },
-];
-const steps = [
-  { icon: Search, title: 'Tìm phòng phù hợp', detail: 'Lọc theo khu vực, giá tiền và loại phòng bạn muốn.' },
-  { icon: Phone, title: 'Liên hệ chủ trọ', detail: 'Trao đổi trực tiếp để xem phòng và thống nhất giá thuê.' },
-  { icon: FileCheck, title: 'Ký hợp đồng và dọn vào ở', detail: 'Hoàn tất thủ tục và bắt đầu cuộc sống mới.' },
-];
-const needs = [
-  { icon: Building2, text: 'Phòng đơn', query: 'roomType=SINGLE' }, { icon: BedDouble, text: 'Căn hộ mini', query: 'roomType=APARTMENT' },
-  { icon: House, text: 'Nhà nguyên căn', query: 'roomType=HOUSE' }, { icon: Users, text: 'Phòng đôi', query: 'roomType=DOUBLE' },
-  { icon: GraduationCap, text: 'Ký túc xá', query: 'roomType=DORM' }, { icon: TramFront, text: 'Gần bến xe', query: 'search=bến+xe' },
-  { icon: Maximize2, text: 'Từ 25 m²', query: 'areaMin=25' }, { icon: Wallet, text: 'Đến 3 triệu', query: 'priceMax=3000000' },
-];
+const icons = { House, ShieldCheck, Zap, Heart, Search, Phone, FileCheck, Building2, BedDouble, Users, GraduationCap, TramFront, Maximize2, Wallet };
+function CmsIcon({ name }: { name: string }) {
+  const Icon = Object.hasOwn(icons, name) ? icons[name as keyof typeof icons] : House;
+  return <Icon />;
+}
+
 type FilterOption = { value: string; text: string };
 const roomTypes = Object.entries(roomTypeLabels);
 const typeOptions = [{ value: '', text: 'Loại phòng' }, ...roomTypes.map(([value,text]) => ({value,text}))];
 const budgetOptions = [{ value: '', text: 'Khoảng giá' }, ...[2, 3, 4, 5, 10].map(n => ({ value: String(n * 1000000), text: `Đến ${n} triệu` }))];
-const photos = ['/home/sunlit-room.jpg', 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1280&q=80', 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1280&q=80'];
+
+const regionSuggestions = [
+  { name: 'Hà Nội', city: 'Toàn thành phố' },
+  { name: 'Cầu Giấy', city: 'Hà Nội' },
+  { name: 'Đống Đa', city: 'Hà Nội' },
+  { name: 'Thanh Xuân', city: 'Hà Nội' },
+  { name: 'Hai Bà Trưng', city: 'Hà Nội' },
+  { name: 'Ba Đình', city: 'Hà Nội' },
+  { name: 'Bình Thạnh', city: 'TP. Hồ Chí Minh' },
+  { name: 'Quận 7', city: 'TP. Hồ Chí Minh' },
+  { name: 'Thủ Đức', city: 'TP. Hồ Chí Minh' },
+  { name: 'Hải Châu', city: 'Đà Nẵng' },
+];
+
+function RegionFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+
+  const query = value.trim().toLowerCase();
+  const filtered = query
+    ? regionSuggestions.filter(item =>
+        item.name.toLowerCase().includes(query) || item.city.toLowerCase().includes(query)
+      )
+    : regionSuggestions;
+
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [open]);
+
+  function pick(name: string) {
+    onChange(name);
+    setOpen(false);
+    setActive(-1);
+  }
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      setOpen(true);
+      setActive(0);
+      event.preventDefault();
+      return;
+    }
+    if (!open) return;
+    if (event.key === 'ArrowDown') {
+      setActive(prev => Math.min(prev + 1, filtered.length - 1));
+      event.preventDefault();
+    } else if (event.key === 'ArrowUp') {
+      setActive(prev => Math.max(prev - 1, 0));
+      event.preventDefault();
+    } else if (event.key === 'Escape') {
+      setOpen(false);
+      setActive(-1);
+      event.preventDefault();
+    } else if (event.key === 'Enter' && active >= 0 && filtered[active]) {
+      pick(filtered[active].name);
+      event.preventDefault();
+    }
+  }
+
+  return (
+    <div className="home-filter region-filter" ref={root}>
+      <div className="filter-trigger region-trigger" onClick={() => { inputRef.current?.focus(); setOpen(true); }}>
+        <MapPin aria-hidden="true" />
+        <input
+          ref={inputRef}
+          type="text"
+          role="combobox"
+          aria-label="Khu vực hoặc tên phòng"
+          aria-expanded={open}
+          aria-controls={id}
+          aria-autocomplete="list"
+          placeholder="Chọn khu vực"
+          value={value}
+          onFocus={() => setOpen(true)}
+          onChange={e => { onChange(e.target.value); setOpen(true); setActive(-1); }}
+          onKeyDown={handleKeyDown}
+        />
+        {value && (
+          <button
+            type="button"
+            className="region-clear"
+            aria-label="Xóa khu vực"
+            onMouseDown={e => e.preventDefault()}
+            onClick={e => { e.stopPropagation(); onChange(''); inputRef.current?.focus(); }}
+          >
+            <X size={14} />
+          </button>
+        )}
+        <ChevronDown className={`filter-chevron${open ? ' is-open' : ''}`} aria-hidden="true" />
+      </div>
+      <ul id={id} role="listbox" aria-label="Gợi ý khu vực" hidden={!open || filtered.length === 0} className="filter-options region-options">
+        {filtered.map((item, index) => {
+          const isSelected = value.trim().toLowerCase() === item.name.toLowerCase();
+          return (
+            <li
+              key={item.name}
+              role="option"
+              aria-selected={isSelected}
+              data-active={active === index}
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => pick(item.name)}
+            >
+              <span className="region-option-text">
+                <strong>{item.name}</strong>
+                <small>{item.city}</small>
+              </span>
+              {isSelected && <Check size={15} aria-hidden="true" />}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function HomeFilter({ label, icon, options, value, onChange }: {
   label: string; icon: React.ReactNode; options: FilterOption[]; value: string; onChange: (value: string) => void;
 }) {
@@ -115,13 +224,40 @@ function HomeFilter({ label, icon, options, value, onChange }: {
 }
 export const Home: React.FC = () => {
   const navigate = useNavigate();
+  const { data: config = DEFAULT_HOMEPAGE_CONFIG } = useHomepageConfig();
+  const { hero, benefits, featured, districts, steps, needs, campusBanner, postBanner, audience, mobile, faqs } = config;
+  const photos = hero.photos;
   const [paused, setPaused] = useState(false);
   const { user } = useAuth();
   const postLink = !user ? '/register/landlord' : user.role === 'LANDLORD' ? '/landlord/rooms/new' : user.role === 'ADMIN' ? '/admin/rooms' : '/tenant/profile';
   const { favorites, handleToggleFavorite } = useRoomFavorites();
+  const preview = window.location.search === '?preview=1';
+  useEffect(() => {
+    if (!preview || window.parent === window) return;
+    function receive(event: MessageEvent) {
+      if (event.origin !== location.origin || event.source !== parent || event.data?.type !== 'cms-draft') return;
+      queryClient.setQueryData([...queryKeys.homepageConfig, 'preview'], normalizeConfig(event.data.config));
+    }
+    window.addEventListener('message', receive);
+    parent.postMessage({type:'cms-ready'}, location.origin);
+    return () => window.removeEventListener('message', receive);
+  }, [preview]);
   const { data: rooms = [], isPending, isError: loadError } = useQuery({
-    queryKey: queryKeys.featuredRooms,
-    queryFn: () => api.get<{ content: Room[] }>('/rooms?size=6').then(r => r.data.content),
+    queryKey: preview ? [...queryKeys.featuredRooms, 'preview', config.featuredRoomIds] : queryKeys.featuredRooms,
+    enabled: featured.enabled,
+    queryFn: async () => {
+      if (!preview) return (await api.get<Room[]>('/rooms/featured')).data;
+      const [latest, pins] = await Promise.all([
+        api.get<{content: Room[]}>('/rooms?size=6'),
+        Promise.all(config.featuredRoomIds.map(id =>
+          api.get<Room & {status: string}>('/rooms/' + id).then(r => r.data).catch(() => null)
+        )),
+      ]);
+      const selected: Room[] = [];
+      for (const pin of pins) if (pin?.status === 'DISPLAYING') selected.push(pin);
+      return [...selected, ...latest.data.content.filter(room => !selected.some(pin => pin.id === room.id))].slice(0, 6);
+    },
+    refetchOnMount: true,
   });
   const [region, setRegion] = useState('');
   const [roomType, setRoomType] = useState('');
@@ -132,7 +268,7 @@ export const Home: React.FC = () => {
     if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setInterval(() => setSlide(i => (i + 1) % photos.length), 9000);
     return () => window.clearInterval(timer);
-  }, [paused]);
+  }, [paused, photos.length]);
   function submit(event: React.FormEvent) {
     event.preventDefault();
     const params = new URLSearchParams();
@@ -148,47 +284,48 @@ export const Home: React.FC = () => {
   return (
     <main className="discovery-home">
       <section className="discovery-hero">
-        <div className="hero-scenes" aria-hidden="true">{photos.map((src,i) => <img key={src} fetchPriority={i === 0 ? "high" : "low"} decoding="async" className={i === slide ? 'visible' : ''} src={src} alt="" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = '/home/sunlit-room.jpg'; }} />)}</div>
+        <div className="hero-scenes" aria-hidden="true">{photos.map((src,i) => <img key={i + src} fetchPriority={i === 0 ? "high" : "low"} decoding="async" className={i === slide % photos.length ? 'visible' : ''} src={src} alt="" onError={e => { if (!e.currentTarget.src.endsWith('/home/sunlit-room.jpg')) e.currentTarget.src = '/home/sunlit-room.jpg'; }} />)}</div>
         <div className="discovery-wrap discovery-intro">
-          <h1>Tìm phòng trọ phù hợp<br/><em>với bạn</em></h1>
-          <p>Khám phá phòng trọ, nhà trọ, căn hộ mini trên toàn quốc.<br/>Tìm kiếm nhanh chóng, thông tin rõ ràng, liên hệ trực tiếp.</p>
+          {hero.badge && <strong>{hero.badge}</strong>}
+          <h1>{hero.title}<br/><em>{hero.emphasis}</em></h1>
+          <p style={{ whiteSpace: 'pre-line' }}>{hero.detail}</p>
+          {hero.showSearch &&
           <form className="discovery-search" onSubmit={submit}>
-            <label><MapPin/><input aria-label="Khu vực hoặc tên phòng" placeholder="Chọn khu vực" list="district-options" value={region} onChange={e=>setRegion(e.target.value)}/><datalist id="district-options">{districts.map(([name])=><option key={name} value={name}/>)}</datalist></label>
+            <RegionFilter value={region} onChange={setRegion} />
             <HomeFilter label="Loại phòng" icon={<BedDouble/>} options={typeOptions} value={roomType} onChange={setRoomType}/>
             <HomeFilter label="Khoảng giá" icon={<Wallet/>} options={budgetOptions} value={priceMax} onChange={setPriceMax}/>
-            <button className="discovery-cta" type="submit"><Search size={19}/>Tìm kiếm</button>
-          </form>
+            <button className="discovery-cta" type="submit"><Search size={19}/>{hero.cta}</button>
+          </form>}
         </div>
         <button className="scene-toggle" onClick={()=>setPaused(!paused)} aria-label={paused ? 'Phát ảnh nền' : 'Tạm dừng ảnh nền'}>{paused ? <Play size={14}/> : <Pause size={14}/>}</button>
       </section>
-      <section className="discovery-wrap benefits" aria-label="Tiện ích RoomMatch">{benefits.map(({icon:Icon,title,detail})=><div key={title}><i><Icon/></i><div><b>{title}</b><small>{detail}</small></div></div>)}</section>
-      <section className="featured-band"><div className="discovery-wrap home-section">
-        <header><h2>Phòng trọ nổi bật</h2><Link to="/rooms">Xem thêm <ArrowRight/></Link></header>
+      {benefits.enabled && <section className="discovery-wrap benefits" aria-label="Tiện ích RoomMatch">
+        {benefits.items.map(({icon,title,detail},i)=><div key={i}><i><CmsIcon name={icon}/></i><div><b>{title}</b><small>{detail}</small></div></div>)}
+      </section>}
+      {featured.enabled && <section className="featured-band"><div className="discovery-wrap home-section">
+        <header><h2>{featured.title}</h2><Link to="/rooms">{featured.cta} <ArrowRight/></Link></header>
         {isPending ? <div className="featured-grid"><ListingGridSkeleton count={6} /></div> : rooms.length ? <div className="featured-grid">{rooms.map(room=><ListingCard key={room.id} room={room} saved={favorites.has(room.id)} onSave={handleToggleFavorite}/>)}</div> : <p>{loadError ? 'Chưa thể tải danh sách phòng.' : 'Chưa có phòng đang hiển thị.'}</p>}
-      </div></section>
+      </div></section>}
+      {districts.enabled && <section className="discovery-wrap home-section">
+        <header><h2>{districts.title}</h2><Link to="/rooms">{districts.cta} <ArrowRight/></Link></header>
+        <div className="district-grid">{districts.items.map(({name,city,image},i)=><Link key={i} to={'/rooms?search='+encodeURIComponent(name)}><img src={image} alt="" loading="lazy"/><span><b>{name}</b><small>{city}</small></span></Link>)}</div>
+      </section>}
+      {(steps.enabled || postBanner.enabled) && <section className="journey-band" id="quy-trinh"><div className="discovery-wrap home-section">
+        {steps.enabled && <><h2>{steps.title}</h2>
+        <ol>{steps.items.map(({icon,title,detail},i)=><li key={i}><i><small>{i+1}</small><CmsIcon name={icon}/></i><h3>{title}</h3><p>{detail}</p></li>)}</ol></>}
+        {postBanner.enabled && <div className="post-banner"><img className="cms-bg" alt="" src={postBanner.image}/><div><h2>{postBanner.title}</h2><p>{postBanner.detail}</p><Link to={postBanner.to==='post'?postLink:postBanner.to}>{postBanner.cta} <ArrowRight size={15}/></Link></div></div>}
+      </div></section>}
       <section className="discovery-wrap home-section">
-        <header><h2>Khu vực được quan tâm</h2><Link to="/rooms">Xem tất cả <ArrowRight/></Link></header>
-        <div className="district-grid">{districts.map(([name,city,pic])=><Link key={name} to={'/rooms?search='+encodeURIComponent(name)}><img src={'/home/'+pic+'.jpg'} alt="" loading="lazy"/><span><b>{name}</b><small>{city}</small></span></Link>)}</div>
+        {needs.enabled && <><header><h2>{needs.title}</h2><Link to="/rooms">{needs.cta} <ArrowRight/></Link></header>
+        <div className="needs-grid">{needs.items.map(({icon,text,query},i)=><Link key={i} to={'/rooms?'+query}><CmsIcon name={icon}/>{text}</Link>)}</div></>}
+        {campusBanner.enabled && <div className="campus-banner"><img className="cms-bg" alt="" src={campusBanner.image}/><h2>{campusBanner.title}</h2><p>{campusBanner.detail}</p><Link className="discovery-cta" to={campusBanner.to==='post'?postLink:campusBanner.to}>{campusBanner.cta} <ArrowRight size={15}/></Link></div>}
+        {audience.enabled && <div className="audience-grid">{audience.items.map((panel,i)=><Link to={panel.to==='post'?postLink:panel.to} key={i}><img src={panel.image} alt="" loading="lazy"/><div><h3>{panel.title}</h3>{panel.items.map((item,j)=><p key={j}><Check size={15}/>{item}</p>)}</div></Link>)}</div>}
+        <RoomVerificationSection />
+        {mobile.enabled && <div className="mobile-banner"><img src={mobile.image} alt="" loading="lazy"/><h2>{mobile.title}</h2><div><button onClick={copyLink}><LinkIcon size={16}/> {mobile.cta}</button><small role="status">{shareMessage}</small></div></div>}
       </section>
-      <section className="journey-band" id="quy-trinh"><div className="discovery-wrap home-section">
-        <h2>Thuê phòng dễ dàng chỉ với 3 bước</h2>
-        <ol>{steps.map(({icon:Icon,title,detail},i)=><li key={title}><i><small>{i+1}</small><Icon/></i><h3>{title}</h3><p>{detail}</p></li>)}</ol>
-        <div className="post-banner"><div><h2>Bạn có phòng trống?</h2><p>Đăng tin để người thuê tìm thấy phòng của bạn.</p><Link to={postLink}>Đăng phòng ngay <ArrowRight size={15}/></Link></div></div>
-      </div></section>
-      <section className="discovery-wrap home-section">
-        <header><h2>Tìm theo nhu cầu</h2><Link to="/rooms">Xem tất cả <ArrowRight/></Link></header>
-        <div className="needs-grid">{needs.map(({icon:Icon,text,query})=><Link key={text} to={'/rooms?'+query}><Icon/>{text}</Link>)}</div>
-        <div className="campus-banner"><h2>Tìm trọ gần trường,<br/>đi học thuận tiện hơn</h2><p>Khám phá phòng trọ quanh khu đại học.</p><Link className="discovery-cta" to="/rooms?search=Đại+học">Khám phá ngay <ArrowRight size={15}/></Link></div>
-        <div className="audience-grid">{[
-          {title:'Dành cho người thuê',pic:'tenant',to:'/rooms',items:['Tìm phòng nhanh theo nhu cầu','Thông tin rõ ràng, hình ảnh thực tế','Liên hệ trực tiếp với chủ trọ','Lưu và so sánh phòng yêu thích']},
-          {title:'Dành cho chủ trọ',pic:'landlord',to:postLink,items:['Đăng tin cho thuê dễ dàng','Tiếp nhận lịch xem phòng','Quản lý hợp đồng và hóa đơn','Theo dõi tình trạng phòng']},
-        ].map(panel=><Link to={panel.to} key={panel.pic}><img src={'/home/'+panel.pic+'.jpg'} alt="" loading="lazy"/><div><h3>{panel.title}</h3>{panel.items.map(item=><p key={item}><Check size={15}/>{item}</p>)}</div></Link>)}</div>
-        <div className="mobile-banner"><img src="/home/mobile.jpg" alt="" loading="lazy"/><h2>Trải nghiệm RoomMatch<br/>mọi lúc, mọi nơi</h2><div><button onClick={copyLink}><LinkIcon size={16}/> Sao chép liên kết</button><small role="status">{shareMessage}</small></div></div>
-      </section>
-      <section className="discovery-wrap home-section renter-guide" id="cam-nang"><header><h2>Cẩm nang thuê phòng</h2></header>
-        <details><summary>Tiền thuê mỗi tháng gồm những khoản nào?</summary><p>Kiểm tra giá thuê, tiền điện, nước, internet, vệ sinh và gửi xe trong chi tiết phòng.</p></details>
-        <details><summary>Nên kiểm tra gì khi đến xem phòng?</summary><p>Thử vòi nước, ổ cắm, khóa cửa và kiểm tra ánh sáng, thông gió, lối ra vào.</p></details>
-      </section>
+      {faqs.enabled && <section className="discovery-wrap home-section renter-guide" id="cam-nang"><header><h2>{faqs.title}</h2></header>
+        {faqs.items.map((item,i)=><details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}
+      </section>}
     </main>
   );
 };

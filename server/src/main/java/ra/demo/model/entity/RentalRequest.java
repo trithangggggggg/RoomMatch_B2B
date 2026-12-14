@@ -20,6 +20,8 @@ public class RentalRequest {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    private Double depositAmount;
+    @Column(columnDefinition = "TEXT") private String paymentProofUrl;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tenant_id", nullable = false)

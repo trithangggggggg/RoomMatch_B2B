@@ -19,7 +19,7 @@ export function useTablePage<T>(rows: T[], size: number) {
 
 export const requestStatuses = {
   PENDING: 'Chờ duyệt', ACCEPTED: 'Chủ trọ đồng ý', REJECTED: 'Từ chối',
-  DEPOSIT_SUBMITTED: 'Đã gửi cọc', DEPOSIT_CONFIRMED: 'Đã cọc giữ phòng', CANCELLED: 'Đã hủy',
+  DISBURSED:'Đã gộp vào kỳ đầu', REFUNDED:'Đã hoàn cọc', DEPOSIT_SUBMITTED: 'Đã gửi cọc', DEPOSIT_CONFIRMED: 'Đã cọc giữ phòng', CANCELLED: 'Đã hủy',
 };
 
 export function TableSearch({ query, onQuery, placeholder, filter, onFilter, options, label }: {

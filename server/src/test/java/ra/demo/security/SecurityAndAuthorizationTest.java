@@ -15,7 +15,8 @@ import ra.demo.repository.UserRepository;
 
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -35,6 +36,13 @@ class SecurityAndAuthorizationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Test
+    void webhookRejectsMissingOrWrongKey() throws Exception {
+        mockMvc.perform(post("/api/webhooks/sepay")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/webhooks/sepay").header("Authorization","Apikey wrong"))
+                .andExpect(status().isUnauthorized());
+    }
 
     @Test
     void publicEndpoints_shouldBeAccessibleWithoutAuthentication() throws Exception {
@@ -79,11 +87,48 @@ class SecurityAndAuthorizationTest {
 
         String token = jwtTokenProvider.generateToken(tenant.getEmail());
 
+        for (String action : java.util.List.of("invoices/1/confirm-platform-payment","invoices/1/disburse-landlord","rental-requests/1/refund-deposit"))
+            mockMvc.perform(put("/api/admin/" + action).header("Authorization","Bearer " + token)).andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/admin/homepage-config").header("Authorization", "Bearer " + token)
+                .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/concierge-requests").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/rental-requests/landlord").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void homepageAndConciergeWorkflow() throws Exception {
+        String base = "/api/admin/concierge-requests";
+        mockMvc.perform(get(base)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/public/homepage-config")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/rooms/featured")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/public/concierge-requests").contentType("application/json").content("{}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/public/concierge-requests").contentType("application/json").content("""
+                {"type":"VERIFY_ROOM","contactInfo":"test-contact","locationOrLink":"Hanoi"}
+                """)).andExpect(status().isCreated());
+        var admin = userRepository.save(User.builder().fullName("CMS").email("cms@example.org")
+                .phoneNumber("0990001234").password("unused").role(UserRole.ADMIN).status(UserStatus.ACTIVE).build());
+        String auth = "Bearer " + jwtTokenProvider.generateToken(admin.getEmail());
+        mockMvc.perform(put("/api/admin/homepage-config").header("Authorization", auth)
+                .contentType("application/json").content("""
+                {"featuredRoomIds":[999999],"hero":{"title":"Demo"}}
+                """)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/public/homepage-config")).andExpect(jsonPath("$.hero.title").value("Demo"));
+        var response = mockMvc.perform(get(base + "?type=VERIFY_ROOM&status=NEW&search=CONTACT")
+                .header("Authorization", auth)).andExpect(jsonPath("$.totalElements").value(1))
+                .andReturn().getResponse().getContentAsString();
+        long id = new tools.jackson.databind.ObjectMapper().readTree(response).at("/content/0/id").asLong();
+        mockMvc.perform(put(base + "/" + id).header("Authorization", auth).contentType("application/json").content("""
+                {"status":"COMPLETED","adminNote":"done"}
+                """)).andExpect(jsonPath("$.adminNote").value("done"));
+        mockMvc.perform(delete(base + "/" + id).header("Authorization", auth)).andExpect(status().isNoContent());
     }
 
     @Test

@@ -11,15 +11,61 @@
 }
 
 @media (min-width: 769px) {
+  html:has(.search-page),
+  body:has(.search-page) {
+    overflow: hidden;
+  }
+  #root:has(.search-page) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  #root:has(.search-page) > .navbar {
+    flex-shrink: 0;
+  }
+  #root:has(.search-page) > .roommatch-footer {
+    display: none;
+  }
+  .search-page.container-full {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    padding: 14px clamp(12px, 1.4vw, 24px) 14px;
+    overflow: hidden;
+  }
+  .search-page .search-layout {
+    height: 100%;
+    align-items: stretch;
+  }
   .search-page .search-layout:not(.with-map) {
     grid-template-columns: clamp(260px, 22vw, 320px) minmax(0, 1fr);
   }
-  .search-page #room-filters { position: sticky; top: 84px; }
+  .search-page #room-filters {
+    position: static;
+    height: 100%;
+    max-height: 100%;
+  }
+  .search-page .results-pane {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 6px;
+    padding-bottom: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-color) transparent;
+  }
 }
 
 @media (min-width: 1100px) {
   .search-page.map-search-page .search-layout.with-map {
     grid-template-columns: clamp(260px, 20vw, 312px) minmax(300px, .8fr) minmax(0, 1.25fr);
+  }
+  .search-page.map-search-page .map-fixed-container {
+    position: static;
+    top: auto;
+    height: 100%;
+    min-height: 0;
   }
 }
 
@@ -114,6 +160,98 @@
 
 .filter-verified input:checked { background: var(--filter-accent); }
 .filter-verified input:checked::before { transform: translateX(14px); }
+.radius-filter-box {
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--bg-hover) 55%, var(--bg-card));
+}
+
+.radius-filter-box .radius-toggle {
+  padding: 0;
+  background: transparent;
+  font-size: 13px;
+}
+
+.radius-place-row {
+  display: flex;
+  gap: 6px;
+}
+
+.radius-place-row input {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  padding: 7px 10px;
+}
+
+.radius-place-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  padding: 6px 10px;
+}
+
+.radius-quick-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.radius-quick-btns .filter-chip {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.radius-active-meta {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-color);
+}
+
+.radius-anchor-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.radius-anchor-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radius-anchor-label svg {
+  flex-shrink: 0;
+}
+
+.radius-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.radius-slider-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.radius-slider-row strong {
+  color: var(--text-heading);
+  min-width: 38px;
+  text-align: right;
+}
+
 .filter-more { color: var(--primary); font-weight: 700; align-self: flex-start; border: 0; padding: 4px 0; }
 .filter-more[aria-expanded="true"] svg { transform: rotate(180deg); }
 .filter-actions {

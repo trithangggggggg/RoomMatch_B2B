@@ -7,5 +7,7 @@ import ra.demo.model.enums.RequestStatus;
 
 public interface AdminRentalRequestService {
     Page<RentalRequestResponse> getAdminRequests(String email, String search, RequestStatus status, Pageable pageable);
+    void adminRefundDeposit(String email, Long id, String reason);
+    void receiveDeposit(Long id, double amount);
     RentalRequestResponse adminConfirmDeposit(String email, Long id);
 }

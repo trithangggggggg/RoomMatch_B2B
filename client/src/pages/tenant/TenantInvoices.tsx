@@ -42,7 +42,7 @@ export const TenantInvoices: React.FC = () => {
   const handleConfirmPayment = async (invoiceId: number) => {
     const result = await Swal.fire({
       title: 'Xác nhận đã chuyển khoản?',
-      text: 'Bạn xác nhận đã chuyển khoản tiền phòng cho chủ trọ. Chủ trọ sẽ nhận được thông báo và xác nhận lại.',
+      text: 'Bạn xác nhận đã chuyển khoản tiền phòng theo đúng tài khoản và nội dung trên hóa đơn.',
       icon: 'question',
       showCancelButton: true,
       confirmButtonText: 'Đã chuyển khoản',
@@ -54,7 +54,7 @@ export const TenantInvoices: React.FC = () => {
 
     try {
       await api.put(`/v1/invoices/${invoiceId}/tenant-confirm`);
-      showToast('Đã báo chuyển khoản thành công! Chờ chủ trọ xác nhận.', 'success');
+      showToast('Đã báo chuyển khoản thành công! Chờ bên nhận xác nhận.', 'success');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Lỗi khi xác nhận', 'error');
     }
@@ -104,7 +104,7 @@ export const TenantInvoices: React.FC = () => {
         <AlertTriangle size={20} style={{ marginTop: '3px', flexShrink: 0 }} />
         <div style={{ fontSize: '0.9rem' }}>
           <strong style={{ color: '#b45309', marginRight: '4px' }}>LƯU Ý QUAN TRỌNG:</strong> 
-          Vui lòng thực hiện chuyển khoản trực tiếp vào số tài khoản ngân hàng của chủ trọ được hiển thị trong mục <strong>"Chi tiết hóa đơn"</strong>. Sau khi chuyển khoản thành công, vui lòng nhấn nút <strong>"Tôi đã chuyển khoản"</strong> để gửi thông báo xác nhận thanh toán cho chủ trọ.
+          Vui lòng thực hiện chuyển khoản vào đúng tài khoản (Sàn thu hộ kỳ đầu, chủ trọ nhận từ kỳ sau) được hiển thị trong mục <strong>"Chi tiết hóa đơn"</strong>. Sau khi chuyển khoản thành công, vui lòng nhấn nút <strong>"Tôi đã chuyển khoản"</strong> để gửi thông báo xác nhận thanh toán cho bên nhận.
         </div>
       </div>
 
@@ -181,7 +181,7 @@ export const TenantInvoices: React.FC = () => {
 
                       {inv.status === 'PENDING_CONFIRM' && (
                         <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--info)', fontSize: '0.85rem', fontWeight: 500 }}>
-                          <Clock size={14} /> Đang chờ chủ trọ xác nhận...
+                          <Clock size={14} /> Đang chờ bên nhận xác nhận...
                         </span>
                       )}
                     </div>

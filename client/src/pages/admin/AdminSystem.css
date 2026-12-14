@@ -1,0 +1,72 @@
+.admin-portal.portal-layout, .navbar.admin-header {
+  --primary:#087C2B; --primary-light:#E8F5E9;
+  --bg-app:#F6F7F8; --bg-card:#fff; --border-color:#E2E5E9;
+  --text-heading:#17212B; --text-main:#344150; --text-muted:#596777;
+  --control:40px; --corner:8px;
+  color:var(--text-main); font-size:14px;
+}
+[data-theme=dark] :is(.admin-portal.portal-layout,.navbar.admin-header) {
+  --primary:#75df97; --primary-light:#153e2a; --bg-app:#10161d; --bg-card:#19222c;
+  --border-color:#33414e; --text-heading:#f3f6fa; --text-main:#dde4ea; --text-muted:#a9b7c5;
+}
+.navbar.admin-header { position:sticky; top:0; box-shadow:none }
+.admin-crumb { margin-left:24px; padding-left:24px; border-left:1px solid var(--border-color); display:flex; gap:12px; color:var(--text-muted); font-size:13px }
+.admin-crumb strong { color:var(--text-heading); font-weight:600 }
+.admin-header :is(.btn-icon,.admin-home-link,.user-avatar-btn) { min-height:36px; border-radius:8px }
+.admin-header .user-dropdown,.admin-portal .admin-actions { border:1px solid var(--border-color); border-radius:8px; background:var(--bg-card); box-shadow:0 8px 24px #10182814 }
+.admin-portal .admin-navigation .portal-menu-link { min-height:40px; font-size:14px; gap:12px; box-shadow:none }
+.admin-portal .admin-nav-group + .admin-nav-group { border:0; padding-top:4px }
+.admin-portal .admin-nav-heading { padding:4px 12px }
+.admin-portal .admin-nav-label { font-size:11px }
+.admin-portal .portal-main { padding:24px; scrollbar-width:thin; scroll-padding-top:92px }
+.admin-portal .portal-main h2 { font-size:24px; font-weight:650; line-height:1.3; color:var(--text-heading); letter-spacing:-.025em }
+.admin-portal .portal-main h3 { font-size:17px; font-weight:600; color:var(--text-heading) }
+.admin-portal .portal-title-row { margin-bottom:16px; flex-wrap:wrap }
+.admin-portal :is(.admin-overview,.admin-overview-grid,.admin-wallet-page) { gap:16px }
+.admin-portal :is(.admin-overview section,.admin-wallet-metrics > div) { padding:16px; border-radius:var(--corner) }
+.admin-portal .admin-metric a { min-height:40px }
+.admin-portal .admin-metric strong { font-size:16px }
+.admin-portal .portal-main :is(.btn,select,input:not([type=checkbox],[type=radio],[type=file]),textarea,.admin-content button:not(.modal-close-btn)) {
+  min-height:var(--control); font:inherit; font-size:14px; border-radius:var(--corner); box-shadow:none; max-width:100%;
+}
+.admin-portal .portal-main :is(select,.input-control,textarea) { background:var(--bg-card); color:var(--text-heading); border:1px solid var(--border-color); padding:8px 12px }
+.admin-portal .portal-main .btn-primary { background:#087C2B; color:white; border-color:transparent }
+.admin-portal .portal-main .btn-primary:hover { background:#056523 }
+:is(.admin-portal,.admin-header) :focus-visible { outline:3px solid var(--primary); outline-offset:2px }
+.admin-portal button:disabled { opacity:.5; cursor:not-allowed }
+.admin-portal .portal-main .table-container { border:1px solid var(--border-color); border-radius:8px; box-shadow:none; background:var(--bg-card); overflow:auto }
+.admin-portal .portal-main .portal-table { font-size:14px; border-collapse:separate; border-spacing:0 }
+.admin-portal .portal-main .portal-table :is(th,td) { border:0; border-bottom:1px solid var(--border-color); padding:12px 16px; height:56px }
+.admin-portal .portal-main .portal-table th { background:var(--bg-app); color:var(--text-muted); height:44px; font-size:13px; font-weight:600; letter-spacing:0; text-transform:none }
+.admin-portal .portal-table tbody tr:hover { background:var(--bg-hover) }
+.admin-portal .portal-main .portal-table .btn-sm { min-height:32px; padding:6px 8px }
+.admin-portal .portal-main .badge { padding:4px 8px; border:0; border-radius:6px; font-size:12px; font-weight:600 }
+.admin-portal .portal-main .modal-content { border-radius:12px; font-size:14px; background:var(--bg-card) }
+.admin-portal .portal-main :is(.modal-body,.modal-header,.modal-footer) { padding:16px 24px }
+.admin-portal .empty-state { padding:32px; color:var(--text-muted); text-align:center }
+.admin-portal .skeleton-box { border-radius:8px }
+.admin-portal .admin-actions { position:fixed; inset:auto; margin:0; padding:4px }
+.admin-portal .portal-table .admin-actions button { display:flex; width:100%; border:none; justify-content:flex-start; gap:8px; min-height:40px }
+.admin-actions button::after { content:attr(title) }
+.admin-scrim { display:none }
+@media(max-width:1000px) {
+  .navbar.admin-header .admin-crumb { display:none }
+  .admin-portal .portal-main { padding:16px }
+}
+@media(max-width:768px) {
+  #root .admin-portal .portal-sidebar { display:none }
+  #root .admin-portal .portal-sidebar.open { display:flex; position:fixed; inset:52px auto 0 0; z-index:1101; width:min(280px,83vw); height:calc(100dvh - 52px); max-height:none }
+  .admin-scrim { display:block; position:fixed; inset:52px 0 0; background:#10182866; border:none; z-index:1100 }
+  .admin-portal .portal-main { padding:12px; width:100% }
+  .admin-portal .portal-main :is(.portal-title-row,.admin-page-heading) { align-items:flex-start; flex-wrap:wrap }
+  .admin-portal .portal-main .portal-title-row > div { max-width:100%; flex-wrap:wrap }
+  .admin-header .nav-actions { gap:4px }
+  .navbar.admin-header { padding-inline:8px; gap:4px }
+}
+
+/* Compact desktop workspace. Keep phone controls at touch size. */
+@media (min-width:1121px) {
+  .navbar.admin-header, .portal-layout.admin-portal { --admin-scale:.75; zoom:var(--admin-scale) }
+  #root .portal-layout.admin-portal { height:calc(100dvh / var(--admin-scale) - 52px) }
+}
+.admin-portal .portal-main:has(.cms-editor) { padding-top:0 }

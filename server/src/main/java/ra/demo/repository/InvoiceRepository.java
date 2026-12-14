@@ -12,6 +12,12 @@ import ra.demo.model.enums.InvoiceStatus;
 
 @Repository
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<Invoice> findLockedById(Long id);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths={"contract.tenant","contract.landlord","contract.room"})
+    java.util.List<Invoice> findByPaymentRecipientOrderByIdDesc(String recipient);
+    boolean existsByViewingRequestId(Long id);
+
     Page<Invoice> findByContractLandlordId(Long landlordId, Pageable pageable);
     Page<Invoice> findByContractTenantId(Long tenantId, Pageable pageable);
     Page<Invoice> findByContractId(Long contractId, Pageable pageable);
@@ -26,6 +32,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
                                 @Param("status") InvoiceStatus status, 
                                 Pageable pageable);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     java.util.List<Invoice> findByStatusAndDueDateBefore(InvoiceStatus status, java.time.LocalDate date);
 
     boolean existsByContractIdAndMonthAndYear(Long contractId, Integer month, Integer year);

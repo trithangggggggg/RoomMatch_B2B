@@ -1,12 +1,11 @@
 import { DashboardSkeleton } from '../../components/skeleton/DashboardSkeleton';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSearch, TablePager, useTablePage, requestStatuses } from '../../components/common/TableControls';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { RoomImageSlider } from '../../components/RoomImageSlider';
 import { Heart, Search, Calendar, ChevronRight, MapPin, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import Swal from 'sweetalert2';
 
 interface Request {
   id: number;
@@ -37,34 +36,6 @@ export const TenantDashboard: React.FC = () => {
   const requests = recent.data?.content ?? [];
   const recommendedRooms = suggested.data?.content ?? [];
   const loading = recent.isPending || suggested.isPending;
-
-  useEffect(() => {
-    // Check onboarding guide
-    if (!localStorage.getItem('tenantHasSeenGuide')) {
-      showOnboardingGuide();
-      localStorage.setItem('tenantHasSeenGuide', 'true');
-    }
-  }, []);
-
-  const showOnboardingGuide = () => {
-    Swal.fire({
-      title: 'Chào mừng Khách thuê mới!',
-      html: `
-        <div style="text-align: left; font-size: 0.95rem; line-height: 1.6;">
-          <p>Tìm phòng trọ ưng ý dễ dàng với 3 bước sau:</p>
-          <ol style="padding-left: 1.5rem; margin-bottom: 1rem;">
-            <li style="margin-bottom: 0.5rem;"><strong>Xác minh danh tính (eKYC):</strong> Để đảm bảo an toàn và được quyền ký Hợp đồng, vui lòng vào <b style="color: var(--primary)">Tài khoản</b> để tải lên CCCD của bạn.</li>
-            <li style="margin-bottom: 0.5rem;"><strong>Tìm và Đặt lịch xem phòng:</strong> Khám phá hàng ngàn phòng trọ và gửi yêu cầu đặt lịch xem trực tiếp cho chủ trọ.</li>
-            <li><strong>Chuyển cọc & Ký hợp đồng:</strong> Khi ưng ý, bạn có thể chuyển cọc giữ phòng bằng mã VietQR và ký <b style="color: var(--primary)">Hợp đồng điện tử</b> an toàn.</li>
-          </ol>
-          <p>Chúc bạn sớm tìm được không gian sống lý tưởng!</p>
-        </div>
-      `,
-      icon: 'info',
-      confirmButtonText: 'Bắt đầu ngay',
-      confirmButtonColor: 'var(--primary)'
-    });
-  };
 
   const getStatusBadgeClass = (status: string) => {
     switch (status) {
@@ -103,7 +74,7 @@ export const TenantDashboard: React.FC = () => {
           Bạn đang tìm kiếm không gian sống lý tưởng? Hãy khám phá hàng ngàn phòng trọ chất lượng, giá tốt và liên hệ trực tiếp với chủ trọ trên hệ thống của chúng tôi.
         </p>
         <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-          <button onClick={showOnboardingGuide} className="btn" style={{ backgroundColor: 'rgba(255,255,255,0.2)', color: 'white', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.25rem', borderRadius: 'var(--radius-full)', border: '1px solid rgba(255,255,255,0.4)' }}>
+          <button onClick={() => window.dispatchEvent(new CustomEvent('roommatch:open-tour'))} className="btn" style={{ backgroundColor: 'rgba(255,255,255,0.2)', color: 'white', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.25rem', borderRadius: 'var(--radius-full)', border: '1px solid rgba(255,255,255,0.4)' }}>
             Hướng dẫn sử dụng
           </button>
           <Link to="/rooms" className="btn" style={{ backgroundColor: 'white', color: 'var(--primary)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.25rem', borderRadius: 'var(--radius-full)' }}>

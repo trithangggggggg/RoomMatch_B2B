@@ -269,6 +269,50 @@
   color: white;
 }
 
+.rm-map-shell.is-pinning .leaflet-container {
+  cursor: crosshair !important;
+}
+
+.rm-map-pin-banner {
+  position: absolute;
+  z-index: 410;
+  top: 12px;
+  left: 54px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--rm-accent);
+  color: white;
+  font: 700 12px/1.35 var(--font-sans);
+  box-shadow: var(--rm-shadow);
+}
+
+.rm-map-pin-banner span,
+.rm-map-pin-banner button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rm-map-pin-banner button {
+  border: 1px solid rgb(255 255 255 / 45%);
+  background: rgb(255 255 255 / 16%);
+  color: white;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rm-map-floating-actions > :disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .rm-map-floating-actions > :hover, .rm-popup-actions a:hover { border-color: var(--primary); filter: brightness(1.08); }
 .rm-map-shell:has(.leaflet-popup) :is(.rm-map-zoom-badge, .rm-map-floating-actions) { visibility: hidden; }
 .rm-map-shell .map-picker-locate-btn { bottom: 20px; }

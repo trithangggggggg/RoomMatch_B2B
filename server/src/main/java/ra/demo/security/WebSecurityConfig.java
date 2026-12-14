@@ -77,6 +77,9 @@ public class WebSecurityConfig {
                 // Public auth paths
                 .requestMatchers("/api/auth/**").permitAll()
                 // Public room and review details paths
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/public/**", "/api/rooms/featured").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/public/concierge-requests", "/api/webhooks/sepay").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/rooms").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/rooms/{id:\\d+}").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/reviews/room/**").permitAll()

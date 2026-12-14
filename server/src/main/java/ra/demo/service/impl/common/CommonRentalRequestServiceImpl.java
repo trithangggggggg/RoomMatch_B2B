@@ -28,7 +28,7 @@ public class CommonRentalRequestServiceImpl implements CommonRentalRequestServic
     @org.springframework.beans.factory.annotation.Value("${admin.bank-account-name:}")
     private String adminBankAccountName;
 
-    @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:500000}")
+    @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:50000}")
     private Double adminViewingDeposit;
 
     public CommonRentalRequestServiceImpl(RentalRequestRepository rentalRequestRepository, UserRepository userRepository) {
@@ -71,6 +71,7 @@ public class CommonRentalRequestServiceImpl implements CommonRentalRequestServic
         }
 
         RentalRequestResponse.RentalRequestResponseBuilder builder = RentalRequestResponse.builder()
+                .depositAmount(request.getDepositAmount()).paymentProofUrl(request.getPaymentProofUrl())
                 .id(request.getId())
                 .room(RentalRequestResponse.RoomInfo.builder()
                         .id(request.getRoom().getId())
@@ -112,7 +113,7 @@ public class CommonRentalRequestServiceImpl implements CommonRentalRequestServic
                .adminBankId(adminBankId)
                .adminBankAccountNumber(adminBankAccountNumber)
                .adminBankAccountName(adminBankAccountName)
-               .viewingDeposit(adminViewingDeposit);
+               .viewingDeposit(request.getDepositAmount() == null ? adminViewingDeposit : request.getDepositAmount());
 
         return builder.build();
     }

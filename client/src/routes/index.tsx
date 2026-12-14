@@ -51,6 +51,8 @@ const AdminEkycReview = lazy(() => import('../pages/admin/AdminEkycReview').then
 const AdminReviews = lazy(() => import('../pages/admin/AdminReviews').then((m) => ({ default: m.AdminReviews })));
 const AdminRentalRequests = lazy(() => import('../pages/admin/AdminRentalRequests').then((m) => ({ default: m.AdminRentalRequests })));
 const AdminContracts = lazy(() => import('../pages/admin/AdminContracts').then((m) => ({ default: m.AdminContracts })));
+const AdminHomepageCms = lazy(() => import('../pages/admin/AdminHomepageCms'));
+const AdminConciergeRequests = lazy(() => import('../pages/admin/AdminConciergeRequests'));
 const AdminWallet = lazy(() => import('../pages/admin/AdminWallet').then((m) => ({ default: m.AdminWallet })));
 
 const RouteFallback = () => <div className="container"><DashboardSkeleton /></div>;
@@ -123,6 +125,8 @@ export const AppRoutes = () => {
           <Route path="reviews" element={<AdminReviews />} />
           <Route path="rental-requests" element={<AdminRentalRequests />} />
           <Route path="contracts" element={<AdminContracts />} />
+          <Route path="homepage" element={<AdminHomepageCms />} />
+          <Route path="concierge" element={<AdminConciergeRequests />} />
           <Route path="wallet" element={<AdminWallet />} />
           <Route path="profile" element={<Profile />} />
           <Route path="" element={<Navigate to="dashboard" replace />} />

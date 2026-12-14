@@ -10,6 +10,7 @@ import { ChatWidget } from './components/ChatWidget';
 import { ScrollToTop } from './components/ScrollToTop';
 import { AppRoutes } from './routes';
 import './App.css';
+import './pages/admin/AdminSystem.css';
 
 function App() {
   return (

@@ -11,6 +11,16 @@ import java.time.LocalDateTime;
 @Builder
 public class InvoiceResponse {
     private Long id;
+    private Boolean isFirstInvoice;
+    private String paymentRecipient;
+    private Double viewingDepositCredit;
+    private Double platformCommissionRate;
+    private Double platformCommissionAmount;
+    private Double landlordPayoutAmount;
+    private String payoutStatus;
+    private LocalDateTime payoutAt;
+    private Long viewingRequestId;
+    private String adminBankId, adminBankAccountNumber, adminBankAccountName, landlordName;
     
     private Long contractId;
     private Long roomId;

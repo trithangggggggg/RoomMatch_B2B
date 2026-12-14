@@ -36,6 +36,7 @@ class BusinessFlowLogicTest {
     @Mock private UserRepository userRepository;
     @Mock private ContractRepository contractRepository;
     @Mock private RentalRequestRepository rentalRequestRepository;
+    @org.mockito.Spy private ra.demo.service.common.InvoiceMapper mapper = new ra.demo.service.common.InvoiceMapper();
     @Mock private InvoiceRepository invoiceRepository;
     @Mock private NotificationService notificationService;
     @Mock private CommonRoomService commonRoomService;
@@ -90,7 +91,7 @@ class BusinessFlowLogicTest {
 
     @Test
     void createContract_shouldRejectInvalidDateRange() {
-        User landlord = User.builder().id(10L).role(UserRole.LANDLORD).ekycStatus(EkycStatus.VERIFIED).build();
+        User landlord = User.builder().bankName("vcb").bankAccountNumber("123").bankAccountName("Test").id(10L).role(UserRole.LANDLORD).ekycStatus(EkycStatus.VERIFIED).build();
         Room room = Room.builder().id(1L).landlord(landlord).status(RoomStatus.DISPLAYING).build();
 
         ContractRequest req = new ContractRequest();
@@ -139,7 +140,7 @@ class BusinessFlowLogicTest {
 
     @Test
     void generateInvoice_shouldUseContractUtilityPriceSnapshotInsteadOfRoomPrice() {
-        User landlord = User.builder().id(10L).fullName("Chủ trọ A").build();
+        User landlord = User.builder().bankName("vcb").bankAccountNumber("123").bankAccountName("Test").id(10L).fullName("Chủ trọ A").build();
         User tenant = User.builder().id(20L).fullName("Khách B").build();
         Room room = Room.builder().id(1L).roomName("P101").landlord(landlord)
                 .electricityPrice(5000.0) // Landlord hiked room price mid-contract

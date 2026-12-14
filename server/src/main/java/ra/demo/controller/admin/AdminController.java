@@ -85,7 +85,7 @@ public class AdminController {
     @Autowired
     private ra.demo.service.admin.AdminRevenueService adminRevenueService;
 
-    @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:500000}")
+    @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:50000}")
     private double viewingDeposit;
 
     // --- User management ---
@@ -384,16 +384,17 @@ public class AdminController {
             long pendingCount = rentalRequestRepository.countByStatus(RequestStatus.DEPOSIT_SUBMITTED);
             
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-            java.util.List<RequestStatus> statuses = java.util.Arrays.asList(RequestStatus.DEPOSIT_CONFIRMED, RequestStatus.DEPOSIT_SUBMITTED);
+            java.util.List<RequestStatus> statuses = java.util.Arrays.asList(RequestStatus.DEPOSIT_CONFIRMED, RequestStatus.DEPOSIT_SUBMITTED, RequestStatus.DISBURSED, RequestStatus.REFUNDED);
             Page<RentalRequest> requests = rentalRequestRepository.findByStatusIn(statuses, pageable);
             
             Page<RentalRequestResponse> history = requests.map(commonRentalRequestService::mapToResponse);
             
             java.util.Map<String, Object> response = new java.util.HashMap<>();
+            response.putAll(adminRevenueService.getWalletSummary());
             response.put("confirmedCount", confirmedCount);
-            response.put("confirmedAmount", confirmedCount * viewingDeposit);
+            response.put("confirmedAmount", response.get("holdingDepositAmount"));
             response.put("pendingCount", pendingCount);
-            response.put("pendingAmount", pendingCount * viewingDeposit);
+            response.put("pendingAmount", response.get("pendingDepositAmount"));
             response.put("viewingDeposit", viewingDeposit);
             response.put("history", history);
             
@@ -415,8 +416,8 @@ public class AdminController {
             long pendingDeposits = rentalRequestRepository.countByStatus(RequestStatus.DEPOSIT_SUBMITTED);
             summary.put("confirmedDepositCount", confirmedDeposits);
             summary.put("pendingDepositCount", pendingDeposits);
-            summary.put("confirmedDepositAmount", confirmedDeposits * viewingDeposit);
-            summary.put("pendingDepositAmount", pendingDeposits * viewingDeposit);
+            summary.put("confirmedDepositAmount", rentalRequestRepository.sumDeposit(RequestStatus.DEPOSIT_CONFIRMED, viewingDeposit));
+            summary.put("pendingDepositAmount", rentalRequestRepository.sumDeposit(RequestStatus.DEPOSIT_SUBMITTED, viewingDeposit));
             return ResponseEntity.ok(summary);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));

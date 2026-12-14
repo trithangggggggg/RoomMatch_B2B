@@ -1,0 +1,276 @@
+/* 1. Banner cuối danh sách phòng (/rooms) */
+.rooms-concierge-banner {
+  margin-top: 28px;
+  padding: 24px 26px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border-color));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--primary) 11%, var(--bg-card)),
+    var(--bg-card) 62%
+  );
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.rooms-concierge-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.rooms-concierge-icon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+.rooms-concierge-copy h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--text-heading);
+}
+
+.rooms-concierge-copy p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.rooms-concierge-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rooms-concierge-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+/* Modal gửi yêu cầu tư vấn tìm phòng */
+.concierge-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  background: rgb(6 15 25 / 62%);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.concierge-modal {
+  width: min(100%, 480px);
+  background: var(--bg-card);
+  color: var(--text-heading);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 30%);
+  display: grid;
+  gap: 14px;
+}
+
+.concierge-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.concierge-modal-header h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.concierge-modal-header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.concierge-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  background: var(--bg-hover);
+  color: var(--text-heading);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.concierge-form {
+  display: grid;
+  gap: 12px;
+}
+
+.concierge-field {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.concierge-field :is(input, textarea) {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+  color: var(--text-heading);
+  font: 400 13.5px/1.45 var(--font-sans);
+}
+
+.concierge-field textarea {
+  resize: vertical;
+  min-height: 76px;
+}
+
+.concierge-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* 2. Bảng dịch vụ Kiểm chứng phòng hộ ở Trang chủ (Home.tsx) */
+.verify-service-band {
+  margin-top: 22px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--primary) 26%, var(--border-color));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--primary) 10%, var(--bg-card)) 0%,
+    var(--bg-card) 58%
+  );
+  padding: clamp(20px, 3vw, 34px);
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: clamp(20px, 3vw, 36px);
+  align-items: center;
+}
+
+.verify-service-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 15%, var(--bg-card));
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.verify-service-info h2 {
+  margin: 0 0 10px;
+  font-size: clamp(21px, 2vw, 28px);
+  line-height: 1.25;
+  color: var(--text-heading);
+}
+
+.verify-service-info > p {
+  margin: 0 0 16px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--text-main);
+}
+
+.verify-service-perks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.verify-service-perks li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-heading);
+}
+
+.verify-service-perks svg {
+  color: var(--primary);
+  flex: none;
+}
+
+.verify-service-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 10px 28px rgb(15 23 42 / 8%);
+}
+
+[data-theme="dark"] .verify-service-card {
+  box-shadow: 0 10px 28px rgb(0 0 0 / 32%);
+}
+
+.verify-service-card h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: var(--text-heading);
+}
+
+.verify-success-box {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 22px 12px;
+}
+
+.verify-success-box svg {
+  color: var(--primary);
+}
+
+.verify-success-box strong {
+  font-size: 16px;
+  color: var(--text-heading);
+}
+
+.verify-success-box p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-main);
+}
+
+@media (max-width: 840px) {
+  .verify-service-band {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .concierge-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .rooms-concierge-banner {
+    padding: 18px;
+  }
+}

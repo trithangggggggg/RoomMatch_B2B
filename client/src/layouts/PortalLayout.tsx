@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import { adminGroups } from './adminNavigation';
+import React, { useEffect, useState } from 'react';
 import { Navigate, Outlet, NavLink } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
-import { LayoutDashboard, Heart, Calendar, User, Home, Users, ShieldAlert, Layers, Menu, PanelLeftClose, PanelLeftOpen, ChevronsLeft, ChevronsRight, BadgeCheck, Star, FileText, Receipt, Wallet } from 'lucide-react';
+import { LayoutDashboard, Heart, Calendar, User, Home, Users, Menu, PanelLeftClose, PanelLeftOpen, ChevronsLeft, ChevronsRight, FileText, Receipt, HelpCircle } from 'lucide-react';
+import { getTourStorageKey, OnboardingTour } from '../components/OnboardingTour';
+import './AdminLayout.css';
 
 const landlordLinks = [
   { to: '/landlord/dashboard', icon: LayoutDashboard, label: 'Tổng quan' },
@@ -14,26 +17,6 @@ const landlordLinks = [
   { to: '/landlord/profile', icon: User, label: 'Hồ sơ cá nhân' },
 ];
 
-const adminGroups = [
-  { label: 'Điều hành', items: [
-    { path: 'dashboard', icon: LayoutDashboard, label: 'Tổng quan' },
-    { path: 'rooms', icon: Home, label: 'Tin đăng phòng' },
-    { path: 'rental-requests', icon: Calendar, label: 'Lịch hẹn xem phòng' },
-    { path: 'contracts', icon: FileText, label: 'Hợp đồng' },
-    { path: 'wallet', icon: Wallet, label: 'Ví cọc' },
-  ] },
-  { label: 'Kiểm duyệt', items: [
-    { path: 'ekyc', icon: BadgeCheck, label: 'Xác minh eKYC' },
-    { path: 'reports', icon: ShieldAlert, label: 'Báo cáo vi phạm' },
-    { path: 'reviews', icon: Star, label: 'Đánh giá phòng' },
-  ] },
-  { label: 'Hệ thống', items: [
-    { path: 'users', icon: Users, label: 'Tài khoản' },
-    { path: 'amenities', icon: Layers, label: 'Danh mục tiện ích' },
-    { path: 'profile', icon: User, label: 'Hồ sơ cá nhân' },
-  ] },
-];
-
 interface PortalLayoutProps {
   allowedRoles: Array<'ADMIN' | 'LANDLORD' | 'TENANT'>;
 }
@@ -43,6 +26,27 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [collapsed, setCollapsed] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+
+  const isTourRole = user?.role === 'TENANT' || user?.role === 'LANDLORD';
+  useEffect(() => {
+    if (!user || !isTourRole) return;
+    const handleOpen = () => {
+      setCollapsed(false);
+      setSidebarOpen(false);
+      setTourOpen(true);
+    };
+    window.addEventListener('roommatch:open-tour', handleOpen);
+    const key = getTourStorageKey(user.role as 'TENANT' | 'LANDLORD', user.id);
+    let timer: number | undefined;
+    if (!localStorage.getItem(key)) {
+      timer = window.setTimeout(() => setTourOpen(true), 450);
+    }
+    return () => {
+      window.removeEventListener('roommatch:open-tour', handleOpen);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [user, isTourRole]);
 
   if (loading) {
     return (
@@ -102,26 +106,46 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
           </nav>
         );
       case 'ADMIN':
-        return <nav className="admin-navigation" id="admin-navigation" aria-label="Điều hướng quản trị">
-          {adminGroups.map(group => <div key={group.label} className="admin-nav-group">
-            <div className="admin-nav-heading">
-              <span className="admin-nav-label">{group.label}</span>
-              {group === adminGroups[0] && (
-                <button type="button" className="admin-nav-toggle" aria-controls="admin-navigation"
-                  aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-                  title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-                  onClick={() => setCollapsed(value => !value)}>
-                  {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-                </button>
-              )}
+        return (
+          <>
+            <div className="admin-sidebar-top">
+              <span className="admin-sidebar-title">Quản trị hệ thống</span>
+              <button
+                type="button"
+                className="admin-nav-toggle"
+                aria-controls="admin-navigation"
+                aria-expanded={!collapsed}
+                aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+                title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+                onClick={() => setCollapsed(value => !value)}
+              >
+                {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+              </button>
             </div>
-            {group.items.map(({ path, icon: Icon, label }) => <NavLink key={path} to={'/admin/' + path}
-              title={label} aria-label={label} onClick={handleClick}
-              className={({ isActive }) => 'portal-menu-link' + (isActive ? ' active' : '')}>
-              <Icon size={16} aria-hidden="true" /><span>{label}</span>
-            </NavLink>)}
-          </div>)}
-        </nav>;
+            <nav className="admin-navigation" id="admin-navigation" aria-label="Điều hướng quản trị">
+              {adminGroups.map(group => (
+                <div key={group.label} className="admin-nav-group">
+                  <div className="admin-nav-heading">
+                    <span className="admin-nav-label">{group.label}</span>
+                  </div>
+                  {group.items.map(({ path, icon: Icon, label }) => (
+                    <NavLink
+                      key={path}
+                      to={'/admin/' + path}
+                      title={label}
+                      aria-label={label}
+                      onClick={handleClick}
+                      className={({ isActive }) => 'portal-menu-link' + (isActive ? ' active' : '')}
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                      <span>{label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              ))}
+            </nav>
+          </>
+        );
       default:
         return null;
     }
@@ -130,13 +154,29 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
   return (
     <div data-collapsed={collapsed} className={user.role === 'LANDLORD' ? 'portal-layout landlord-portal' : user.role === 'ADMIN' ? 'portal-layout admin-portal' : 'portal-layout'}>
       {/* Sidebar wrapper */}
-      <aside className={`portal-sidebar${sidebarOpen ? ' open' : ''}`}>
+      {sidebarOpen && user.role === 'ADMIN' && <button className="admin-scrim" aria-label="Đóng menu" onClick={()=>setSidebarOpen(false)}/>}
+      <aside onKeyDown={e=>{if(e.key==='Escape')setSidebarOpen(false)}} className={`portal-sidebar${sidebarOpen ? ' open' : ''}`}>
         {user.role !== 'ADMIN' && <div className="portal-sidebar-header">
           <div className="portal-sidebar-label">Trang cá nhân</div>
           <div className="portal-sidebar-name">{user.fullName}</div>
         </div>}
         
         {renderSidebarLinks()}
+        {isTourRole && (
+          <button
+            type="button"
+            className="portal-tour-trigger"
+            title="Xem hướng dẫn sử dụng"
+            onClick={() => {
+              setCollapsed(false);
+              setSidebarOpen(false);
+              setTourOpen(true);
+            }}
+          >
+            <HelpCircle size={17} aria-hidden="true" />
+            <span>Hướng dẫn sử dụng</span>
+          </button>
+        )}
         {user.role === 'LANDLORD' && (
           <button type="button" className="sidebar-collapse" aria-controls="landlord-navigation"
             aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
@@ -152,7 +192,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
         <div className="portal-main-inner">
           {/* Mobile toggle — inside main so it's always visible */}
           <button 
-            className="portal-mobile-toggle"
+            className="portal-mobile-toggle" aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             <Menu size={18} />
@@ -162,6 +202,16 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
           <Outlet />
         </div>
       </main>
+
+      {isTourRole && (
+        <OnboardingTour
+          role={user.role as 'TENANT' | 'LANDLORD'}
+          userId={user.id}
+          ekycStatus={user.ekycStatus}
+          open={tourOpen}
+          onClose={() => setTourOpen(false)}
+        />
+      )}
     </div>
   );
 };

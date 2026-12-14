@@ -1,18 +1,19 @@
 .admin-overview { display: grid; gap: 14px; min-width: 0; }
-.admin-overview h2 { font-size: clamp(1.35rem, 2vw, 1.7rem); line-height: 1.2; }
-.admin-overview h3 { margin: 0; font-size: 1rem; }
-.admin-overview-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.admin-overview section { min-width: 0; padding: 16px 20px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; }
+.admin-overview h2 { font-size: 19px; line-height: 1.25; }
+.admin-overview h3 { margin: 0; font-size: 15px; }
+.admin-overview-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.admin-overview section { min-width: 0; padding: 14px 18px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; }
 .admin-overview header, .admin-recent-reports li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .admin-overview header a, .admin-calendar-link, .admin-overview button { font-size: .85rem; }
 .admin-overview p { margin: 8px 0 0; color: var(--text-muted); }
 .admin-overview button { background: transparent; border: 0; color: var(--primary); cursor: pointer; text-decoration: underline; }
-.admin-metric a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px; border-radius: 4px; color: var(--text-main); }
+.admin-metric a { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 4px; border-radius: 4px; color: var(--text-main); }
 .admin-metric a:hover, .admin-metric a:focus-visible { background: var(--bg-hover); color: var(--text-heading); }
 .admin-metric strong { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-heading); }
 .admin-metric .has-work { color: var(--primary); background: var(--primary-light); padding: 0 8px; border-radius: 4px; }
 .admin-metric + .admin-metric { border-top: 1px solid var(--border-color); }
 .admin-summary, .admin-wallet-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 8px; }
+.admin-summary { column-gap: 20px; row-gap: 2px; }
 .admin-summary .admin-metric + .admin-metric { border-top: 0; border-left: 1px solid var(--border-color); padding-left: 12px; }
 .admin-wallet-totals { grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr)); margin: 16px 0 0; }
 .admin-wallet-totals dt { color: var(--text-muted); font-size: .85rem; }
@@ -22,6 +23,17 @@
 .admin-recent-reports li div { min-width: 0; overflow-wrap: anywhere; }
 .admin-recent-reports p { margin: 0; }
 .admin-calendar-link { display: inline-flex; align-items: center; gap: 4px; justify-self: start; }
+.admin-page-heading div, .admin-row-action { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.admin-row-action { font-size: .8rem; }
+.admin-row-action span { color: var(--text-muted); }
+.admin-overview .admin-page-heading { align-items: center; }
+.admin-wallet-totals a { font-size: .8rem; }
+.admin-records li { font-size: .85rem; }
+
+@media (min-width: 851px) {
+  .admin-summary .admin-metric:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
+}
+
 @media (max-width: 850px) {
   .admin-overview-grid, .admin-summary { grid-template-columns: minmax(0,1fr); }
   .admin-summary { gap: 0; }
@@ -29,73 +41,6 @@
   .admin-overview section { padding: 12px 14px; }
 }
 
-/* Compact navigation shared across the administration screens. */
-.admin-navigation { display: grid; align-content: start; gap: 6px; min-height: 0; overflow-y: auto; }
-.admin-nav-group { display: grid; gap: 1px; }
-.admin-nav-label { padding: 2px 8px; font-size: 11px; font-weight: 650; color: var(--text-muted); }
-.admin-navigation .portal-menu-link {
-  gap: 8px; padding: 5px 8px; min-height: 31px; line-height: 1.25; font-size: 13px;
-}
-.admin-navigation svg { flex: none; }
-.admin-portal .portal-sidebar { min-height: 0; padding: 6px 8px; }
-.admin-nav-heading { display: flex; align-items: center; justify-content: space-between; }
-.admin-nav-toggle { display: none; }
-.admin-portal .portal-title-row { margin-bottom: 12px; }
-.admin-portal .portal-title-row h2 { font-size: clamp(1.2rem, 1.7vw, 1.55rem); line-height: 1.25; }
-.admin-portal .portal-main-inner { max-width: none; }
-.admin-portal .portal-main { min-width: 0; padding: 12px 16px; }
-@media (min-width: 769px) {
-  .portal-layout.admin-portal { grid-template-columns: 180px minmax(0,1fr); }
-  .admin-portal[data-collapsed="true"] { grid-template-columns: 54px minmax(0,1fr); }
-  .admin-portal[data-collapsed="true"] :is(.portal-sidebar-header, .admin-nav-label, .admin-navigation span) { display: none; }
-  .admin-portal[data-collapsed="true"] .portal-menu-link { justify-content: center; padding-inline: 0; }
-  .admin-nav-toggle {
-    display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
-    color: var(--text-muted); background: transparent; border: 0; border-radius: 5px; cursor: pointer;
-  }
-  .admin-nav-toggle:hover, .admin-nav-toggle:focus-visible { background: var(--bg-hover); color: var(--text-heading); }
-  .admin-portal[data-collapsed="true"] .admin-nav-heading { justify-content: center; }
-  .admin-portal[data-collapsed="true"] .admin-nav-group:not(:first-child) .admin-nav-heading { display: none; }
-}
-@media (max-width: 768px) {
-  .admin-portal { display: flex; flex-direction: column; }
-  .admin-portal .portal-sidebar.open { height: auto; max-height: 40dvh; flex: none; }
-  .admin-portal .portal-main { flex: 1; min-height: 0; }
-  .admin-portal .portal-sidebar-header { display: none; }
-  .admin-navigation { grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr)); }
-  .admin-nav-group { align-content: start; }
-}
-.admin-page-heading div, .admin-row-action { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.admin-row-action { font-size: .8rem; }
-.admin-row-action span { color: var(--text-muted); }
-.admin-overview .admin-page-heading { align-items: center; }
-.admin-overview section { padding: 12px 16px; }
-.admin-overview-grid { align-items: start; }
-.admin-metric a { min-height: 34px; }
-.admin-wallet-totals a { font-size: .8rem; }
-.admin-records li { font-size: .85rem; }
-.admin-summary { column-gap: 20px; row-gap: 2px; }
-@media (min-width: 851px) {
-  .admin-summary .admin-metric:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
-}
-
-.navbar.admin-header.transparent {
-  height: 46px; min-height: 46px; justify-content: flex-start; gap: 18px; padding-inline: 14px;
-}
-.admin-header .navbar-body { flex: none; gap: 0; margin-inline-start: auto; }
-.admin-header .nav-actions { gap: 6px; }
-.admin-header .user-dropdown { right: 0; left: auto; }
-.portal-layout.admin-portal { height: calc(100dvh - 46px); font-size: 13px; }
-.admin-portal .portal-title-row { justify-content: flex-start; align-items: center; gap: 10px; margin-bottom: 8px; }
-.admin-portal .portal-title-row h2, .admin-overview h2 { font-size: 20px; line-height: 1.25; }
-.admin-portal .portal-main h3 { font-size: 15px; }
-.admin-portal .portal-table { font-size: 13px; }
-.admin-portal .portal-table :is(th, td) { padding: 6px 9px; }
-.admin-portal .portal-table th { font-size: 11px; }
-.admin-portal .btn { min-height: 30px; padding: 4px 9px; font-size: 13px; }
-.admin-portal .input-control { min-height: 32px; padding-block: 5px; font-size: 13px; }
-.admin-portal .empty-state { padding: 14px 12px; }
-.admin-portal .empty-state-icon { font-size: 20px; margin-bottom: 3px; }
 .admin-portal .modal-content { max-width: 420px; max-height: calc(100dvh - 24px); overflow: auto; border-radius: 10px; font-size: 13px; }
 .admin-portal .modal-header, .admin-portal .modal-footer { padding: 8px 12px; }
 .admin-portal .modal-body { padding: 12px; }
@@ -111,8 +56,8 @@ body:has(.admin-portal) .swal2-html-container { font-size: 14px; }
 .admin-wallet-metrics > div { min-width: 0; padding: 9px 12px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; }
 .admin-wallet-metrics dt, .admin-wallet-metrics small { color: var(--text-muted); font-size: 12px; }
 .admin-wallet-metrics dd { margin: 2px 0; font-weight: 650; font-size: 18px; color: var(--text-heading); overflow-wrap: anywhere; }
+
 @media (max-width: 640px) {
-  .admin-header .user-dropdown { position: fixed; inset: 46px 8px auto auto; max-width: calc(100vw - 16px); }
   .admin-portal .portal-title-row { align-items: flex-start; }
   .admin-portal .modal-overlay { padding: 8px; }
   .admin-portal .input-control { font-size: 16px; }

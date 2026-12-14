@@ -21,6 +21,8 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     @Query("SELECT r FROM Room r WHERE r.id = :id")
     java.util.Optional<Room> findForMediaUpdate(@Param("id") Long id);
 
+    List<Room> findTop6ByStatusOrderByCreatedAtDescIdDesc(RoomStatus status);
+
     List<Room> findAllByLandlord(User landlord);
 
     Page<Room> findAllByLandlord(User landlord, Pageable pageable);

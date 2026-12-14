@@ -14,6 +14,8 @@ export const queryClient = new QueryClient({
 });
 
 export const queryKeys = {
+  homepageConfig: ['homepage-config'] as const,
+  concierge: ['concierge-requests'] as const,
   amenities: ['amenities'] as const,
   featuredRooms: ['rooms', 'featured'] as const,
   roomsList: (filterKey: string) => ['rooms', 'list', filterKey] as const,
@@ -31,6 +33,14 @@ export function invalidateAfterWrite(url: string) {
   const portal = (name: string) => invalidate(['portal', name]);
 
   if (['rooms', 'rental-requests', 'contracts', 'users', 'reports', 'reviews', 'amenities', 'ekyc', 'invoices'].includes(resource)) {
+    invalidate(queryKeys.adminDashboard);
+  }
+  if (resource === 'homepage-config') {
+    invalidate(queryKeys.homepageConfig);
+    invalidate(queryKeys.featuredRooms);
+  }
+  if (resource === 'concierge-requests' || path === '/public/concierge-requests') {
+    invalidate(queryKeys.concierge);
     invalidate(queryKeys.adminDashboard);
   }
   if (resource === 'amenities') invalidate(queryKeys.amenities);
@@ -51,7 +61,7 @@ export function invalidateAfterWrite(url: string) {
     portal('contracts');
   }
   if (['invoices', 'contracts', 'rental-requests'].includes(resource)) portal('invoices');
-  if (['contracts', 'rental-requests'].includes(resource)) {
+  if (['invoices', 'contracts', 'rental-requests'].includes(resource)) {
     portal('contracts');
     portal('requests');
   }

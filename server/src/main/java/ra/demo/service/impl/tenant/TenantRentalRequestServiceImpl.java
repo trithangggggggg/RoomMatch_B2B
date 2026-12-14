@@ -24,6 +24,7 @@ import java.util.List;
 
 @Service
 public class TenantRentalRequestServiceImpl implements TenantRentalRequestService {
+    @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:50000}") private Double adminViewingDeposit;
 
     @Autowired
     private RentalRequestRepository rentalRequestRepository;
@@ -139,7 +140,7 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
         User tenant = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
 
-        RentalRequest request = rentalRequestRepository.findById(id)
+        RentalRequest request = rentalRequestRepository.findLockedById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
 
         if (!request.getTenant().getId().equals(tenant.getId())) {
@@ -154,6 +155,7 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
             throw new RuntimeException("Phòng này hiện đã được đặt cọc hoặc không còn trống để giao dịch.");
         }
 
+        roomRepository.findForMediaUpdate(request.getRoom().getId()).orElseThrow();
         boolean anotherDepositPending = rentalRequestRepository.findAllByRoom(request.getRoom()).stream()
                 .anyMatch(other -> !other.getId().equals(request.getId()) &&
                         (other.getStatus() == RequestStatus.DEPOSIT_SUBMITTED || other.getStatus() == RequestStatus.DEPOSIT_CONFIRMED));
@@ -161,6 +163,7 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
             throw new RuntimeException("Phòng này hiện đang có khách thuê khác chờ xác nhận cọc giữ chỗ.");
         }
 
+        request.setDepositAmount(adminViewingDeposit);
         request.setStatus(RequestStatus.DEPOSIT_SUBMITTED);
         RentalRequest saved = rentalRequestRepository.save(request);
 

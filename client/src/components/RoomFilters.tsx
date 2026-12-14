@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BadgeCheck, ChevronDown, SlidersHorizontal, X } from 'lucide-react';
+import { BadgeCheck, ChevronDown, LocateFixed, MapPin, Navigation, Search, SlidersHorizontal, X } from 'lucide-react';
 import { roomTypeLabels } from '../types/roomType';
 import {
   AREA_PRESETS, CAPACITY_OPTIONS, FLOOR_OPTIONS, PRICE_PRESETS, QUICK_LOCATIONS,
@@ -127,13 +127,41 @@ function RangeFilter({ field, title, presets, params, change }: {
 interface SidebarProps extends FilterProps {
   open: boolean;
   onClose: () => void;
-  radius?: string;
+  radius: string;
+  radiusEnabled: boolean;
+  anchorLabel: string;
+  isPinning: boolean;
+  locating: boolean;
+  geocodingPlace: boolean;
   onRadiusChange: (radius: string) => void;
+  onToggleRadius: (enabled: boolean) => void;
+  onUseCurrentLocation: () => void;
+  onLocateAddress: (query: string) => Promise<void> | void;
+  onStartPinning: () => void;
 }
 
-export function RoomFilters({ params, amenities, open, onClose, onApply, onClear, radius, onRadiusChange }: SidebarProps) {
+export function RoomFilters({
+  params,
+  amenities,
+  open,
+  onClose,
+  onApply,
+  onClear,
+  radius,
+  radiusEnabled,
+  anchorLabel,
+  isPinning,
+  locating,
+  geocodingPlace,
+  onRadiusChange,
+  onToggleRadius,
+  onUseCurrentLocation,
+  onLocateAddress,
+  onStartPinning,
+}: SidebarProps) {
   const [draft, setDraft] = useState(params);
   const [expanded, setExpanded] = useState(false);
+  const [placeQuery, setPlaceQuery] = useState('');
   const change = (changes: Changes) => setDraft(current => updateParams(current, changes));
   const get = (key: string) => draft.get(key) ?? '';
   const count = activeFilters(draft, amenities).length;
@@ -168,12 +196,76 @@ export function RoomFilters({ params, amenities, open, onClose, onApply, onClear
                 ))}
               </div>
             </section>
-            {radius && (
-              <section className="filter-section">
-                <h3><label htmlFor="filter-radius">Bán kính tìm kiếm · {radius} km</label></h3>
-                <input id="filter-radius" type="range" min="1" max="20" value={radius} onChange={e => onRadiusChange(e.target.value)} />
-              </section>
-            )}
+            <section className="filter-section radius-filter-box">
+              <label className="filter-verified radius-toggle">
+                <Navigation size={16} /> Tìm quanh vị trí (Bán kính)
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={radiusEnabled}
+                  onChange={e => onToggleRadius(e.target.checked)}
+                />
+              </label>
+
+              <div className="radius-place-row">
+                <input
+                  type="text"
+                  className="input-control"
+                  placeholder="VD: ĐH Bách Khoa, Keangnam..."
+                  aria-label="Nhập địa điểm muốn kiểm tra bán kính"
+                  value={placeQuery}
+                  onChange={e => setPlaceQuery(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (placeQuery.trim()) void onLocateAddress(placeQuery.trim());
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={geocodingPlace || !placeQuery.trim()}
+                  onClick={() => { if (placeQuery.trim()) void onLocateAddress(placeQuery.trim()); }}
+                >
+                  <Search size={14} /> {geocodingPlace ? '...' : 'Đi tới'}
+                </button>
+              </div>
+
+              <div className="radius-quick-btns">
+                <button type="button" className="filter-chip" disabled={locating} onClick={onUseCurrentLocation}>
+                  <LocateFixed size={13} /> {locating ? 'Đang định vị...' : 'Vị trí của tôi'}
+                </button>
+                <button
+                  type="button"
+                  className={isPinning ? 'filter-chip active' : 'filter-chip'}
+                  aria-pressed={isPinning}
+                  onClick={onStartPinning}
+                >
+                  <MapPin size={13} /> {isPinning ? 'Đang chọn trên map' : 'Ghim bản đồ'}
+                </button>
+              </div>
+
+              {radiusEnabled && (
+                <div className="radius-active-meta">
+                  <div className="radius-anchor-label" title={anchorLabel}>
+                    <MapPin size={13} /> <span>{anchorLabel}</span>
+                  </div>
+                  <div className="radius-slider-row">
+                    <label htmlFor="filter-radius">Phạm vi</label>
+                    <input
+                      id="filter-radius"
+                      type="range"
+                      min="1"
+                      max="20"
+                      value={radius}
+                      onChange={e => onRadiusChange(e.target.value)}
+                    />
+                    <strong>{radius} km</strong>
+                  </div>
+                </div>
+              )}
+            </section>
             <Options title="Loại phòng" options={ROOM_TYPE_OPTIONS} value={get('roomType')} onChange={roomType => change({ roomType })} />
             <RangeFilter title="Khoảng giá (VNĐ)" field="price" presets={PRICE_PRESETS} params={draft} change={change} />
             <RangeFilter title="Diện tích (m²)" field="area" presets={AREA_PRESETS} params={draft} change={change} />

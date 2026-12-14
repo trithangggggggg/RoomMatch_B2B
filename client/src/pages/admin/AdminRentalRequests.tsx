@@ -121,6 +121,8 @@ export const AdminRentalRequests: React.FC = () => {
       case 'PENDING': return 'Chờ xử lý';
       case 'CANCELLED': return 'Đã hủy';
       case 'DEPOSIT_SUBMITTED': return 'Chờ duyệt cọc';
+      case 'DISBURSED': return 'Đã gộp vào kỳ đầu';
+      case 'REFUNDED': return 'Đã hoàn cọc';
       case 'DEPOSIT_CONFIRMED': return 'Đã giữ phòng';
       default: return 'Không rõ';
     }
@@ -170,6 +172,7 @@ export const AdminRentalRequests: React.FC = () => {
             <option value="REJECTED">Bị từ chối</option>
             <option value="CANCELLED">Đã hủy</option>
             <option value="DEPOSIT_SUBMITTED">Chờ duyệt cọc</option>
+            <option value="REFUNDED">Đã hoàn cọc</option><option value="DISBURSED">Đã gộp vào kỳ đầu</option>
             <option value="DEPOSIT_CONFIRMED">Đã giữ phòng</option>
           </select>
         </div>

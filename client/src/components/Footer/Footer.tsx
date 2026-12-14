@@ -1,3 +1,4 @@
+import { useHomepageConfig, DEFAULT_HOMEPAGE_CONFIG } from '../../apis/homepageConfig';
 import { CalendarDays, FileText, Heart, House, Mail, MapPin, Phone } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import './Footer.css';
@@ -10,8 +11,9 @@ const services = [
 ];
 
 export function Footer() {
+  const { data: { contact } = DEFAULT_HOMEPAGE_CONFIG } = useHomepageConfig();
   const { pathname } = useLocation();
-  if (/^\/(admin|tenant|landlord)(\/|$)/.test(pathname)) return null;
+  if (/^\/(admin|tenant|landlord|login|register|forgot-password|oauth2)(\/|$)/.test(pathname)) return null;
 
   return (
     <footer className="roommatch-footer">
@@ -30,9 +32,10 @@ export function Footer() {
           <Link className="footer-wordmark" to="/"><House aria-hidden="true" /><span className="brand-wordmark">Room<b>Match</b></span></Link>
           <p>Kết nối người thuê với chủ trọ, từ buổi xem phòng đầu tiên đến khi nhận nhà.</p>
           <address className="footer-contact">
-            <a href="tel:0333743206"><Phone />0333 743 206</a>
-            <a href="mailto:thangvibecode22@gmail.com"><Mail />thangvibecode22@gmail.com</a>
-            <span><MapPin />Hà Nội, Việt Nam</span>
+            <a href={'tel:'+contact.hotline.replace(/\s/g,'')}><Phone />{contact.hotline}</a>
+            <a href={'mailto:'+contact.email}><Mail />{contact.email}</a>
+            {contact.zalo && <a href={'https://zalo.me/'+contact.zalo.replace(/\D/g,'')} target="_blank" rel="noopener noreferrer">Zalo {contact.zalo}</a>}
+            <span><MapPin />{contact.address}</span>
           </address>
         </div>
         <nav aria-label="Tìm phòng"><h3>Tìm phòng</h3>

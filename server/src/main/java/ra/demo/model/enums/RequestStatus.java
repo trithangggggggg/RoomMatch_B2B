@@ -6,7 +6,9 @@ public enum RequestStatus {
     REJECTED,
     CANCELLED,
     DEPOSIT_SUBMITTED,
-    DEPOSIT_CONFIRMED
+    DEPOSIT_CONFIRMED,
+    DISBURSED,
+    REFUNDED
 }
 
 

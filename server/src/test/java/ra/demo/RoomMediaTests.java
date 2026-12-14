@@ -15,7 +15,7 @@ import ra.demo.service.landlord.LandlordRoomService;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.seed.sample-data=true")
 @ActiveProfiles("test")
 @Transactional
 class RoomMediaTests {

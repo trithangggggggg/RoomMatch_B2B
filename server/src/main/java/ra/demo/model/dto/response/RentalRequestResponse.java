@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class RentalRequestResponse {
     private Long id;
+    private Double depositAmount;
+    private String paymentProofUrl;
     
     // Room info
     private RoomInfo room;

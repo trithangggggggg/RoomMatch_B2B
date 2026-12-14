@@ -1,6 +1,8 @@
+import { money } from '../../utils/money';
+import { SettlementTable, type FirstInvoice } from './SettlementTable';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch } from '../../components/common/TableControls';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { History, ChevronLeft, ChevronRight, RefreshCw, Download, TrendingUp } from 'lucide-react';
 import api from '../../apis/axiosClient';
@@ -9,6 +11,12 @@ import {
 } from 'recharts';
 
 interface WalletSummary {
+  firstInvoices: FirstInvoice[];
+  realizedCommissionRevenue:number;
+  pendingCommissionRevenue:number;
+  estimate5:number; estimate6:number; estimate7:number;
+  holdingDepositAmount:number; pendingDepositAmount:number; refundedDepositAmount:number;
+  pendingLandlordPayoutAmount:number; disbursedLandlordPayoutAmount:number;
   confirmedCount: number;
   confirmedAmount: number;
   pendingCount: number;
@@ -16,7 +24,7 @@ interface WalletSummary {
   viewingDeposit: number;
   history: {
     content: Array<{
-      id: number;
+      id: number; depositAmount?:number;
       tenant: {
         id: number;
         fullName: string;
@@ -40,6 +48,8 @@ interface WalletSummary {
 
 export const AdminWallet: React.FC = () => {
   const { showToast } = useAuth();
+  const [deposits,setDeposits] = useState(false);
+  const [busy,setBusy] = useState(false);
   const [data, setData] = useState<WalletSummary | null>(null);
   const [analytics, setAnalytics] = useState<any>(null);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
@@ -50,11 +60,17 @@ export const AdminWallet: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
-  const fetchWalletData = async () => {
+  const fetchWalletData = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get(`/admin/wallet?size=1000`);
-      setData(res.data);
+      const wallet:WalletSummary = res.data;
+      const rows = [...wallet.history.content];
+      for (let page=1;page<wallet.history.totalPages;page++) {
+        const next = await api.get<WalletSummary>('/admin/wallet?size=1000&page='+page);
+        rows.push(...next.data.history.content);
+      }
+      setData({...wallet,history:{...wallet.history,content:rows}});
 
       const analyticsRes = await api.get(`/admin/revenue/analytics?year=${selectedYear}`);
       setAnalytics(analyticsRes.data);
@@ -64,11 +80,27 @@ export const AdminWallet: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedYear,showToast]);
 
   useEffect(() => {
     fetchWalletData();
-  }, [selectedYear]);
+  }, [fetchWalletData]);
+
+  const submit = async (url:string,message:string,reason?:string) => {
+    if(busy || loading || !confirm(message)) return false;
+    setBusy(true);
+    try {
+      await api.put(url,reason ? {reason} : {});
+      showToast('Đã cập nhật giao dịch','success');
+      await fetchWalletData();
+      return true;
+    } catch(error) {
+      const detail = (error as {response?:{data?:{message?:string}}}).response?.data?.message;
+      showToast(detail || 'Không thể xác nhận. Vui lòng kiểm tra lại giao dịch.','error');
+      await fetchWalletData();
+      return false;
+    } finally { setBusy(false) }
+  };
 
   const handleExportExcel = async () => {
     setExporting(true);
@@ -87,7 +119,7 @@ export const AdminWallet: React.FC = () => {
         link.parentNode.removeChild(link);
       }
       showToast('Xuất báo cáo Excel thành công', 'success');
-    } catch (err) {
+    } catch {
       showToast('Không thể xuất báo cáo Excel', 'error');
     } finally {
       setExporting(false);
@@ -98,6 +130,7 @@ export const AdminWallet: React.FC = () => {
     setCurrentPage(1);
   }, [searchQuery]);
 
+  const credited = new Set(data?.firstInvoices?.map(i=>i.viewingRequestId));
   const historyContent = Array.isArray(data?.history?.content) 
     ? data.history.content 
     : (Array.isArray(data?.history) ? data.history : []);
@@ -137,7 +170,7 @@ export const AdminWallet: React.FC = () => {
       case 'DEPOSIT_SUBMITTED':
         return 'Chờ duyệt cọc';
       default:
-        return 'Chưa xác định';
+        return status==='REFUNDED'?'Đã hoàn cọc':status==='DISBURSED'?'Đã gộp kỳ đầu':'Chưa xác định';
     }
   };
 
@@ -185,18 +218,19 @@ export const AdminWallet: React.FC = () => {
         </div>
       </div>
 
+      <h3>Doanh thu hoa hồng Sàn</h3>
       <dl className="admin-wallet-metrics">
-        {[
-          { label: 'Tiền cọc đã duyệt', value: data?.confirmedAmount, detail: (data?.confirmedCount ?? 0) + ' giao dịch' },
-          { label: 'Tiền cọc chờ duyệt', value: data?.pendingAmount, detail: (data?.pendingCount ?? 0) + ' giao dịch' },
-          { label: 'Giá trị hợp đồng hiệu lực', value: analytics?.gmv, detail: (analytics?.activeContractsCount ?? 0) + ' hợp đồng' },
-          { label: 'Mức cọc xem phòng', value: data?.viewingDeposit, detail: 'Mỗi lượt xem phòng' },
-        ].map(({ label, value, detail }) => <div key={label}>
-          <dt>{label}</dt><dd>{value == null ? '—' : value.toLocaleString('vi-VN') + ' đ'}</dd>
-          {value != null && <small>{detail}</small>}
-        </div>)}
+        <div><dt>Hoa hồng đã thu</dt><dd>{money(data?.realizedCommissionRevenue)}</dd></div>
+        <div><dt>Hoa hồng chờ thu</dt><dd>{money(data?.pendingCommissionRevenue)}</dd></div>
+        <div><dt>Ước tính theo 5% / 6% / 7%</dt><dd>{[data?.estimate5,data?.estimate6,data?.estimate7].map(money).join(' / ')}</dd></div>
       </dl>
-
+      <h3>Tiền giữ hộ & chờ giải ngân</h3>
+      <dl className="admin-wallet-metrics">
+        <div><dt>Cọc xem phòng đang giữ</dt><dd>{money(data?.holdingDepositAmount)}</dd><small>Chờ duyệt {money(data?.pendingDepositAmount)} · Đã hoàn {money(data?.refundedDepositAmount)}</small></div>
+        <div><dt>Kỳ đầu chờ giải ngân</dt><dd>{money(data?.pendingLandlordPayoutAmount)}</dd></div>
+        <div><dt>Đã giải ngân cho chủ trọ</dt><dd>{money(data?.disbursedLandlordPayoutAmount)}</dd></div>
+      </dl>
+      <details><summary>Thống kê cọc năm {selectedYear} · Giá trị hợp đồng hiệu lực {money(analytics?.gmv)}</summary>
       {/* Analytics Chart 12 months */}
       {analytics?.monthlyBreakdown && (
         <div style={{
@@ -228,7 +262,12 @@ export const AdminWallet: React.FC = () => {
         </div>
       )}
 
-      {/* Transaction History Section */}
+      </details>
+      <nav style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+        <button aria-pressed={!deposits} className={'btn '+(!deposits?'btn-primary':'btn-outline')} onClick={()=>setDeposits(false)}>Hóa đơn kỳ 1 & Giải ngân Chủ trọ</button>
+        <button aria-pressed={deposits} className={'btn '+(deposits?'btn-primary':'btn-outline')} onClick={()=>setDeposits(true)}>Cọc xem phòng {money(data?.viewingDeposit)}</button>
+      </nav>
+      {!deposits ? <SettlementTable items={data?.firstInvoices ?? []} submit={submit} busy={busy || loading}/> :
       <div style={{
         backgroundColor: 'var(--bg-card)',
         border: '1px solid var(--border-color)',
@@ -243,7 +282,7 @@ export const AdminWallet: React.FC = () => {
         {/* Ô tìm kiếm */}
         <TableSearch query={searchQuery} onQuery={setSearchQuery} placeholder="Tìm kiếm theo tên khách, chủ trọ, phòng..."
             filter={tableFilter} onFilter={value => { setTableFilter(value); setCurrentPage(1); }}
-            label="Tất cả trạng thái" options={{ DEPOSIT_CONFIRMED: "Cọc đã xác nhận", DEPOSIT_SUBMITTED: "Cọc chờ duyệt" }} />
+            label="Tất cả trạng thái" options={{ REFUNDED:"Đã hoàn cọc", DISBURSED:"Đã gộp kỳ đầu", DEPOSIT_CONFIRMED: "Cọc đã xác nhận", DEPOSIT_SUBMITTED: "Cọc chờ duyệt" }} />
 
         {filteredHistory.length === 0 ? (
           <div className="empty-state">
@@ -256,18 +295,18 @@ export const AdminWallet: React.FC = () => {
                 <thead>
                   <tr>
                     <th>Khách thuê (Người nộp)</th>
-                    <th>Chủ trọ (Người nhận sau này)</th>
+                    <th>Chủ trọ</th>
                     <th>Phòng trọ</th>
                     <th style={{ width: '130px' }}>Số tiền</th>
-                    <th style={{ width: '180px' }}>Thời gian cập nhật</th>
-                    <th style={{ width: '140px' }}>Trạng thái</th>
+                    <th style={{ width: '180px' }}>Ngày tạo</th>
+                    <th style={{ width: '140px' }}>Trạng thái</th><th>Đối soát</th>
                   </tr>
                 </thead>
                 <tbody>
                   {displayedHistory.map(tx => (
                     <tr key={tx.id}>
                       <td>
-                        <span style={{ fontWeight: 600 }}>{tx.tenant?.fullName || 'N/A'}</span>
+                        <span style={{ fontWeight: 600 }}>LH{tx.id} · {tx.tenant?.fullName || 'N/A'}</span>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>SĐT: {tx.tenant?.phoneNumber || 'N/A'}</div>
                       </td>
                       <td>
@@ -278,7 +317,7 @@ export const AdminWallet: React.FC = () => {
                         <span style={{ fontWeight: 600 }}>{tx.room?.roomName || 'N/A'}</span>
                       </td>
                       <td style={{ fontWeight: 700, color: 'var(--primary)' }}>
-                        {(data?.viewingDeposit || 500000).toLocaleString('vi-VN')} đ
+                        {(tx.depositAmount ?? data?.viewingDeposit ?? 50000).toLocaleString('vi-VN')} đ
                       </td>
                       <td style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                         {tx.createdAt ? new Date(tx.createdAt).toLocaleString('vi-VN') : 'N/A'}
@@ -287,6 +326,15 @@ export const AdminWallet: React.FC = () => {
                         <span className={`card-badge ${getStatusBadge(tx.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
                           {getStatusLabel(tx.status)}
                         </span>
+                      </td>
+                      <td>
+                        {tx.status==='DEPOSIT_SUBMITTED' && <button className="btn btn-primary" disabled={busy||loading}
+                          onClick={()=>submit('/rental-requests/'+tx.id+'/admin-confirm-deposit','Đã nhận đủ '+money(tx.depositAmount??data?.viewingDeposit)+' cho LH'+tx.id+'?')}>Duyệt cọc</button>}
+                        {tx.status==='DEPOSIT_CONFIRMED' && credited.has(tx.id) && <small>Đã khấu trừ vào hóa đơn kỳ đầu</small>}
+                        {!credited.has(tx.id) && ['DEPOSIT_SUBMITTED','DEPOSIT_CONFIRMED'].includes(tx.status) && <button className="btn btn-outline" disabled={busy||loading} onClick={()=>{
+                          const reason=prompt('Lý do hoàn cọc LH'+tx.id);
+                          if(reason?.trim()) void submit('/admin/rental-requests/'+tx.id+'/refund-deposit','Đã chuyển hoàn '+money(tx.depositAmount??data?.viewingDeposit)+' cho khách? Phòng sẽ mở lại nếu đủ điều kiện.',reason.trim());
+                        }}>Hoàn cọc & mở phòng</button>}
                       </td>
                     </tr>
                   ))}
@@ -318,7 +366,7 @@ export const AdminWallet: React.FC = () => {
             )}
           </>
         )}
-      </div>
+      </div>}
 
     </div>
   );

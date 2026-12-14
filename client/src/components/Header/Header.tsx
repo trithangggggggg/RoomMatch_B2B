@@ -1,3 +1,4 @@
+import { adminGroups } from '../../layouts/adminNavigation';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
@@ -97,6 +98,8 @@ export const Header: React.FC = () => {
                    location.pathname?.startsWith('/tenant');
 
   const path = location.pathname;
+  const group = adminGroups.find(g=>g.items.some(item=>location.pathname === '/admin/'+item.path));
+  const current = group?.items.find(item=>location.pathname === '/admin/'+item.path);
   const adminHeader = user?.role === 'ADMIN' && isPortal;
   const isDetail = /^\/rooms\/[^/]+$/.test(path);
   const contextualHeader = path === '/' || path === '/rooms' || isDetail || path === '/tenant/requests' || path === '/landlord/dashboard';
@@ -118,9 +121,12 @@ export const Header: React.FC = () => {
         </header>
       )}
       <nav className={`navbar${adminHeader ? ' admin-header' : ''}${scrolled && !isPortal ? ' scrolled' : ''}${isPortal ? ' transparent' : ''}`}>
-        <Link to={adminHeader ? '/admin/dashboard' : '/'} className="navbar-brand" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span className="brand-mark"><House size={16} /></span><span className="brand-wordmark">Room<b>Match</b>{path === '/' && <small>Tìm trọ dễ dàng</small>}</span>
-        </Link>
+        <div className={adminHeader ? 'admin-header-left' : undefined} style={!adminHeader ? { display: 'contents' } : undefined}>
+          <Link to={adminHeader ? '/admin/dashboard' : '/'} className="navbar-brand" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span className="brand-mark"><House size={16} /></span><span className="brand-wordmark">Room<b>Match</b>{path === '/' && <small>Tìm trọ dễ dàng</small>}</span>
+          </Link>
+          {adminHeader && <span className="admin-crumb" aria-label="Đường dẫn"><span>{group?.label}</span><span aria-hidden="true">/</span><strong aria-current="page">{current?.label}</strong></span>}
+        </div>
 
         <div className="navbar-body">
           {!adminHeader && <ul className={`nav-links ${mobileMenuOpen ? 'mobile-open' : ''}`}>
@@ -136,6 +142,11 @@ export const Header: React.FC = () => {
           </ul>}
 
           <div className="nav-actions">
+            {adminHeader && (
+              <a className="admin-home-link" href="/" target="_blank" rel="noopener noreferrer" title="Mở Trang chủ ở tab mới">
+                <span>Xem trang chủ</span> ↗
+              </a>
+            )}
 
 
             {/* Theme Toggle */}

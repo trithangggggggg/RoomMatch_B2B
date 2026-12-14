@@ -361,14 +361,18 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        if (!user.getPhoneNumber().equals(request.getPhoneNumber()) &&
+        if (request.getPhoneNumber() != null &&
+                !java.util.Objects.equals(user.getPhoneNumber(), request.getPhoneNumber()) &&
                 userRepository.existsByPhoneNumber(request.getPhoneNumber())) {
             throw new RuntimeException("Số điện thoại đã được sử dụng.");
         }
 
+        if (request.getFullName() != null && !request.getFullName().trim().isEmpty()) {
+            user.setFullName(request.getFullName().trim());
+        }
+
         boolean isEkycVerified = user.getEkycStatus() == EkycStatus.VERIFIED;
         if (!isEkycVerified) {
-            user.setFullName(request.getFullName());
             if (request.getDob() != null) {
                 user.setDob(request.getDob());
             }
@@ -600,12 +604,15 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        if (!user.getPhoneNumber().equals(request.getPhoneNumber()) &&
+        if (request.getPhoneNumber() != null &&
+                !java.util.Objects.equals(user.getPhoneNumber(), request.getPhoneNumber()) &&
                 userRepository.existsByPhoneNumber(request.getPhoneNumber())) {
             throw new RuntimeException("Số điện thoại đã được sử dụng.");
         }
 
-        user.setFullName(request.getFullName());
+        if (request.getFullName() != null && !request.getFullName().trim().isEmpty()) {
+            user.setFullName(request.getFullName().trim());
+        }
         user.setPhoneNumber(request.getPhoneNumber());
         
         if (request.getRole() != null && !request.getRole().isEmpty()) {

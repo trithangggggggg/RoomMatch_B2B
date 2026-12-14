@@ -21,6 +21,15 @@ public class Invoice {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Builder.Default private Boolean isFirstInvoice = false;
+    @Builder.Default @Column(length=20) private String paymentRecipient = "LANDLORD";
+    @Builder.Default private Double viewingDepositCredit = 0.0;
+    @Builder.Default private Double platformCommissionRate = 0.0;
+    @Builder.Default private Double platformCommissionAmount = 0.0;
+    @Builder.Default private Double landlordPayoutAmount = 0.0;
+    @Builder.Default @Column(length=20) private String payoutStatus = "NOT_APPLICABLE";
+    private LocalDateTime payoutAt;
+    private Long viewingRequestId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "contract_id", nullable = false)

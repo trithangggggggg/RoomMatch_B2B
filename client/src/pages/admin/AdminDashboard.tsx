@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../../apis/queryClient';
 import { DashboardSkeleton } from '../../components/skeleton/DashboardSkeleton';
@@ -35,6 +36,7 @@ interface Wallet {
 
 function useDashboardData<T>(path: string) {
   const query = useQuery({
+    refetchOnMount: true,
     queryKey: [...queryKeys.adminDashboard, path],
     queryFn: ({ signal }) => api.get<T>(path, { signal }).then(r => r.data),
   });
@@ -61,6 +63,7 @@ function Metric({ label, path, to, queue = false }: {
 }
 
 export function AdminDashboard() {
+  const [days, setDays] = useState(0);
   const wallet = useDashboardData<Wallet>('/admin/wallet?size=1');
   const reports = useDashboardData<{ content: Report[] }>('/admin/reports?size=4');
   const listings = useDashboardData<{ content: Listing[] }>('/admin/rooms?size=5');
@@ -72,7 +75,18 @@ export function AdminDashboard() {
     </header>
     <div className="admin-overview-grid">
       <section>
-        <h3>Chờ xử lý</h3>
+        <header style={{ marginBottom: '6px' }}>
+          <h3>Chờ xử lý</h3>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--text-muted)', fontWeight: 500 }}>
+            <span>Hỗ trợ:</span>
+            <select value={days} onChange={e => setDays(Number(e.target.value))}>
+              <option value={0}>Tất cả</option>
+              <option value={7}>7 ngày qua</option>
+              <option value={30}>30 ngày qua</option>
+            </select>
+          </label>
+        </header>
+        <Metric queue label="Yêu cầu hỗ trợ mới" path={'/admin/concierge-requests?status=NEW&size=1&days='+days} to={'/admin/concierge?status=NEW&days='+days} />
         <Metric queue label="Tin đăng chờ duyệt" path="/admin/rooms?status=DRAFT&size=1" to="/admin/rooms?status=DRAFT" />
         <Metric queue label="Hồ sơ eKYC chờ duyệt" path="/admin/ekyc/pending?size=1" to="/admin/ekyc" />
         <Metric queue label="Báo cáo chờ xử lý" path="/admin/reports?status=PENDING&size=1" to="/admin/reports?status=PENDING" />

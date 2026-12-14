@@ -29,22 +29,16 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (open && invoiceId) {
-      fetchDetails();
-    }
+    if (!open || !invoiceId) return;
+    const controller = new AbortController();
+    setInvoice(null);
+    setLoading(true);
+    api.get('/v1/invoices/'+invoiceId,{signal:controller.signal})
+      .then(res=>{ if(!controller.signal.aborted) setInvoice(res.data) })
+      .catch(()=>{ if(!controller.signal.aborted) setInvoice(null) })
+      .finally(()=>{ if(!controller.signal.aborted) setLoading(false) });
+    return ()=>controller.abort();
   }, [open, invoiceId]);
-
-  const fetchDetails = async () => {
-    try {
-      setLoading(true);
-      const res = await api.get(`/v1/invoices/${invoiceId}`);
-      setInvoice(res.data);
-    } catch (err) {
-      console.error('Failed to load invoice details');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const getStatusLabel = (status: string) => {
     switch (status) {
@@ -65,6 +59,11 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
   };
 
   if (!open || !invoiceId) return null;
+  const platform = invoice?.paymentRecipient === 'PLATFORM' || invoice?.isFirstInvoice;
+  const bank = platform ? invoice.adminBankId : invoice?.landlordBankName;
+  const account = platform ? invoice.adminBankAccountNumber : invoice?.landlordBankAccount;
+  const holder = platform ? invoice.adminBankAccountName : invoice?.landlordBankAccountName;
+  const memo = platform ? 'RMHD'+invoiceId : 'HD'+invoiceId+' T'+invoice?.month;
 
   return (
     <div style={{
@@ -80,7 +79,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
           <button className="btn btn-outline btn-sm" onClick={onClose}><X size={16} /></button>
         </div>
 
-        {loading ? <div style={{ padding: '2rem', textAlign: 'center' }}>Đang tải...</div> : invoice ? (
+        {loading ? <div style={{ padding: '2rem', textAlign: 'center' }}>Đang tải...</div> : invoice?.id === invoiceId ? (
           <div>
             {/* Thông tin chung */}
             <div style={{ marginBottom: '1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
@@ -120,7 +119,11 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
             <InvoiceCharges key={invoice.id ?? invoiceId} invoice={invoice} />
 
 
-            {/* Thông tin ngân hàng chủ trọ */}
+            {platform && <div className="payment-info">
+              <strong>Thanh toán qua Sàn RoomMatch</strong>
+              <p>Kỳ đầu Sàn thu hộ tiền thuê và tiền cọc. Từ tháng thứ hai, bạn chuyển trực tiếp cho chủ trọ.</p>
+              {invoice.viewingDepositCredit > 0 && <p>Đã khấu trừ cọc xem phòng: −{invoice.viewingDepositCredit.toLocaleString('vi-VN')} đ (đã tính vào tổng tiền).</p>}
+            </div>}
             {invoice.status !== 'PAID' && (
               <div style={{
                 padding: '1rem 1.25rem',
@@ -132,22 +135,22 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.75rem', fontWeight: 600, color: 'var(--text-heading)' }}>
                   <Landmark size={18} /> Thông tin chuyển khoản
                 </div>
-                {invoice.landlordBankName ? (
+                {bank && account && holder ? (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.9rem' }}>
                     <div>
                       <span style={{ color: 'var(--text-muted)' }}>Ngân hàng: </span>
-                      <strong>{bankNamesMap[invoice.landlordBankName.toLowerCase()] || invoice.landlordBankName}</strong>
+                      <strong>{bankNamesMap[bank.toLowerCase()] || bank}</strong>
                     </div>
                     <div>
                       <span style={{ color: 'var(--text-muted)' }}>Số TK: </span>
-                      <strong style={{ letterSpacing: '1px', color: 'var(--primary)' }}>{invoice.landlordBankAccount}</strong>
+                      <strong style={{ letterSpacing: '1px', color: 'var(--primary)' }}>{account}</strong>
                     </div>
                     <div style={{ gridColumn: '1 / -1' }}>
                       <span style={{ color: 'var(--text-muted)' }}>Chủ TK: </span>
-                      <strong>{invoice.landlordBankAccountName}</strong>
+                      <strong>{holder}</strong>
                     </div>
                     <div style={{ gridColumn: '1 / -1', marginTop: '0.5rem', padding: '0.5rem 0.75rem', backgroundColor: 'var(--bg-card)', borderRadius: '8px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                      💡 Nội dung CK: <strong style={{ color: 'var(--text-heading)' }}>HD{invoice.id} {invoice.roomName} T{invoice.month}</strong>
+                      💡 Nội dung CK: <strong style={{ color: 'var(--text-heading)' }}>{memo}</strong>
                     </div>
                     
                     {/* VietQR Code */}
@@ -156,7 +159,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
                         Quét mã VietQR để thanh toán nhanh qua App Ngân hàng
                       </div>
                       <img 
-                        src={`https://img.vietqr.io/image/${invoice.landlordBankName.toLowerCase()}-${invoice.landlordBankAccount}-compact.png?amount=${invoice.totalAmount}&addInfo=${encodeURIComponent(`HD${invoice.id} T${invoice.month}`)}&accountName=${encodeURIComponent(invoice.landlordBankAccountName || '')}`} 
+                        src={`https://img.vietqr.io/image/${encodeURIComponent(bank.toLowerCase())}-${encodeURIComponent(account)}-compact.png?amount=${invoice.totalAmount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(holder || '')}`}
                         alt="VietQR Code" 
                         style={{ width: '200px', height: '200px', objectFit: 'contain', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'white', padding: '8px' }}
                       />
@@ -164,7 +167,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
                   </div>
                 ) : (
                   <p style={{ margin: 0, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                    Chủ trọ chưa cập nhật thông tin ngân hàng. Vui lòng liên hệ trực tiếp.
+                    Chưa có đủ thông tin ngân hàng. Vui lòng liên hệ {platform ? "RoomMatch" : "chủ trọ"}.
                   </p>
                 )}
               </div>
@@ -192,7 +195,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
                 backgroundColor: '#dbeafe', color: '#1e40af', textAlign: 'center',
                 fontWeight: 500, fontSize: '0.9rem'
               }}>
-                ⏳ Đã báo chuyển khoản lúc {invoice.tenantConfirmedAt ? new Date(invoice.tenantConfirmedAt).toLocaleString('vi-VN') : '—'}. Đang chờ chủ trọ xác nhận...
+                ⏳ Đã báo chuyển khoản lúc {invoice.tenantConfirmedAt ? new Date(invoice.tenantConfirmedAt).toLocaleString('vi-VN') : '—'}. Đang chờ {platform ? "Sàn" : "chủ trọ"} xác nhận...
               </div>
             )}
 

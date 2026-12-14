@@ -41,7 +41,7 @@ public class TenantContractServiceImpl implements TenantContractService {
     private final RentalRequestRepository rentalRequestRepository;
     private final NotificationService notificationService;
 
-    @Value("${admin.viewing-deposit:500000}")
+    @Value("${admin.viewing-deposit:50000}")
     private Double adminViewingDeposit;
 
     @Override
@@ -53,7 +53,7 @@ public class TenantContractServiceImpl implements TenantContractService {
     @Override
     @Transactional
     public ContractResponse confirmContract(Long tenantId, Long contractId) {
-        Contract contract = contractRepository.findById(contractId)
+        Contract contract = contractRepository.findLockedById(contractId)
                 .orElseThrow(() -> new CustomException("Không tìm thấy hợp đồng", 404));
 
         if (!contract.getTenant().getId().equals(tenantId)) {
@@ -76,16 +76,11 @@ public class TenantContractServiceImpl implements TenantContractService {
         roomRepository.save(room);
 
         LocalDate startDate = contract.getStartDate();
-        Double rawDeposit = contract.getDepositAmount() != null ? contract.getDepositAmount() : 0.0;
-        Double roomFee = contract.getMonthlyRent() != null ? contract.getMonthlyRent() : 0.0;
-
-        List<RentalRequest> roomRequests = rentalRequestRepository.findAllByRoom(room);
-        boolean hasConfirmedViewingDeposit = roomRequests.stream().anyMatch(req ->
-                req.getTenant().getId().equals(tenantId) && req.getStatus() == RequestStatus.DEPOSIT_CONFIRMED);
-        Double viewingDepositCredit = (hasConfirmedViewingDeposit && adminViewingDeposit != null && adminViewingDeposit > 0)
-                ? adminViewingDeposit : 0.0;
-        Double depositFee = Math.max(0.0, rawDeposit - viewingDepositCredit);
-        Double totalAmount = depositFee + roomFee;
+        List<RentalRequest> roomRequests = rentalRequestRepository.findLockedByRoom(room);
+        RentalRequest credit = roomRequests.stream().filter(req ->
+                req.getTenant().getId().equals(tenantId) && req.getStatus() == RequestStatus.DEPOSIT_CONFIRMED)
+                .filter(req -> !invoiceRepository.existsByViewingRequestId(req.getId()))
+                .findFirst().orElse(null);
 
         Invoice invoice = Invoice.builder()
                 .contract(contract)
@@ -97,21 +92,18 @@ public class TenantContractServiceImpl implements TenantContractService {
                 .waterFee(0.0)
                 .internetFee(0.0)
                 .serviceFee(0.0)
-                .depositFee(depositFee)
-                .roomFee(roomFee)
-                .totalAmount(totalAmount)
                 .status(InvoiceStatus.UNPAID)
                 .dueDate(LocalDate.now(VN_ZONE).plusDays(3))
                 .billingStartDate(startDate)
                 .billingEndDate(startDate.plusMonths(1).minusDays(1))
                 .build();
+        ra.demo.service.common.PaymentTerms.firstInvoice(invoice, credit, adminViewingDeposit);
         invoiceRepository.save(invoice);
 
         // Từ chối các yêu cầu còn mở của khách thuê khác cho phòng này
         for (RentalRequest req : roomRequests) {
             boolean isOpen = req.getStatus() == RequestStatus.PENDING
-                    || req.getStatus() == RequestStatus.ACCEPTED
-                    || req.getStatus() == RequestStatus.DEPOSIT_SUBMITTED;
+                    || req.getStatus() == RequestStatus.ACCEPTED;
             if (isOpen && !req.getTenant().getId().equals(tenantId)) {
                 req.setStatus(RequestStatus.REJECTED);
                 req.setRejectReason("Phòng trọ này đã được cho thuê");
@@ -126,7 +118,7 @@ public class TenantContractServiceImpl implements TenantContractService {
         }
 
         NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("vi", "VN"));
-        String formattedAmount = currencyFormat.format(totalAmount);
+        String formattedAmount = currencyFormat.format(invoice.getTotalAmount());
 
         notificationService.sendNotification(
                 contract.getLandlord(),
@@ -137,7 +129,7 @@ public class TenantContractServiceImpl implements TenantContractService {
         notificationService.sendNotification(
                 contract.getTenant(),
                 "Hợp đồng có hiệu lực & Hóa đơn kỳ đầu",
-                "Bạn đã ký xác nhận hợp đồng phòng " + room.getRoomName() + ". Hóa đơn kỳ đầu là " + formattedAmount + ". Vui lòng thanh toán đúng hạn.",
+                "Bạn đã ký xác nhận hợp đồng phòng " + room.getRoomName() + ". Hóa đơn kỳ đầu là " + formattedAmount + ". Vui lòng thanh toán qua Sàn RoomMatch.",
                 "/tenant/invoices"
         );
 

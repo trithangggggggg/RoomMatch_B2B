@@ -180,15 +180,52 @@ export const TenantRequests: React.FC = () => {
   }
 
   return (
-    <div className="tenant-requests">
+    <div className="tenant-requests animate-fadeIn">
       <div className="portal-title-row">
-        <div><h2>Yêu cầu xem &amp; thuê phòng đã gửi</h2><p>Theo dõi phản hồi từ chủ trọ và thao tác tiếp theo cho từng phòng.</p></div>
+        <h2>Lịch hẹn xem phòng</h2>
       </div>
 
+      {requests.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {[
+              { id: 'ALL', label: 'Tất cả' },
+              { id: 'PENDING', label: 'Đang chờ' },
+              { id: 'ACCEPTED', label: 'Đã duyệt' },
+              { id: 'REJECTED', label: 'Bị từ chối' },
+              { id: 'CANCELLED', label: 'Đã hủy' }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                className={`btn ${activeTab === tab.id ? 'btn-primary' : 'btn-outline'}`}
+                style={{ borderRadius: '20px', padding: '0.45rem 1.1rem', fontSize: '0.85rem' }}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ position: 'relative', width: 'min(100%, 300px)' }}>
+            <input
+              type="text"
+              placeholder="Tìm theo tên phòng, chủ trọ..."
+              className="input-control"
+              style={{ paddingLeft: '2.5rem' }}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <Search size={18} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          </div>
+        </div>
+      )}
 
       {requests.length === 0 ? (
-        <div style={{ padding: '4rem 2rem', textAlign: 'center', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', color: 'var(--text-muted)' }}>
-          Bạn chưa đặt lịch hẹn xem phòng nào. <Link to="/rooms">Tìm kiếm phòng trọ ngay.</Link>
+        <div className="empty-state">
+          <div className="empty-state-icon">📅</div>
+          <h3>Chưa có lịch hẹn xem phòng</h3>
+          <p>Bạn chưa đặt lịch hẹn xem phòng nào. Khám phá ngay các phòng trọ phù hợp với bạn.</p>
+          <Link to="/rooms" className="btn btn-primary">Tìm kiếm phòng trọ ngay</Link>
         </div>
       ) : filteredRequests.length === 0 ? (
         <div className="empty-state" style={{ padding: '4rem 2rem' }}>
@@ -340,41 +377,6 @@ export const TenantRequests: React.FC = () => {
       )}
 
       {/* Cancel Confirmation Modal */}
-      <details className="request-filters"><summary>Lọc yêu cầu</summary>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          {[
-            { id: 'ALL', label: 'Tất cả' },
-            { id: 'PENDING', label: 'Đang chờ' },
-            { id: 'ACCEPTED', label: 'Đã duyệt' },
-            { id: 'REJECTED', label: 'Bị từ chối' },
-            { id: 'CANCELLED', label: 'Đã hủy' }
-          ].map(tab => (
-            <button
-              key={tab.id}
-              className={`btn ${activeTab === tab.id ? 'btn-primary' : 'btn-outline'}`}
-              style={{ borderRadius: '20px', padding: '0.5rem 1.25rem' }}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ position: 'relative', width: '300px' }}>
-          <input
-            type="text"
-            placeholder="Tìm theo tên phòng, chủ trọ..."
-            className="input-control"
-            style={{ paddingLeft: '2.5rem' }}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <Search size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-        </div>
-      </div>
-
-      </details>
       {cancelModalOpen && (
         <div className="modal-overlay">
           <div className="modal-content">
@@ -517,7 +519,7 @@ export const TenantRequests: React.FC = () => {
                     </div>
                     {selectedRequest.adminBankAccountNumber && selectedRequest.adminBankAccountNumber !== 'dummy_bank_account' ? (
                       <img
-                        src={`https://img.vietqr.io/image/${(selectedRequest.adminBankId || 'vcb').toLowerCase()}-${selectedRequest.adminBankAccountNumber}-compact.png?amount=${selectedRequest.viewingDeposit ?? 500000}&addInfo=${encodeURIComponent(`COCGIUPHONG LH${selectedRequest.id}${selectedRequest.tenant?.fullName ? ` ${removeDiacritics(selectedRequest.tenant.fullName).toUpperCase()}` : ''}`)}&accountName=${encodeURIComponent(selectedRequest.adminBankAccountName || '')}`}
+                        src={`https://img.vietqr.io/image/${(selectedRequest.adminBankId || 'vcb').toLowerCase()}-${selectedRequest.adminBankAccountNumber}-compact.png?amount=${selectedRequest.viewingDeposit ?? 50000}&addInfo=${encodeURIComponent(`COCGIUPHONG LH${selectedRequest.id}${selectedRequest.tenant?.fullName ? ` ${removeDiacritics(selectedRequest.tenant.fullName).toUpperCase()}` : ''}`)}&accountName=${encodeURIComponent(selectedRequest.adminBankAccountName || '')}`}
                         alt="VietQR Admin Code"
                         style={{ width: '220px', height: '220px', objectFit: 'contain', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'white', padding: '8px' }}
                       />
@@ -527,7 +529,7 @@ export const TenantRequests: React.FC = () => {
                       </div>
                     )}
                     <div style={{ marginTop: '0.75rem', fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-                      Cọc giữ phòng: <strong style={{ color: 'var(--primary)' }}>{(selectedRequest.viewingDeposit ?? 500000).toLocaleString('vi-VN')} đ</strong>
+                      Cọc giữ phòng: <strong style={{ color: 'var(--primary)' }}>{(selectedRequest.viewingDeposit ?? 50000).toLocaleString('vi-VN')} đ</strong>
                     </div>
                   </div>
 

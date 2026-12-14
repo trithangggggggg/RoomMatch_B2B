@@ -33,6 +33,9 @@ public class DataLoader implements CommandLineRunner {
     @org.springframework.beans.factory.annotation.Value("${admin.initial.password:admin@123456}")
     private String initialAdminPassword;
 
+    @org.springframework.beans.factory.annotation.Value("${app.seed.sample-data:false}")
+    private boolean seedSampleData;
+
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DataLoader.class);
 
     @Override
@@ -77,10 +80,8 @@ public class DataLoader implements CommandLineRunner {
             amenityRepository.saveAll(Arrays.asList(wifi, ac, heater, wm, fridge, parking, security, balcony, elevator, dryingYard, fingerprintLock, securityCamera, fireExtinguisher));
         }
 
-        // Seed Sample Dev Data (Landlords, Tenants, Rooms) if fewer than 6 rooms exist
-        long currentRoomCount = roomRepository.count();
-        log.info("Current rooms in database: {}", currentRoomCount);
-        if (currentRoomCount < 6) {
+        // Only seed sample landlords/tenants/rooms when explicitly enabled (e.g. automated tests)
+        if (seedSampleData && roomRepository.count() < 6) {
             seedSampleRooms();
         }
     }

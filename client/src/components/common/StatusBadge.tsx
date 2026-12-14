@@ -30,6 +30,8 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
         return { class: 'badge-rented', label: 'Từ chối' };
       case 'DEPOSIT_SUBMITTED':
         return { class: 'badge-draft', label: 'Đã gửi cọc' };
+      case 'DISBURSED': return { class:'badge-displaying', label:'Đã gộp vào kỳ đầu' };
+      case 'REFUNDED': return { class:'badge-hidden', label:'Đã hoàn cọc' };
       case 'DEPOSIT_CONFIRMED':
         return { class: 'badge-displaying', label: 'Đã cọc giữ phòng' };
       case 'CANCELLED':

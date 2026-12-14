@@ -38,7 +38,7 @@ public class LandlordContractServiceImpl implements LandlordContractService {
     private final ra.demo.repository.RentalRequestRepository rentalRequestRepository;
     private final NotificationService notificationService;
 
-    @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:500000}")
+    @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:50000}")
     private Double adminViewingDeposit;
 
     @Override
@@ -51,6 +51,7 @@ public class LandlordContractServiceImpl implements LandlordContractService {
             throw new CustomException("Bạn không có quyền tạo hợp đồng cho phòng này", 403);
         }
 
+        ra.demo.service.common.PaymentTerms.requireBank(room.getLandlord());
         if (room.getLandlord().getEkycStatus() != ra.demo.model.enums.EkycStatus.VERIFIED) {
             throw new CustomException("Tài khoản của bạn (Chủ trọ) chưa được xác minh danh tính (eKYC). Vui lòng xác minh danh tính trước khi tạo hợp đồng.", 400);
         }

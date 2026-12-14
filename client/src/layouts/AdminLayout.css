@@ -1,0 +1,357 @@
+/* Shared Admin Portal layout, header & sidebar — loaded globally by PortalLayout */
+
+.navbar.admin-header,
+.navbar.admin-header.transparent {
+  height: 52px;
+  min-height: 52px;
+  padding-inline: clamp(14px, 1.8vw, 24px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.admin-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+.admin-header .navbar-body {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-header .nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.admin-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+  color: var(--text-heading);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-home-link:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-light);
+}
+
+.admin-header .user-dropdown {
+  right: 0;
+  left: auto;
+}
+
+/* Admin Portal Shell */
+.portal-layout.admin-portal {
+  height: calc(100dvh - 52px);
+  font-size: 13px;
+  background: var(--bg-app);
+}
+
+.admin-portal .portal-sidebar {
+  min-height: 0;
+  padding: 10px;
+  background: var(--bg-card);
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 2px;
+  flex-shrink: 0;
+}
+
+.admin-sidebar-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) transparent;
+}
+
+.admin-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-nav-group + .admin-nav-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.admin-nav-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px 4px;
+}
+
+.admin-nav-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.admin-navigation .portal-menu-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  min-height: 34px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.admin-navigation .portal-menu-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-navigation .portal-menu-link svg {
+  flex: none;
+  color: var(--text-muted);
+  transition: color 0.14s ease;
+}
+
+.admin-navigation .portal-menu-link:hover {
+  background: var(--bg-hover);
+  color: var(--text-heading);
+}
+
+.admin-navigation .portal-menu-link:hover svg {
+  color: var(--text-heading);
+}
+
+.admin-navigation .portal-menu-link.active {
+  background: var(--primary-light);
+  color: var(--primary);
+  font-weight: 650;
+}
+
+.admin-navigation .portal-menu-link.active svg {
+  color: var(--primary);
+}
+
+.admin-navigation .portal-menu-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--primary);
+}
+
+.admin-nav-toggle {
+  display: none;
+}
+
+/* Main Admin Content Polish */
+.admin-portal .portal-main {
+  min-width: 0;
+  padding: 16px 20px;
+}
+
+.admin-portal .portal-main-inner {
+  max-width: none;
+}
+
+.admin-portal .portal-title-row {
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.admin-portal .portal-title-row h2,
+.admin-overview h2 {
+  font-size: 19px;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.admin-portal .portal-main h3 {
+  font-size: 15px;
+}
+
+.admin-portal .portal-table {
+  font-size: 13px;
+}
+
+.admin-portal .portal-table :is(th, td) {
+  padding: 7px 10px;
+}
+
+.admin-portal .portal-table th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.admin-portal .btn {
+  min-height: 32px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+}
+
+.admin-portal .input-control {
+  min-height: 34px;
+  padding-block: 5px;
+  font-size: 13px;
+}
+
+.admin-portal .empty-state {
+  padding: 28px 16px;
+}
+
+.admin-portal .empty-state-icon {
+  font-size: 24px;
+  margin-bottom: 6px;
+}
+
+/* Hide tenant/landlord floating chat bubble inside Admin Portal */
+body:has(.admin-portal) .chat-widget-container {
+  display: none;
+}
+
+@media (min-width: 769px) {
+  .portal-layout.admin-portal {
+    grid-template-columns: 228px minmax(0, 1fr);
+  }
+  .admin-portal[data-collapsed="true"] {
+    grid-template-columns: 58px minmax(0, 1fr);
+  }
+  .admin-portal[data-collapsed="true"] :is(.admin-sidebar-title, .admin-nav-heading, .admin-navigation span) {
+    display: none;
+  }
+  .admin-portal[data-collapsed="true"] .admin-sidebar-top {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .admin-portal[data-collapsed="true"] .portal-menu-link {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .admin-nav-toggle {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    flex-shrink: 0;
+    color: var(--text-muted);
+    background: var(--bg-app);
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .admin-nav-toggle:hover,
+  .admin-nav-toggle:focus-visible {
+    background: var(--primary-light);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-portal {
+    display: flex;
+    flex-direction: column;
+  }
+  .admin-portal .portal-sidebar.open {
+    height: auto;
+    max-height: 45dvh;
+    flex: none;
+  }
+  .admin-portal .portal-main {
+    flex: 1;
+    min-height: 0;
+    padding: 12px;
+  }
+  .admin-sidebar-top {
+    display: none;
+  }
+  .admin-home-link span {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-header .user-dropdown {
+    position: fixed;
+    inset: 52px 8px auto auto;
+    max-width: calc(100vw - 16px);
+  }
+}

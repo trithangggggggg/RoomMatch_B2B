@@ -441,6 +441,12 @@ export const LandlordInvoices: React.FC = () => {
                       <span className={`card-badge ${getStatusBadge(inv.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
                         {getStatusLabel(inv.status)}
                       </span>
+                      {inv.paymentRecipient === 'PLATFORM' && <div className="payment-info">
+                        <strong>Thanh toán qua Sàn</strong>
+                        <div>Hoa hồng {Math.round(inv.platformCommissionRate*100)}% · {inv.platformCommissionAmount.toLocaleString('vi-VN')} đ</div>
+                        <div>Thực nhận {inv.landlordPayoutAmount.toLocaleString('vi-VN')} đ</div>
+                        {inv.payoutStatus==='DISBURSED'?'Đã giải ngân':inv.status==='PAID'?'Chờ Sàn giải ngân':'Chờ khách thanh toán'}
+                      </div>}
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: '8px' }}>
@@ -458,7 +464,7 @@ export const LandlordInvoices: React.FC = () => {
                         >
                           <Send size={14} /> Gửi tin nhắn
                         </button>
-                        {inv.status === 'UNPAID' && (
+                        {inv.paymentRecipient !== 'PLATFORM' && inv.status === 'UNPAID' && (
                           <>
                             <button 
                               onClick={() => handleOpenForm(inv)}
@@ -476,7 +482,7 @@ export const LandlordInvoices: React.FC = () => {
                             </button>
                           </>
                         )}
-                        {inv.status === 'PENDING_CONFIRM' && (
+                        {inv.paymentRecipient !== 'PLATFORM' && inv.status === 'PENDING_CONFIRM' && (
                           <button 
                             onClick={() => handleConfirmPaid(inv.id)}
                             className="btn" 

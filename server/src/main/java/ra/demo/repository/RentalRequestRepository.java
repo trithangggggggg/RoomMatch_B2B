@@ -15,6 +15,9 @@ import java.util.List;
 
 @Repository
 public interface RentalRequestRepository extends JpaRepository<RentalRequest, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<RentalRequest> findLockedById(Long id);
+
 
     Page<RentalRequest> findAllByTenant(User tenant, Pageable pageable);
 
@@ -22,6 +25,12 @@ public interface RentalRequestRepository extends JpaRepository<RentalRequest, Lo
     Page<RentalRequest> findAllByLandlord(@Param("landlord") User landlord, @Param("status") RequestStatus status, Pageable pageable);
 
     boolean existsByTenantAndRoomAndStatus(User tenant, Room room, RequestStatus status);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    List<RentalRequest> findLockedByRoom(Room room);
+
+    @org.springframework.data.jpa.repository.Query("select coalesce(sum(coalesce(r.depositAmount, :fallback)),0) from RentalRequest r where r.status=:status")
+    double sumDeposit(@org.springframework.data.repository.query.Param("status") RequestStatus status, @org.springframework.data.repository.query.Param("fallback") double fallback);
 
     List<RentalRequest> findAllByRoom(Room room);
 

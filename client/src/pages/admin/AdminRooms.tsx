@@ -1,3 +1,4 @@
+import { RowActions } from './RowActions';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState } from 'react';
@@ -290,6 +291,7 @@ export const AdminRooms: React.FC = () => {
                         <Link to={`/rooms/${room.id}`} className="btn btn-outline btn-sm" title="Xem chi tiết">
                           <Eye size={14} />
                         </Link>
+                        {room.status !== 'INACTIVE' && <RowActions>
                         
                         {room.status !== 'INACTIVE' && (
                           <>
@@ -318,6 +320,7 @@ export const AdminRooms: React.FC = () => {
                             </button>
                           </>
                         )}
+                      </RowActions>}
                       </div>
                     </td>
                   </tr>

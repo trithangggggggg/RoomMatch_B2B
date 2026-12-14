@@ -29,8 +29,52 @@ public class AdminRevenueServiceImpl implements AdminRevenueService {
     @Autowired
     private ContractRepository contractRepository;
 
-    @Value("${admin.viewing-deposit:500000}")
+    @Value("${admin.viewing-deposit:50000}")
     private double viewingDeposit;
+
+    @Autowired private ra.demo.repository.InvoiceRepository invoices;
+    @Autowired private ra.demo.service.common.InvoiceMapper mapper;
+    @Value("${app.platform.commission-rate:0.06}") private double comparisonRate;
+
+    private double amount(RentalRequest req) {
+        return req.getDepositAmount() == null ? viewingDeposit : req.getDepositAmount();
+    }
+
+    @Override
+    @Transactional(readOnly=true)
+    public Map<String,Object> getWalletSummary() {
+        return settlement(null);
+    }
+
+    private Map<String,Object> settlement(Integer year) {
+        var result = new HashMap<String,Object>();
+        var first = invoices.findByPaymentRecipientOrderByIdDesc("PLATFORM").stream()
+                .filter(i -> Boolean.TRUE.equals(i.getIsFirstInvoice()))
+                .filter(i -> year == null || (i.getPaidAt() != null ? i.getPaidAt() : i.getCreatedAt()).getYear() == year)
+                .toList();
+        double realized=0, pending=0, due=0, sent=0;
+        for (var invoice : first) {
+            if (invoice.getStatus() == ra.demo.model.enums.InvoiceStatus.PAID) {
+                realized += invoice.getPlatformCommissionAmount();
+                if ("PENDING".equals(invoice.getPayoutStatus())) due += invoice.getLandlordPayoutAmount();
+                if ("DISBURSED".equals(invoice.getPayoutStatus())) sent += invoice.getLandlordPayoutAmount();
+            } else pending += invoice.getPlatformCommissionAmount();
+        }
+        result.put("realizedCommissionRevenue", realized);
+        result.put("pendingCommissionRevenue", pending);
+        result.put("pendingLandlordPayoutAmount", due);
+        result.put("disbursedLandlordPayoutAmount", sent);
+        result.put("commissionRate", comparisonRate);
+        for (int percent : List.of(5,6,7)) result.put("estimate"+percent,
+                first.stream().mapToLong(i -> Math.round(i.getRoomFee()*percent/100)).sum());
+        if (year == null) {
+            result.put("firstInvoices", first.stream().map(mapper::map).toList());
+            result.put("holdingDepositAmount", rentalRequestRepository.sumDeposit(RequestStatus.DEPOSIT_CONFIRMED, viewingDeposit));
+            result.put("pendingDepositAmount", rentalRequestRepository.sumDeposit(RequestStatus.DEPOSIT_SUBMITTED, viewingDeposit));
+            result.put("refundedDepositAmount", rentalRequestRepository.sumDeposit(RequestStatus.REFUNDED, viewingDeposit));
+        }
+        return result;
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -40,6 +84,7 @@ public class AdminRevenueServiceImpl implements AdminRevenueService {
         // Lấy tất cả yêu cầu đặt cọc
         List<RentalRequest> allRequests = rentalRequestRepository.findAll();
 
+        double confirmedSum=0, pendingSum=0;
         long confirmedCount = 0;
         long pendingCount = 0;
 
@@ -47,19 +92,21 @@ public class AdminRevenueServiceImpl implements AdminRevenueService {
 
         for (int m = 1; m <= 12; m++) {
             int currentMonth = m;
+            double held=0, submitted=0;
             long monthConfirmed = 0;
             long monthPending = 0;
 
             for (RentalRequest req : allRequests) {
                 if (req.getCreatedAt() != null && req.getCreatedAt().getYear() == targetYear && req.getCreatedAt().getMonthValue() == currentMonth) {
                     if (req.getStatus() == RequestStatus.DEPOSIT_CONFIRMED) {
-                        monthConfirmed++;
+                        monthConfirmed++; held += amount(req);
                     } else if (req.getStatus() == RequestStatus.DEPOSIT_SUBMITTED) {
-                        monthPending++;
+                        monthPending++; submitted += amount(req);
                     }
                 }
             }
 
+            confirmedSum += held; pendingSum += submitted;
             confirmedCount += monthConfirmed;
             pendingCount += monthPending;
 
@@ -67,10 +114,10 @@ public class AdminRevenueServiceImpl implements AdminRevenueService {
             mData.put("month", "Tháng " + currentMonth);
             mData.put("monthNumber", currentMonth);
             mData.put("confirmedCount", monthConfirmed);
-            mData.put("confirmedAmount", monthConfirmed * viewingDeposit);
+            mData.put("confirmedAmount", held);
             mData.put("pendingCount", monthPending);
-            mData.put("pendingAmount", monthPending * viewingDeposit);
-            mData.put("totalAmount", (monthConfirmed + monthPending) * viewingDeposit);
+            mData.put("pendingAmount", submitted);
+            mData.put("totalAmount", held + submitted);
             monthlyBreakdown.add(mData);
         }
 
@@ -81,13 +128,19 @@ public class AdminRevenueServiceImpl implements AdminRevenueService {
         double gmv = totalContractDeposit + (totalMonthlyRent * 12);
 
         Map<String, Object> result = new HashMap<>();
+        result.putAll(settlement(targetYear));
+        result.put("holdingDepositAmount", confirmedSum);
+        result.put("pendingDepositAmount", pendingSum);
+        result.put("refundedDepositAmount", allRequests.stream()
+                .filter(r -> r.getStatus() == RequestStatus.REFUNDED && r.getCreatedAt() != null && r.getCreatedAt().getYear() == targetYear)
+                .mapToDouble(this::amount).sum());
         result.put("year", targetYear);
         result.put("viewingDeposit", viewingDeposit);
         result.put("confirmedCount", confirmedCount);
-        result.put("confirmedAmount", confirmedCount * viewingDeposit);
+        result.put("confirmedAmount", confirmedSum);
         result.put("pendingCount", pendingCount);
-        result.put("pendingAmount", pendingCount * viewingDeposit);
-        result.put("totalViewingDepositVolume", (confirmedCount + pendingCount) * viewingDeposit);
+        result.put("pendingAmount", pendingSum);
+        result.put("totalViewingDepositVolume", confirmedSum + pendingSum);
         result.put("activeContractsCount", activeContracts.size());
         result.put("totalMonthlyRentVolume", totalMonthlyRent);
         result.put("gmv", gmv);
@@ -146,7 +199,7 @@ public class AdminRevenueServiceImpl implements AdminRevenueService {
                 row.createCell(4).setCellValue(req.getRoom() != null && req.getRoom().getLandlord() != null ? req.getRoom().getLandlord().getFullName() : "N/A");
                 row.createCell(5).setCellValue(req.getRoom() != null && req.getRoom().getLandlord() != null ? req.getRoom().getLandlord().getPhoneNumber() : "N/A");
                 row.createCell(6).setCellValue(req.getRoom() != null ? req.getRoom().getRoomName() : "N/A");
-                row.createCell(7).setCellValue(viewingDeposit);
+                row.createCell(7).setCellValue(amount(req));
                 row.createCell(8).setCellValue(req.getStatus() == RequestStatus.DEPOSIT_CONFIRMED ? "Đã duyệt cọc" : "Chờ duyệt cọc");
                 row.createCell(9).setCellValue(req.getCreatedAt() != null ? req.getCreatedAt().format(formatter) : "N/A");
 

@@ -1,3 +1,4 @@
+import { RowActions } from './RowActions';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState } from 'react';
@@ -273,6 +274,7 @@ export const AdminUsers: React.FC = () => {
                         >
                           <Eye size={14} />
                         </button>
+                        {u.status !== 'SOFT_DELETED' && <RowActions>
                         
                         {u.status !== 'SOFT_DELETED' && (
                           <button 
@@ -294,6 +296,7 @@ export const AdminUsers: React.FC = () => {
                             <Trash2 size={14} />
                           </button>
                         )}
+                      </RowActions>}
                       </div>
                     </td>
                   </tr>

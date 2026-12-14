@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 public class TenantInvoiceServiceImpl implements TenantInvoiceService {
 
     private final InvoiceRepository invoiceRepository;
+    private final ra.demo.repository.UserRepository users;
     private final NotificationService notificationService;
 
     @Override
@@ -32,7 +33,7 @@ public class TenantInvoiceServiceImpl implements TenantInvoiceService {
     @Override
     @Transactional
     public void tenantConfirmPayment(Long tenantId, Long invoiceId) {
-        Invoice invoice = invoiceRepository.findById(invoiceId)
+        Invoice invoice = invoiceRepository.findLockedById(invoiceId)
                 .orElseThrow(() -> new CustomException("Không tìm thấy hóa đơn", 404));
 
         if (!invoice.getContract().getTenant().getId().equals(tenantId)) {
@@ -44,13 +45,18 @@ public class TenantInvoiceServiceImpl implements TenantInvoiceService {
         }
 
         if (invoice.getStatus() == InvoiceStatus.PENDING_CONFIRM) {
-            throw new CustomException("Bạn đã báo chuyển khoản rồi, vui lòng chờ chủ trọ xác nhận", 400);
+            throw new CustomException("Bạn đã báo chuyển khoản rồi, vui lòng chờ bên nhận xác nhận", 400);
         }
 
         invoice.setStatus(InvoiceStatus.PENDING_CONFIRM);
         invoice.setTenantConfirmedAt(LocalDateTime.now());
         invoiceRepository.save(invoice);
 
+        if ("PLATFORM".equals(invoice.getPaymentRecipient())) {
+            users.findByRole(ra.demo.model.enums.UserRole.ADMIN).forEach(admin ->
+                notificationService.sendNotification(admin, "Đối soát kỳ đầu", "Khách báo đã chuyển RMHD" + invoiceId, "/admin/wallet"));
+            return;
+        }
         User landlord = invoice.getContract().getLandlord();
         String tenantName = invoice.getContract().getTenant().getFullName();
         String roomName = invoice.getContract().getRoom().getRoomName();
@@ -63,40 +69,9 @@ public class TenantInvoiceServiceImpl implements TenantInvoiceService {
         );
     }
 
-    private InvoiceResponse mapToResponse(Invoice invoice) {
-        User landlord = invoice.getContract().getLandlord();
+    private final ra.demo.service.common.InvoiceMapper mapper;
 
-        return InvoiceResponse.builder()
-                .id(invoice.getId())
-                .contractId(invoice.getContract().getId())
-                .roomId(invoice.getContract().getRoom().getId())
-                .roomName(invoice.getContract().getRoom().getRoomName())
-                .roomAddress(invoice.getContract().getRoom().getAddress())
-                .roomNumber(invoice.getContract().getRoomNumber())
-                .tenantId(invoice.getContract().getTenant().getId())
-                .tenantName(invoice.getContract().getTenant().getFullName())
-                .month(invoice.getMonth())
-                .year(invoice.getYear())
-                .electricityIndex(invoice.getElectricityIndex())
-                .waterIndex(invoice.getWaterIndex())
-                .electricityFee(invoice.getElectricityFee())
-                .waterFee(invoice.getWaterFee())
-                .internetFee(invoice.getInternetFee())
-                .serviceFee(invoice.getServiceFee())
-                .depositFee(invoice.getDepositFee())
-                .additionalFee(invoice.getAdditionalFee())
-                .roomFee(invoice.getRoomFee())
-                .totalAmount(invoice.getTotalAmount())
-                .status(invoice.getStatus())
-                .dueDate(invoice.getDueDate())
-                .billingStartDate(invoice.getBillingStartDate())
-                .billingEndDate(invoice.getBillingEndDate())
-                .tenantConfirmedAt(invoice.getTenantConfirmedAt())
-                .paidAt(invoice.getPaidAt())
-                .landlordBankName(landlord.getBankName())
-                .landlordBankAccount(landlord.getBankAccountNumber())
-                .landlordBankAccountName(landlord.getBankAccountName())
-                .createdAt(invoice.getCreatedAt())
-                .build();
+    private InvoiceResponse mapToResponse(Invoice invoice) {
+        return mapper.map(invoice);
     }
 }

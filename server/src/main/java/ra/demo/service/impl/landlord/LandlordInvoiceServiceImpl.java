@@ -41,6 +41,7 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
             throw new CustomException("Bạn không có quyền thao tác trên hợp đồng này", 403);
         }
 
+        ra.demo.service.common.PaymentTerms.requireBank(contract.getLandlord());
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw new CustomException("Chỉ có thể tạo hóa đơn cho hợp đồng đang hiệu lực", 400);
         }
@@ -106,6 +107,9 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
         Invoice invoice = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new CustomException("Không tìm thấy hóa đơn", 404));
 
+        if ("PLATFORM".equals(invoice.getPaymentRecipient())) {
+            throw new CustomException("Hóa đơn kỳ đầu do Sàn quản lý và xác nhận thanh toán.", 403);
+        }
         if (!invoice.getContract().getLandlord().getId().equals(landlordId)) {
             throw new CustomException("Bạn không có quyền thao tác trên hóa đơn này", 403);
         }
@@ -198,6 +202,9 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
         Invoice invoice = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new CustomException("Không tìm thấy hóa đơn", 404));
 
+        if ("PLATFORM".equals(invoice.getPaymentRecipient())) {
+            throw new CustomException("Hóa đơn kỳ đầu do Sàn quản lý và xác nhận thanh toán.", 403);
+        }
         if (!invoice.getContract().getLandlord().getId().equals(landlordId)) {
             throw new CustomException("Bạn không có quyền thao tác trên hóa đơn này", 403);
         }
@@ -215,6 +222,9 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
         Invoice invoice = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new CustomException("Không tìm thấy hóa đơn", 404));
 
+        if ("PLATFORM".equals(invoice.getPaymentRecipient())) {
+            throw new CustomException("Hóa đơn kỳ đầu do Sàn quản lý và xác nhận thanh toán.", 403);
+        }
         if (!invoice.getContract().getLandlord().getId().equals(landlordId)) {
             throw new CustomException("Bạn không có quyền thao tác trên hóa đơn này", 403);
         }
@@ -258,7 +268,9 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
             for (Invoice inv : invoices) {
                 if (inv.getMonth() != null && inv.getMonth() == currentMonth) {
                     double amt = inv.getTotalAmount() != null ? inv.getTotalAmount() : 0.0;
-                    if (inv.getStatus() == InvoiceStatus.PAID) {
+                    boolean platform = "PLATFORM".equals(inv.getPaymentRecipient());
+                    if (platform) amt = inv.getLandlordPayoutAmount();
+                    if (inv.getStatus() == InvoiceStatus.PAID && (!platform || "DISBURSED".equals(inv.getPayoutStatus()))) {
                         paid += amt;
                     } else if (inv.getStatus() == InvoiceStatus.OVERDUE) {
                         overdue += amt;
@@ -293,41 +305,9 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
         return response;
     }
 
-    private InvoiceResponse mapToResponse(Invoice invoice) {
-        User landlord = invoice.getContract().getLandlord();
+    private final ra.demo.service.common.InvoiceMapper mapper;
 
-        return InvoiceResponse.builder()
-                .id(invoice.getId())
-                .contractId(invoice.getContract().getId())
-                .roomId(invoice.getContract().getRoom().getId())
-                .roomName(invoice.getContract().getRoom().getRoomName())
-                .roomAddress(invoice.getContract().getRoom().getAddress())
-                .roomNumber(invoice.getContract().getRoomNumber())
-                .tenantId(invoice.getContract().getTenant().getId())
-                .tenantName(invoice.getContract().getTenant().getFullName())
-                .month(invoice.getMonth())
-                .year(invoice.getYear())
-                .electricityIndex(invoice.getElectricityIndex())
-                .waterIndex(invoice.getWaterIndex())
-                .electricityFee(invoice.getElectricityFee())
-                .waterFee(invoice.getWaterFee())
-                .internetFee(invoice.getInternetFee())
-                .serviceFee(invoice.getServiceFee())
-                .depositFee(invoice.getDepositFee())
-                .additionalFee(invoice.getAdditionalFee())
-                .roomFee(invoice.getRoomFee())
-                .totalAmount(invoice.getTotalAmount())
-                .status(invoice.getStatus())
-                .dueDate(invoice.getDueDate())
-                .billingStartDate(invoice.getBillingStartDate())
-                .billingEndDate(invoice.getBillingEndDate())
-                .tenantConfirmedAt(invoice.getTenantConfirmedAt())
-                .paidAt(invoice.getPaidAt())
-                .landlordBankName(landlord.getBankName())
-                .landlordBankAccount(landlord.getBankAccountNumber())
-                .landlordBankAccountName(landlord.getBankAccountName())
-                .createdAt(invoice.getCreatedAt())
-                .build();
+    private InvoiceResponse mapToResponse(Invoice invoice) {
+        return mapper.map(invoice);
     }
 }
-

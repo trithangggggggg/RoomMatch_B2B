@@ -63,18 +63,64 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
             throw new RuntimeException("Chỉ Admin mới có quyền thực hiện hành động này");
         }
 
-        RentalRequest request = rentalRequestRepository.findById(id)
+        return confirm(email, id, null);
+    }
+
+    @Autowired private ra.demo.repository.ContractRepository contracts;
+    @Autowired private ra.demo.repository.InvoiceRepository invoices;
+    @Autowired private ra.demo.service.common.AuditLogService audit;
+    @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:50000}") private double fallback;
+
+    @Override
+    @Transactional
+    public void receiveDeposit(Long id, double amount) {
+        confirm("SEPAY", id, amount);
+    }
+
+    @Override
+    @Transactional
+    public void adminRefundDeposit(String email, Long id, String reason) {
+        RentalRequest request = rentalRequestRepository.findLockedById(id)
+                .orElseThrow(() -> new ra.demo.exception.CustomException("Không tìm thấy cọc",404));
+        if (request.getStatus() != RequestStatus.DEPOSIT_CONFIRMED && request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED)
+            throw new ra.demo.exception.CustomException("Cọc không thể hoàn",409);
+        if (invoices.existsByViewingRequestId(id))
+            throw new ra.demo.exception.CustomException("Cọc đã khấu trừ trên hóa đơn kỳ đầu. Không thể hoàn lần hai.",409);
+        Room room = roomRepository.findForMediaUpdate(request.getRoom().getId()).orElseThrow();
+        request.setStatus(RequestStatus.REFUNDED);
+        request.setRejectReason(reason);
+        if (request.getDepositAmount() == null) request.setDepositAmount(fallback);
+        if (room.getStatus() == RoomStatus.TEMPORARILY_HIDDEN
+                && contracts.findByRoomIdAndStatus(room.getId(), ra.demo.model.enums.ContractStatus.ACTIVE).isEmpty()
+                && contracts.findByRoomIdAndStatus(room.getId(), ra.demo.model.enums.ContractStatus.PENDING_CONFIRM).isEmpty()
+                && rentalRequestRepository.findAllByRoomAndStatus(room, RequestStatus.DEPOSIT_CONFIRMED).isEmpty()) {
+            room.setStatus(RoomStatus.DISPLAYING);
+            roomRepository.save(room);
+        }
+        rentalRequestRepository.save(request);
+        audit.record(email, "REFUND_DEPOSIT", "RentalRequest", id, reason);
+        String message = "Đã hoàn cọc xem phòng " + room.getRoomName() + ". " + reason;
+        notificationService.sendNotification(request.getTenant(), "Hoàn cọc", message, "/tenant/requests");
+        notificationService.sendNotification(room.getLandlord(), "Hoàn cọc", message, "/landlord/requests");
+    }
+
+    private RentalRequestResponse confirm(String email, Long id, Double amount) {
+        RentalRequest request = rentalRequestRepository.findLockedById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
 
+        double expected = request.getDepositAmount() == null ? fallback : request.getDepositAmount();
+        if (amount != null && (amount < expected || request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED)) return null;
         if (request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED) {
             throw new RuntimeException("Yêu cầu này chưa được khai báo đặt cọc");
         }
 
-        Room room = request.getRoom();
+        Room room = roomRepository.findForMediaUpdate(request.getRoom().getId()).orElseThrow();
         if (room.getStatus() != RoomStatus.DISPLAYING) {
             throw new RuntimeException("Không thể duyệt cọc vì phòng hiện không còn ở trạng thái Đang hiển thị.");
         }
 
+        request.setDepositAmount(expected);
+        audit.record(email, "CONFIRM_DEPOSIT", "RentalRequest", id, "LH" + id);
         request.setStatus(RequestStatus.DEPOSIT_CONFIRMED);
         RentalRequest saved = rentalRequestRepository.save(request);
 
@@ -92,8 +138,7 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
         for (RentalRequest otherReq : otherRequests) {
             if (!otherReq.getId().equals(request.getId()) && 
                 (otherReq.getStatus() == RequestStatus.PENDING || 
-                 otherReq.getStatus() == RequestStatus.ACCEPTED ||
-                 otherReq.getStatus() == RequestStatus.DEPOSIT_SUBMITTED)) {
+                 otherReq.getStatus() == RequestStatus.ACCEPTED)) {
                 
                 otherReq.setStatus(RequestStatus.REJECTED);
                 otherReq.setRejectReason("Phòng đã được đặt cọc bởi khách thuê khác.");

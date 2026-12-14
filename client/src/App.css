@@ -106,7 +106,7 @@
 /* Shared geometry from the desktop and mobile exports. */
 .navbar, .navbar.transparent {
   background: var(--bg-card); height: 64px; min-height: 64px; gap: 32px;
-  padding-inline: max(24px, calc((100vw - 1232px) / 2)); border-color: var(--border-color);
+  padding-inline: clamp(16px, 2vw, 28px); border-color: var(--border-color);
 }
 .navbar-body { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 16px; }
 .navbar-brand { color: var(--text-heading); font-size: 18px; font-weight: 600; }
@@ -178,12 +178,12 @@
 .inquiry-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .tenant-initial { display: grid; place-items: center; background: var(--primary-light); color: var(--primary); width: 40px; height: 40px; border-radius: 50%; font-weight: 600; }
 .inquiry-info { flex: 1; display: grid; color: var(--text-main); }
-:is(.portal-layout:has(.tenant-requests), .portal-layout.landlord-portal) {
+.portal-layout.landlord-portal {
   width: 100%; max-width: 1280px; margin: 0 auto; padding: 24px; gap: 24px;
   height: auto; overflow: visible; align-items: start; grid-template-columns: minmax(200px,1fr) minmax(0,3fr);
 }
-:is(.portal-layout:has(.tenant-requests), .portal-layout.landlord-portal) .portal-sidebar { height: auto; border: 1px solid var(--border-color); border-radius: 12px; padding: 12px; }
-:is(.portal-layout:has(.tenant-requests), .portal-layout.landlord-portal) .portal-main { padding: 0; height: auto; overflow: visible; min-width: 0; }
+.portal-layout.landlord-portal .portal-sidebar { height: auto; border: 1px solid var(--border-color); border-radius: 12px; padding: 12px; }
+.portal-layout.landlord-portal .portal-main { padding: 0; height: auto; overflow: visible; min-width: 0; }
 .landlord-dashboard .stat-card { box-shadow: none; border-radius: 12px; padding: 16px; }
 .landlord-dashboard .stat-content { flex-direction: column-reverse; }
 @media (min-width: 769px) and (max-width: 1024px) {
@@ -206,10 +206,10 @@
   .room-gallery .gallery-container { aspect-ratio: 4/3; }
   .room-gallery .detail-gallery-thumb-container { display: flex; }
   .room-gallery .gallery-thumb { width: 58px; height: 44px; min-height: 0; }
-  :is(.portal-layout:has(.tenant-requests), .portal-layout.landlord-portal) { display: block; padding: 0 16px 24px; }
-  :is(.portal-layout:has(.tenant-requests), .portal-layout.landlord-portal) .portal-sidebar { display: flex; position: static; flex-direction: row; align-items: center; width: 100%; overflow-x: auto; margin: 0 0 16px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border-color); border-radius: 0; }
-  :is(.portal-layout:has(.tenant-requests), .portal-layout.landlord-portal) :is(.portal-sidebar-header,.portal-mobile-toggle) { display: none; }
-  :is(.portal-layout:has(.tenant-requests), .portal-layout.landlord-portal) .portal-menu-link { flex-shrink: 0; width: auto; white-space: nowrap; }
+  .portal-layout.landlord-portal { display: block; padding: 0 16px 24px; }
+  .portal-layout.landlord-portal .portal-sidebar { display: flex; position: static; flex-direction: row; align-items: center; width: 100%; overflow-x: auto; margin: 0 0 16px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border-color); border-radius: 0; }
+  .portal-layout.landlord-portal :is(.portal-sidebar-header,.portal-mobile-toggle) { display: none; }
+  .portal-layout.landlord-portal .portal-menu-link { flex-shrink: 0; width: auto; white-space: nowrap; }
   .request-card { grid-template-columns: auto minmax(0,1fr); }
   .request-photo { width: 64px; height: 64px; }
   .request-card:not(:has(.request-photo)) { grid-template-columns: 0 minmax(0,1fr); }
@@ -246,7 +246,6 @@
   .room-costs { padding: 16px; }
 }
 .context-mobile-header { display: none; }
-.portal-layout:has(.tenant-requests) { grid-template-columns: minmax(0, calc((100% - 72px) / 4)) minmax(0,1fr); }
 .search-page .search-layout:not(.with-map) { grid-template-columns: minmax(0, calc((100% - 72px) / 4)) minmax(0,1fr); }
 .home-listings .section-header-row { margin-bottom: 24px; }
 @media (max-width:768px) {
@@ -270,7 +269,6 @@
   .container:has(.room-gallery) > .breadcrumb { display: none; }
   .room-gallery { margin: 0 -16px 16px; }
   .room-gallery .gallery-container { border: 0; border-radius: 0; }
-  .tenant-requests > .portal-title-row { display: none; }
   .dashboard-kpis article:nth-child(n+3), .dashboard-kpis small, .dashboard-kpis a { display: none; }
   .dashboard-kpis { gap: 12px; }
   .dashboard-kpis article { padding: 12px; }
@@ -334,7 +332,7 @@
 }
 .landlord-empty h3 { font-size: 1rem; }
 @media (min-width: 769px) {
-  #root:has(.landlord-portal) .navbar { height: 52px; min-height: 52px; padding-inline: 12px; }
+  #root:has(.landlord-portal) .navbar { height: 52px; min-height: 52px; padding-inline: clamp(16px, 2vw, 28px); }
   .portal-layout.landlord-portal {
     max-width: none; margin: 0; padding: 0; gap: 0;
     grid-template-columns: 208px minmax(0,1fr); align-items: stretch;
@@ -367,7 +365,8 @@
     background: var(--primary-light); color: var(--primary);
   }
   .landlord-portal[data-collapsed="true"] { grid-template-columns: 58px minmax(0,1fr); }
-  .landlord-portal[data-collapsed="true"] :is(.portal-sidebar-header, .portal-menu-link span) { display: none; }
+  .landlord-portal[data-collapsed="true"] :is(.portal-sidebar-header, .portal-menu-link span, .portal-tour-trigger span) { display: none; }
+  .landlord-portal[data-collapsed="true"] .portal-tour-trigger { justify-content: center; padding-inline: 0; }
   .landlord-portal[data-collapsed="true"] .portal-menu-link {
     justify-content: center; padding: 0; min-height: 40px;
   }
@@ -490,7 +489,7 @@
 
 .search-page.container-full {
   max-width: none;
-  padding: 12px clamp(12px, 1.4vw, 24px) clamp(160px, 25vw, 400px);
+  padding: 12px clamp(12px, 1.4vw, 24px) 24px;
 }
 .search-page .search-layout { gap: 14px; }
 .search-page .sidebar-filter { padding: 14px; gap: 12px; }
@@ -519,6 +518,128 @@
   .search-layout:not(.with-map) .results-pane .feed-column { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
 
+/* Unified modern styling for all <select> dropdowns across the app */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-heading);
+  background-color: var(--bg-card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 15px 15px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 6px 32px 6px 11px;
+  min-height: 34px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+select:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border-color));
+  background-color: color-mix(in srgb, var(--bg-hover) 45%, var(--bg-card));
+}
+
+select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+select option {
+  background-color: var(--bg-card);
+  color: var(--text-heading);
+  padding: 8px 10px;
+}
+
+[data-theme="dark"] select {
+  color-scheme: dark;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Progressive enhancement: sleek custom dropdown menu in modern Chromium (Chrome/Edge 135+) */
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 11px;
+    background-image: none;
+  }
+  select::picker-icon {
+    color: var(--text-muted);
+    transition: transform 0.18s ease, color 0.15s ease;
+    margin-inline-start: auto;
+  }
+  select:open::picker-icon {
+    transform: rotate(180deg);
+    color: var(--primary);
+  }
+  select::picker(select) {
+    margin-top: 6px;
+    padding: 5px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-card);
+    color: var(--text-heading);
+    box-shadow: 0 12px 30px rgb(15 23 42 / 16%);
+  }
+  [data-theme="dark"] select::picker(select) {
+    box-shadow: 0 12px 30px rgb(0 0 0 / 45%);
+  }
+  select option {
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+  select option:hover,
+  select option:focus {
+    background: var(--primary-light);
+    color: var(--primary);
+  }
+  select option:checked {
+    background: var(--primary-light);
+    color: var(--primary);
+    font-weight: 650;
+  }
+  select option::checkmark {
+    color: var(--primary);
+  }
+}
+
+/* Auth pages fit cleanly inside the viewport without page scroll. */
+html:has(.auth-page), body:has(.auth-page) { overflow: hidden; }
+#root:has(.auth-page) { height: 100dvh; min-height: 0; overflow: hidden; }
+#root:has(.auth-page) > .navbar { flex-shrink: 0; }
+#root > .auth-page {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 16px;
+  overflow: hidden;
+}
+#root > .auth-page > .auth-card {
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 /* The portal owns the viewport. Long forms and dashboards scroll in the main pane. */
 html:has(.portal-layout), body:has(.portal-layout) { overflow: hidden; }
 #root:has(.portal-layout) { height: 100dvh; min-height: 0; overflow: hidden; }
@@ -527,7 +648,7 @@ html:has(.portal-layout), body:has(.portal-layout) { overflow: hidden; }
 #root .portal-layout .portal-main { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
 #root .portal-main-inner { min-width: 0; }
 #root .portal-layout :is(.table-container, .table-responsive):has(> .portal-table) {
-  box-sizing: border-box; max-width: 100%; min-width: 0; max-height: min(46dvh, 27rem);
+  box-sizing: border-box; max-width: 100%; min-width: 0; max-height: calc(100dvh - 210px);
   overflow: auto !important; overscroll-behavior: contain; scrollbar-gutter: stable;
 }
 #root .portal-layout .portal-table { margin: 0; width: 100%; }
@@ -542,13 +663,15 @@ html:has(.portal-layout), body:has(.portal-layout) { overflow: hidden; }
 .compact-pager button:disabled { opacity: .45; cursor: default; }
 .invoice-table-total { display: flex; justify-content: space-between; padding: .55rem .65rem; border-bottom: 1px solid var(--border-color); }
 @media (min-width: 769px) {
-  .portal-main-inner > :has(> .table-container > .portal-table) { display: flex; flex-direction: column; max-height: 100%; min-height: 0; }
-  .portal-main-inner:has(> :is(div,section) > .table-container > .portal-table) { height: 100%; }
-  .portal-main-inner > :has(> .table-container > .portal-table) > * { flex-shrink: 0; }
-  .portal-main-inner > :has(> .table-container > .portal-table) > .table-container { flex-shrink: 1; min-height: 5rem; }
+  .portal-main-inner > :has(> :is(.table-container, .table-responsive) > .portal-table) { display: flex; flex-direction: column; height: 100%; max-height: 100%; min-height: 0; }
+  .portal-main-inner:has(> :is(div,section) > :is(.table-container, .table-responsive) > .portal-table) { height: 100%; }
+  .portal-main-inner > :has(> :is(.table-container, .table-responsive) > .portal-table) > * { flex-shrink: 0; }
+  #root .portal-layout .portal-main-inner > :has(> :is(.table-container, .table-responsive) > .portal-table) > :is(.table-container, .table-responsive) { flex: 1 1 auto; max-height: none; min-height: 5rem; }
 }
 @media (max-width: 768px) {
   #root > .portal-layout { display: flex; flex-direction: column; }
   #root .portal-layout .portal-main { flex: 1 1 0; }
   #root .portal-layout .portal-sidebar { flex-shrink: 0; max-height: 38dvh; }
 }
+
+.payment-info { color:var(--text-heading); background:var(--primary-light); padding:12px; border-radius:8px; margin:8px 0; font-size:14px; white-space:normal; min-width:170px }
