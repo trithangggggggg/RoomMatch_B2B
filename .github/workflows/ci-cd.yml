@@ -244,11 +244,11 @@ jobs:
                 ESC_VAL=$(printf '%s' "$VAL" | sed -e 's/[&|\\]/\\&/g')
                 grep -q "^${KEY}=" .env && sed -i "s|^${KEY}=.*|${KEY}=${ESC_VAL}|g" .env || echo "${KEY}=${VAL}" >> .env
               fi
+              unset "$KEY"
             done
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             export APP_IMAGE FRONTEND_IMAGE APP_TAG
-            if [ -z "${APP_IDENTITY_PEPPER:-}" ]; then unset APP_IDENTITY_PEPPER; fi
             docker compose --env-file .env pull app nginx
             docker compose --env-file .env up -d --no-build --wait --wait-timeout 300
             docker logout ghcr.io
