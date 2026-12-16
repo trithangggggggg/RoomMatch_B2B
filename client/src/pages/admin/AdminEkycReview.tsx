@@ -12,6 +12,7 @@ interface EkycUser {
   phoneNumber: string;
   idCardFront: string;
   idCardBack: string;
+  idCardNumber?: string;
   updatedAt: string;
 }
 
@@ -166,6 +167,7 @@ export const AdminEkycReview: React.FC = () => {
               <button onClick={() => setSelectedUser(null)} className="modal-close-btn"><X size={20} /></button>
             </div>
             <div className="modal-body">
+              <p>Đối chiếu số trên ảnh với số đã khai <strong>{selectedUser.idCardNumber || 'Chưa khai số giấy tờ'}</strong> trước khi duyệt.</p>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
                 <div>
                   <h4 style={{ marginBottom: '1rem', fontSize: '0.95rem', color: 'var(--text-muted)' }}>Ảnh CMND/CCCD Mặt trước</h4>
@@ -209,6 +211,7 @@ export const AdminEkycReview: React.FC = () => {
                 </button>
                 <button 
                   onClick={() => handleReview(selectedUser.id, 'VERIFIED')}
+                  disabled={!selectedUser.idCardNumber || !selectedUser.idCardFront || !selectedUser.idCardBack}
                   className="btn btn-primary"
                   style={{ minWidth: '200px' }}
                 >

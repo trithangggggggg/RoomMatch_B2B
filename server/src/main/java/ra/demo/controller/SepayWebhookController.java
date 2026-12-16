@@ -16,6 +16,8 @@ public class SepayWebhookController {
     private static final Pattern CODE = Pattern.compile("(?i)(RMHD|LH)([0-9]+)");
     private final SettlementService payments;
     private final AdminRentalRequestService requests;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ra.demo.service.common.PlatformBankService platformBankService;
     @Value("${sepay.webhook.api-key:}") private String key;
     @Value("${admin.bank-account-number:}") private String account;
 
@@ -27,9 +29,10 @@ public class SepayWebhookController {
         if (key.isBlank() || !MessageDigest.isEqual(("Apikey " + key).getBytes(StandardCharsets.UTF_8),
                 authorization.getBytes(StandardCharsets.UTF_8))) return ResponseEntity.status(401).build();
         var ok = ResponseEntity.ok(Map.of("success", true));
+        String resolvedAccount = platformBankService != null ? platformBankService.getBankInfo().accountNumber() : account;
         if (transfer == null || !"in".equals(transfer.transferType()) || transfer.content() == null
                 || transfer.transferAmount() == null || !Double.isFinite(transfer.transferAmount()) || transfer.transferAmount() <= 0
-                || (transfer.accountNumber() != null && !account.isBlank() && !account.equals(transfer.accountNumber()))) return ok;
+                || (transfer.accountNumber() != null && resolvedAccount != null && !resolvedAccount.isBlank() && !resolvedAccount.equals(transfer.accountNumber()))) return ok;
         Matcher match = CODE.matcher(transfer.content());
         if (!match.find()) return ok;
         String kind = match.group(1);

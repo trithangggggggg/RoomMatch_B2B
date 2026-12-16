@@ -1,12 +1,15 @@
 package ra.demo.model.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.LocalDate;
 
 @Data
+@JsonIgnoreProperties({"tenantCmnd", "tenantCmndDate", "tenantCmndPlace"})
 public class ContractRequest {
+    private boolean commercialFeesEnabled;
     @NotNull(message = "ID phòng không được để trống")
     private Long roomId;
 
@@ -35,9 +38,6 @@ public class ContractRequest {
 
     private String tenantDob;
     private String tenantHktt;
-    private String tenantCmnd;
-    private String tenantCmndDate;
-    private String tenantCmndPlace;
 
     private String floorNumber;
     private String roomNumber;

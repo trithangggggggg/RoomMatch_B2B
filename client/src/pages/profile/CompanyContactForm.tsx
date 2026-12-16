@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Save } from 'lucide-react';
+import { Landmark, Save } from 'lucide-react';
 import api from '../../apis/axiosClient';
 import { useAuth } from '../../store/AuthContext';
 
@@ -7,7 +7,26 @@ interface CompanyContact {
   officeAddress: string;
   contactPhone: string;
   operatingHours: string;
+  bankName?: string;
+  bankId?: string;
+  bankAccountNumber?: string;
+  bankAccountName?: string;
 }
+
+const VIETQR_BANKS = [
+  { id: 'vcb', name: 'Vietcombank' },
+  { id: 'mb', name: 'MBBank' },
+  { id: 'tcb', name: 'Techcombank' },
+  { id: 'bidv', name: 'BIDV' },
+  { id: 'icb', name: 'VietinBank' },
+  { id: 'acb', name: 'ACB' },
+  { id: 'tpb', name: 'TPBank' },
+  { id: 'vpb', name: 'VPBank' },
+  { id: 'stb', name: 'Sacombank' },
+  { id: 'vib', name: 'VIB' },
+  { id: 'ocb', name: 'OCB' },
+  { id: 'shb', name: 'SHB' },
+];
 
 export function CompanyContactForm() {
   const { showToast } = useAuth();
@@ -19,7 +38,15 @@ export function CompanyContactForm() {
   useEffect(() => {
     const controller = new AbortController();
     api.get<CompanyContact>('/admin/company-contact', { signal: controller.signal })
-      .then(({ data }) => setContact(data))
+      .then(({ data }) => setContact({
+        officeAddress: data.officeAddress || '',
+        contactPhone: data.contactPhone || '',
+        operatingHours: data.operatingHours || '',
+        bankName: data.bankName || 'Vietcombank',
+        bankId: data.bankId || 'vcb',
+        bankAccountNumber: data.bankAccountNumber || '',
+        bankAccountName: data.bankAccountName || '',
+      }))
       .catch(() => { if (!controller.signal.aborted) setLoadFailed(true); });
     return () => controller.abort();
   }, [attempt]);
@@ -31,18 +58,30 @@ export function CompanyContactForm() {
       officeAddress: contact.officeAddress.trim(),
       contactPhone: contact.contactPhone.trim(),
       operatingHours: contact.operatingHours.trim(),
+      bankName: (contact.bankName || 'Vietcombank').trim(),
+      bankId: (contact.bankId || 'vcb').trim().toLowerCase(),
+      bankAccountNumber: (contact.bankAccountNumber || '').trim(),
+      bankAccountName: (contact.bankAccountName || '').trim().toUpperCase(),
     };
-    if (Object.values(values).includes('')) {
-      showToast('Vui lòng điền đầy đủ thông tin công ty.', 'warning');
+    if (!values.officeAddress || !values.contactPhone || !values.operatingHours) {
+      showToast('Vui lòng điền đầy đủ thông tin liên hệ văn phòng.', 'warning');
       return;
     }
     setSaving(true);
     try {
       const { data } = await api.put<CompanyContact>('/admin/company-contact', values);
-      setContact(data);
-      showToast('Đã lưu thông tin công ty.', 'success');
+      setContact({
+        officeAddress: data.officeAddress || '',
+        contactPhone: data.contactPhone || '',
+        operatingHours: data.operatingHours || '',
+        bankName: data.bankName || 'Vietcombank',
+        bankId: data.bankId || 'vcb',
+        bankAccountNumber: data.bankAccountNumber || '',
+        bankAccountName: data.bankAccountName || '',
+      });
+      showToast('Đã lưu thông tin công ty & tài khoản ngân hàng Sàn.', 'success');
     } catch {
-      showToast('Lưu thông tin công ty thất bại. Vui lòng thử lại.', 'error');
+      showToast('Lưu thông tin thất bại. Vui lòng thử lại.', 'error');
     } finally {
       setSaving(false);
     }
@@ -51,7 +90,7 @@ export function CompanyContactForm() {
   return (
     <section className="company-settings">
       <header><h3>Thông tin công ty &amp; vận hành</h3>
-        <p>Thông tin liên hệ và lịch làm việc dùng chung cho toàn hệ thống.</p>
+        <p>Thông tin liên hệ, lịch làm việc và tài khoản ngân hàng nhận cọc / Hóa đơn kỳ 1 của Sàn.</p>
       </header>
       {loadFailed ? (
         <div role="alert">
@@ -77,8 +116,58 @@ export function CompanyContactForm() {
               </label>
             </div>
           </fieldset>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            <Save size={18} /> {saving ? 'Đang lưu...' : 'Lưu thông tin công ty'}
+
+          <fieldset disabled={saving} style={{ marginTop: '1.25rem' }}>
+            <legend style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Landmark size={15} /> Tài khoản ngân hàng Sàn (VietQR &amp; SePay)
+            </legend>
+            <div className="company-fields">
+              <label>Ngân hàng
+                <select
+                  className="input-control"
+                  value={contact.bankId || 'vcb'}
+                  onChange={e => {
+                    const picked = VIETQR_BANKS.find(b => b.id === e.target.value);
+                    setContact({
+                      ...contact,
+                      bankId: e.target.value,
+                      bankName: picked ? picked.name : contact.bankName,
+                    });
+                  }}
+                >
+                  {VIETQR_BANKS.map(bank => (
+                    <option key={bank.id} value={bank.id}>{bank.name} ({bank.id.toUpperCase()})</option>
+                  ))}
+                </select>
+              </label>
+              <label>Số tài khoản nhận tiền
+                <input
+                  className="input-control"
+                  type="text"
+                  placeholder="VD: 1029384756"
+                  maxLength={50}
+                  value={contact.bankAccountNumber || ''}
+                  onChange={e => setContact({ ...contact, bankAccountNumber: e.target.value })}
+                />
+              </label>
+              <label className="company-address">Tên chủ tài khoản (viết hoa không dấu)
+                <input
+                  className="input-control"
+                  type="text"
+                  placeholder="VD: CONG TY TNHH ROOMMATCH"
+                  maxLength={120}
+                  value={contact.bankAccountName || ''}
+                  onChange={e => setContact({ ...contact, bankAccountName: e.target.value })}
+                />
+              </label>
+            </div>
+            <p style={{ margin: '8px 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              Tài khoản này sẽ tự động tạo mã <strong>VietQR</strong> cho khách đặt cọc giữ phòng (50.000 đ), thanh toán Hóa đơn kỳ 1 và dùng để đối soát Webhook SePay sau này.
+            </p>
+          </fieldset>
+
+          <button type="submit" className="btn btn-primary" disabled={saving} style={{ marginTop: '1rem' }}>
+            <Save size={18} /> {saving ? 'Đang lưu...' : 'Lưu cấu hình'}
           </button>
         </form>
       ) : <p role="status">Đang tải thông tin công ty...</p>}

@@ -17,8 +17,12 @@ import ra.demo.repository.OTPVerificationRepository;
 import ra.demo.repository.RoomRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.util.SecurityUtils;
+import ra.demo.util.IdentityCardMask;
 import ra.demo.security.CustomUserDetails;
 import ra.demo.security.JwtTokenProvider;
+import ra.demo.security.IdentityCrypto;
+import ra.demo.service.common.IdentityService;
+import ra.demo.exception.CustomException;
 import ra.demo.service.common.EmailService;
 import ra.demo.service.RefreshTokenService;
 import ra.demo.service.common.UploadService;
@@ -40,6 +44,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private IdentityService identities;
 
     @Autowired
     private OTPVerificationRepository otpVerificationRepository;
@@ -339,7 +346,7 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản."));
 
-        if (user.getStatus() == UserStatus.ACTIVE) {
+        if (user.getStatus() != UserStatus.PENDING) {
             throw new RuntimeException("Tài khoản đã được xác thực trước đó.");
         }
 
@@ -358,8 +365,9 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public User updateProfile(String email, ProfileUpdateRequest request) {
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findLockedByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+        if (user.getStatus() != UserStatus.ACTIVE) throw new CustomException("Tài khoản không hoạt động.", 403);
 
         if (request.getPhoneNumber() != null &&
                 !java.util.Objects.equals(user.getPhoneNumber(), request.getPhoneNumber()) &&
@@ -372,36 +380,32 @@ public class UserServiceImpl implements UserService {
         }
 
         boolean isEkycVerified = user.getEkycStatus() == EkycStatus.VERIFIED;
-        if (!isEkycVerified) {
-            if (request.getDob() != null) {
-                user.setDob(request.getDob());
-            }
-            if (request.getHktt() != null) {
-                user.setHktt(request.getHktt());
-            }
-            if (request.getIdCardNumber() != null) {
-                user.setIdCardNumber(request.getIdCardNumber());
-            }
-            if (request.getIdCardDate() != null) {
-                user.setIdCardDate(request.getIdCardDate());
-            }
-            if (request.getIdCardPlace() != null) {
-                user.setIdCardPlace(request.getIdCardPlace());
-            }
+        if (request.getDob() != null && (!isEkycVerified || user.getDob() == null || user.getDob().isBlank())) {
+            user.setDob(request.getDob());
         }
-        user.setPhoneNumber(request.getPhoneNumber());
+        if (request.getHktt() != null && (!isEkycVerified || user.getHktt() == null || user.getHktt().isBlank())) {
+            user.setHktt(request.getHktt());
+        }
+        if (request.getIdCardNumber() != null && user.getEkycStatus() != EkycStatus.PENDING
+                && (!isEkycVerified || user.getIdCardNumber() == null || user.getIdCardNumber().isBlank())) {
+            user.setIdCardNumber(request.getIdCardNumber().isBlank() ? null : IdentityCrypto.checkedCard(request.getIdCardNumber()));
+        }
+        if (request.getIdCardDate() != null && (!isEkycVerified || user.getIdCardDate() == null || user.getIdCardDate().isBlank())) {
+            user.setIdCardDate(request.getIdCardDate());
+        }
+        if (request.getIdCardPlace() != null && (!isEkycVerified || user.getIdCardPlace() == null || user.getIdCardPlace().isBlank())) {
+            user.setIdCardPlace(request.getIdCardPlace());
+        }
+        if (request.getPhoneNumber() != null) user.setPhoneNumber(request.getPhoneNumber());
         if (request.getAvatar() != null) {
             user.setAvatar(request.getAvatar());
         }
-        if (request.getBankName() != null) {
-            user.setBankName(request.getBankName());
-        }
-        if (request.getBankAccountNumber() != null) {
-            user.setBankAccountNumber(request.getBankAccountNumber());
-        }
-        if (request.getBankAccountName() != null) {
-            user.setBankAccountName(request.getBankAccountName());
-        }
+        if (request.getBankName() != null || request.getBankAccountNumber() != null || request.getBankAccountName() != null) {
+            identities.updateBank(user,
+                    request.getBankName() == null ? user.getBankName() : request.getBankName(),
+                    request.getBankAccountNumber() == null ? user.getBankAccountNumber() : request.getBankAccountNumber(),
+                    request.getBankAccountName() == null ? user.getBankAccountName() : request.getBankAccountName());
+        } else identities.check(user, false);
 
         return userRepository.save(user);
     }
@@ -456,6 +460,7 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("Admin không thể chuyển thành Chủ trọ.");
         }
 
+        identities.check(user, false);
         user.setRole(UserRole.LANDLORD);
         return userRepository.save(user);
     }
@@ -490,14 +495,19 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void submitEkyc(String email, MultipartFile front, MultipartFile back) {
-        User user = userRepository.findByEmail(email)
+    public void submitEkyc(String email, MultipartFile front, MultipartFile back, String cardNumber) {
+        User user = userRepository.findLockedByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (user.getEkycStatus() == EkycStatus.PENDING || user.getEkycStatus() == EkycStatus.VERIFIED) {
             throw new RuntimeException("Tài khoản của bạn đang được duyệt hoặc đã xác minh.");
         }
 
+        if (user.getStatus() != UserStatus.ACTIVE) throw new CustomException("Tài khoản không hoạt động.", 403);
+        if (front == null || front.isEmpty() || back == null || back.isEmpty())
+            throw new CustomException("Cần đủ hai mặt giấy tờ.", 400);
+        user.setIdCardNumber(IdentityCrypto.checkedCard(cardNumber == null ? user.getIdCardNumber() : cardNumber));
+        identities.check(user, true);
         try {
             String frontUrl = uploadService.uploadImage(front);
             String backUrl = uploadService.uploadImage(back);
@@ -539,7 +549,7 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("Bạn không có quyền thực hiện hành động này.");
         }
 
-        User user = userRepository.findById(userId)
+        User user = userRepository.findLockedById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (user.getEkycStatus() != EkycStatus.PENDING) {
@@ -556,8 +566,16 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("Hành động không hợp lệ. Chỉ chấp nhận VERIFIED hoặc REJECTED.");
         }
 
+        if (status == EkycStatus.VERIFIED) {
+            if (user.getStatus() != UserStatus.ACTIVE) throw new CustomException("Tài khoản không hoạt động.", 409);
+            if (user.getIdCardFront() == null || user.getIdCardFront().isBlank()
+                    || user.getIdCardBack() == null || user.getIdCardBack().isBlank())
+                throw new CustomException("Hồ sơ thiếu ảnh giấy tờ.", 409);
+            identities.check(user, true);
+            if (user.getEkycVerifiedAt() == null) user.setEkycVerifiedAt(LocalDateTime.now());
+        }
         user.setEkycStatus(status);
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
 
         String title = status == EkycStatus.VERIFIED ? "eKYC Đã được duyệt" : "eKYC Bị từ chối";
         String content = status == EkycStatus.VERIFIED ? 
@@ -615,6 +633,7 @@ public class UserServiceImpl implements UserService {
         }
         user.setPhoneNumber(request.getPhoneNumber());
         
+        if ("LANDLORD".equalsIgnoreCase(request.getRole())) identities.check(user, false);
         if (request.getRole() != null && !request.getRole().isEmpty()) {
             try {
                 user.setRole(UserRole.valueOf(request.getRole().toUpperCase()));
@@ -655,15 +674,17 @@ public class UserServiceImpl implements UserService {
                 .email(tenant.getEmail())
                 .dob(tenant.getDob())
                 .hktt(tenant.getHktt())
-                .cmnd(tenant.getIdCardNumber())
-                .cmndDate(tenant.getIdCardDate())
-                .cmndPlace(tenant.getIdCardPlace())
+                .cmnd(IdentityCardMask.forDisplay(tenant.getIdCardNumber()))
                 .ekycStatus(tenant.getEkycStatus() != null ? tenant.getEkycStatus().name() : "UNVERIFIED")
                 .build();
     }
 
     @Override
-    public User saveUser(User user) {
+    @Transactional
+    public User updateBank(String email, BankInfoRequest request) {
+        User user = userRepository.findLockedByEmail(email).orElseThrow();
+        if (user.getStatus() != UserStatus.ACTIVE) throw new CustomException("Tài khoản không hoạt động.", 403);
+        identities.updateBank(user, request.getBankName(), request.getBankAccountNumber(), request.getBankAccountName());
         return userRepository.save(user);
     }
 

@@ -1,13 +1,15 @@
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
+import { EscrowInfo } from '../../components/invoices/EscrowInfo';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
 import { useChat } from '../../store/ChatContext';
-import { Plus, Send, Edit, Trash2, Search, Eye, CheckCircle } from 'lucide-react';
+import { Plus, Send, Edit, Trash2, Search, Eye, CheckCircle, X, User, MapPin, Calendar, Wallet, Clock, AlertCircle, Ban } from 'lucide-react';
 import api from '../../apis/axiosClient';
 import { InvoiceDetailModal } from '../../components/invoices/InvoiceDetailModal';
 import Swal from 'sweetalert2';
+import './LandlordInvoices.css';
 
 export const LandlordInvoices: React.FC = () => {
   const { showToast } = useAuth();
@@ -202,24 +204,6 @@ export const LandlordInvoices: React.FC = () => {
     }
   };
 
-  const getStatusLabel = (status: string) => {
-    switch (status) {
-      case 'PAID': return 'Đã thanh toán';
-      case 'PENDING_CONFIRM': return 'Chờ xác nhận';
-      case 'OVERDUE': return 'Quá hạn';
-      default: return 'Chưa thanh toán';
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'PAID': return 'badge-displaying';
-      case 'PENDING_CONFIRM': return 'badge-hidden';
-      case 'OVERDUE': return 'badge-rented';
-      default: return 'badge-draft';
-    }
-  };
-
   return (
     <div className="animate-fadeIn">
       <div className="portal-title-row">
@@ -272,6 +256,7 @@ export const LandlordInvoices: React.FC = () => {
           <option value="">Tất cả trạng thái</option>
           <option value="UNPAID">Chưa thanh toán</option>
           <option value="PENDING_CONFIRM">Chờ xác nhận</option>
+          <option value="CANCELLED">Đã hủy</option>
           <option value="OVERDUE">Quá hạn</option>
           <option value="PAID">Đã thanh toán</option>
         </select>
@@ -286,21 +271,17 @@ export const LandlordInvoices: React.FC = () => {
       </div>
 
       {showForm && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 1000, backdropFilter: 'blur(4px)', animation: 'fadeIn 0.2s ease-out'
-        }}>
-          <div className="auth-card" style={{ 
-            width: '100%', maxWidth: '700px', margin: '0 1rem', maxHeight: '90vh', overflowY: 'auto',
-            animation: 'slideUp 0.3s ease-out'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-color)' }}>
+        <div className="modal-overlay" onClick={() => !submitting && setShowForm(false)}>
+          <div className="auth-card contract-modal-shell" style={{ width: 'min(95vw, 700px)', maxWidth: '700px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header contract-modal-header">
               <h3 style={{ color: 'var(--text-heading)', margin: 0 }}>{editingId ? 'Chỉnh sửa hóa đơn' : 'Chốt số điện nước'}</h3>
-              <button type="button" onClick={() => setShowForm(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
+              <button type="button" className="close-btn" aria-label="Đóng" disabled={submitting} onClick={() => setShowForm(false)}>
+                <X size={16} />
+              </button>
             </div>
             
-            <form onSubmit={handleSubmit} className="auth-form" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+            <div className="contract-modal-body">
+            <form onSubmit={handleSubmit} className="auth-form" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.15rem' }}>
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                 <label>Chọn hợp đồng cần chốt</label>
                 <select className="input-control" required disabled={!!editingId}
@@ -400,6 +381,7 @@ export const LandlordInvoices: React.FC = () => {
                 </button>
               </div>
             </form>
+            </div>
           </div>
         </div>
       )}
@@ -414,87 +396,170 @@ export const LandlordInvoices: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="table-container">
-            <table className="portal-table">
+          <div className="table-container landlord-invoices-table-wrap">
+            <table className="portal-table landlord-invoices-table">
               <thead>
                 <tr>
-                  <th style={{ width: '200px' }}>Khách thuê</th>
-                  <th>Phòng</th>
-                  <th style={{ width: '130px' }}>Kỳ Hóa Đơn</th>
-                  <th style={{ width: '120px' }}>Tổng Tiền</th>
-                  <th style={{ width: '140px' }}>Trạng thái</th>
-                  <th style={{ width: '280px' }}>Hành động</th>
+                  <th style={{ textAlign: 'center', width: '64px' }}>#</th>
+                  <th>Khách thuê</th>
+                  <th>Phòng trọ</th>
+                  <th>Kỳ &amp; hạn nộp</th>
+                  <th>Tổng tiền</th>
+                  <th style={{ textAlign: 'center' }}>Trạng thái</th>
+                  <th>Giải ngân</th>
+                  <th style={{ textAlign: 'center', width: '132px' }}>Hành động</th>
                 </tr>
               </thead>
               <tbody>
-                {displayedInvoices.map(inv => (
+                {displayedInvoices.map(inv => {
+                  const fmtDate = (d?: string) => {
+                    if (!d) return '—';
+                    const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                    return m ? `${m[3]}/${m[2]}/${m[1]}` : d;
+                  };
+                  const statusMeta = (() => {
+                    switch (inv.status) {
+                      case 'PAID': return { cls: 'inv-status-pill--paid', icon: <CheckCircle size={13} />, label: 'Đã thanh toán' };
+                      case 'PENDING_CONFIRM': return { cls: 'inv-status-pill--pending', icon: <Clock size={13} />, label: 'Chờ xác nhận' };
+                      case 'OVERDUE': return { cls: 'inv-status-pill--overdue', icon: <AlertCircle size={13} />, label: 'Quá hạn' };
+                      case 'CANCELLED': return { cls: 'inv-status-pill--cancelled', icon: <Ban size={13} />, label: 'Đã hủy' };
+                      default: return { cls: 'inv-status-pill--unpaid', icon: <Clock size={13} />, label: 'Chưa thanh toán' };
+                    }
+                  })();
+                  const otherServices = (inv.internetFee || 0) + (inv.serviceFee || 0) + (inv.additionalFee || 0);
+                  return (
                   <tr key={inv.id}>
-                    <td><span style={{ fontWeight: 600 }}>{inv.tenantName}</span></td>
-                    <td>
-                      <span style={{ fontWeight: 600 }}>Phòng {inv.roomNumber || '—'}</span>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--text-heading)', marginTop: '2px' }}>{inv.roomName}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{inv.roomAddress}</div>
+                    <td style={{ textAlign: 'center' }}>
+                      <span className="inv-id-pill">#{inv.id}</span>
                     </td>
-                    <td>Tháng {inv.month}/{inv.year}</td>
-                    <td style={{ fontWeight: 700, color: 'var(--primary)' }}>{inv.totalAmount?.toLocaleString('vi-VN')} đ</td>
                     <td>
-                      <span className={`card-badge ${getStatusBadge(inv.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
-                        {getStatusLabel(inv.status)}
+                      <div className="inv-tenant-cell">
+                        <span className="inv-tenant-avatar"><User size={17} /></span>
+                        <div>
+                          <div className="inv-tenant-name">{inv.tenantName}</div>
+                          <div className={`inv-tenant-tag ${inv.isFirstInvoice ? '' : 'inv-tenant-tag--monthly'}`}>
+                            {inv.isFirstInvoice ? 'Hóa đơn kỳ đầu (Qua Sàn)' : 'Hóa đơn hàng tháng'}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="inv-room-cell">
+                        <div className="inv-room-title">
+                          Phòng {inv.roomNumber || '—'} - {inv.roomName}
+                        </div>
+                        {inv.roomAddress && (
+                          <div className="inv-room-address" title={inv.roomAddress}>
+                            <MapPin size={13} />
+                            <span>{inv.roomAddress}</span>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="inv-period-cell">
+                        <span className="inv-period-row">
+                          <Calendar size={14} /> Tháng {inv.month}/{inv.year}
+                        </span>
+                        <span className="inv-period-due">
+                          <Calendar size={13} /> Hạn nộp: {fmtDate(inv.dueDate)}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="inv-amount-cell">
+                        <div className="inv-amount-total">
+                          {inv.totalAmount?.toLocaleString('vi-VN')} đ
+                        </div>
+                        <div className="inv-amount-breakdown">
+                          <span>Phòng: {(inv.roomFee || 0).toLocaleString('vi-VN')} đ</span>
+                          {inv.depositFee > 0 && <span>Cọc HĐ: {inv.depositFee.toLocaleString('vi-VN')} đ</span>}
+                          {inv.electricityFee > 0 && <span>Điện: {inv.electricityFee.toLocaleString('vi-VN')} đ</span>}
+                          {inv.waterFee > 0 && <span>Nước: {inv.waterFee.toLocaleString('vi-VN')} đ</span>}
+                          {otherServices > 0 && <span>Dịch vụ: {otherServices.toLocaleString('vi-VN')} đ</span>}
+                        </div>
+                      </div>
+                    </td>
+                    <td style={{ textAlign: 'center' }}>
+                      <span className={`inv-status-pill ${statusMeta.cls}`}>
+                        {statusMeta.icon} {statusMeta.label}
                       </span>
-                      {inv.paymentRecipient === 'PLATFORM' && <div className="payment-info">
-                        <strong>Thanh toán qua Sàn</strong>
-                        <div>Hoa hồng {Math.round(inv.platformCommissionRate*100)}% · {inv.platformCommissionAmount.toLocaleString('vi-VN')} đ</div>
-                        <div>Thực nhận {inv.landlordPayoutAmount.toLocaleString('vi-VN')} đ</div>
-                        {inv.payoutStatus==='DISBURSED'?'Đã giải ngân':inv.status==='PAID'?'Chờ Sàn giải ngân':'Chờ khách thanh toán'}
-                      </div>}
                     </td>
                     <td>
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button 
+                      {inv.paymentRecipient === 'PLATFORM' && inv.status !== 'CANCELLED' ? (
+                        <div className="inv-disburse-card">
+                          <div className="inv-disburse-head">
+                            <Wallet size={15} />
+                            <EscrowInfo invoice={inv} />
+                          </div>
+                          <div className="inv-disburse-line">
+                            <span>Phí Sàn {!inv.refundAmount && !inv.cancelledBeforeStart ? `(${Math.round(inv.platformCommissionRate * 100)}%)` : ''}:</span>
+                            <strong>{(inv.platformCommissionAmount || 0).toLocaleString('vi-VN')} đ</strong>
+                          </div>
+                          {inv.tenantCashbackAmount > 0 && !inv.cancelledBeforeStart && inv.payoutStatus !== 'REFUNDED' && (
+                            <div className="inv-disburse-line">
+                              <span>Quà Sàn chi trả:</span>
+                              <strong>{inv.tenantCashbackAmount.toLocaleString('vi-VN')} đ</strong>
+                            </div>
+                          )}
+                          <div className="inv-disburse-line inv-disburse-line--net">
+                            <span>Thực nhận:</span>
+                            <strong>{(inv.landlordPayoutAmount || 0).toLocaleString('vi-VN')} đ</strong>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="inv-disburse-direct">
+                          <Wallet size={13} /> Trực tiếp chủ trọ
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="inv-actions-stack">
+                        <button
                           onClick={() => setSearchParams({ showDetail: inv.id.toString() })}
-                          className="btn btn-outline" 
-                          style={{ padding: '4px 8px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                          className="btn btn-outline btn-sm"
                         >
-                          <Eye size={14} /> Xem chi tiết
+                          <Eye size={14} /> Chi tiết
                         </button>
-                        <button 
+                        <button
                           onClick={() => handleSendViaChat(inv)}
-                          className="btn btn-outline" 
-                          style={{ padding: '4px 8px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                          className="btn btn-outline btn-sm"
                         >
-                          <Send size={14} /> Gửi tin nhắn
+                          <Send size={14} /> Nhắn tin
                         </button>
                         {inv.paymentRecipient !== 'PLATFORM' && inv.status === 'UNPAID' && (
-                          <>
-                            <button 
+                          <div style={{ display: 'flex', gap: '5px' }}>
+                            <button
                               onClick={() => handleOpenForm(inv)}
-                              className="btn btn-outline" 
-                              style={{ padding: '4px 8px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                              className="btn btn-outline btn-sm"
+                              style={{ flex: 1, paddingInline: '6px' }}
+                              title="Chỉnh sửa hóa đơn"
                             >
-                              <Edit size={14} /> Sửa
+                              <Edit size={13} /> Sửa
                             </button>
-                            <button 
+                            <button
                               onClick={() => handleDelete(inv.id)}
-                              className="btn btn-outline" 
-                              style={{ padding: '4px 8px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px', color: '#dc3545', borderColor: '#dc3545' }}
+                              className="btn btn-outline btn-sm"
+                              style={{ flex: 1, paddingInline: '6px', color: '#dc3545', borderColor: '#dc3545' }}
+                              title="Xóa hóa đơn"
                             >
-                              <Trash2 size={14} /> Xóa
+                              <Trash2 size={13} /> Xóa
                             </button>
-                          </>
+                          </div>
                         )}
                         {inv.paymentRecipient !== 'PLATFORM' && inv.status === 'PENDING_CONFIRM' && (
-                          <button 
+                          <button
                             onClick={() => handleConfirmPaid(inv.id)}
-                            className="btn" 
-                            style={{ padding: '4px 8px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#10b981', color: 'white' }}
+                            className="btn btn-primary btn-sm"
                           >
-                            <CheckCircle size={14} /> Xác nhận đã nhận tiền
+                            <CheckCircle size={14} /> Xác nhận tiền
                           </button>
                         )}
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

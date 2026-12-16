@@ -24,6 +24,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     List<Room> findTop6ByStatusOrderByCreatedAtDescIdDesc(RoomStatus status);
 
     List<Room> findAllByLandlord(User landlord);
+    boolean existsByLandlordIdAndStatusInAndCreatedAtBefore(Long id, List<RoomStatus> statuses, java.time.LocalDateTime end);
 
     Page<Room> findAllByLandlord(User landlord, Pageable pageable);
 
@@ -38,7 +39,8 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
                               Pageable pageable);
 
     String TENANT_FILTERS = """
-            r.status = 'DISPLAYING' AND (:roomType IS NULL OR r.roomType = :roomType)
+            r.status = 'DISPLAYING' AND r.landlord.status = ra.demo.model.enums.UserStatus.ACTIVE
+            AND (:roomType IS NULL OR r.roomType = :roomType)
             AND (CAST(:search AS string) IS NULL
                 OR LOWER(r.address) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))
                 OR LOWER(r.roomName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
@@ -54,13 +56,25 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
                 (SELECT COALESCE(AVG(rv.rating), 0.0) FROM Review rv WHERE rv.room.id = r.id) >= :minRating)
             """;
 
-    @Query("SELECT DISTINCT r FROM Room r LEFT JOIN r.amenities a WHERE " + TENANT_FILTERS +
+    // Rank the complete filtered set before pagination. Freshness fades linearly over 30 days.
+    // Pageable adds deterministic ties or the explicit sort when the ranking term is constant.
+    String RANKING = """
+             order by case when :ranked = true then
+               0.55 * greatest(0.0, least(1.0, 1.0 - timestampdiff(minute, r.createdAt, local datetime) / 43200.0))
+             + 0.30 * (case when r.landlord.reputationScore >= 70 then r.landlord.reputationScore / 100.0 else 0.0 end)
+             + 0.15 * (case when r.landlord.ekycStatus = ra.demo.model.enums.EkycStatus.VERIFIED
+                         and r.landlord.ekycVerifiedAt <= local datetime
+                         and r.landlord.ekycVerifiedAt > local datetime - 30 day then 1.0 else 0.0 end)
+             else 0.0 end desc
+            """;
+
+    @Query("SELECT r FROM Room r WHERE " + TENANT_FILTERS +
             "AND " +
             "(:amenityCount IS NULL OR :amenityCount = 0L OR " +
             "  (SELECT COUNT(DISTINCT am.id) FROM Room rm JOIN rm.amenities am WHERE rm.id = r.id AND am.id IN :amenityIds) = :amenityCount) AND " +
             "(:lat IS NULL OR :lng IS NULL OR :radius IS NULL OR " +
             "  (r.latitude IS NOT NULL AND r.longitude IS NOT NULL AND " +
-            "  (6371 * acos(cos(radians(:lat)) * cos(radians(r.latitude)) * cos(radians(r.longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(r.latitude)))) <= :radius))")
+            "  (6371 * acos(cos(radians(:lat)) * cos(radians(r.latitude)) * cos(radians(r.longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(r.latitude)))) <= :radius))" + RANKING)
     Page<Room> searchRoomsForTenant(@Param("search") String search, @Param("roomType") RoomType roomType,
                                     @Param("priceMin") Double priceMin,
                                     @Param("priceMax") Double priceMax,
@@ -76,9 +90,10 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
                                     @Param("lat") Double lat,
                                     @Param("lng") Double lng,
                                     @Param("radius") Double radius,
+                                    @Param("ranked") boolean ranked,
                                     Pageable pageable);
 
-    @Query("SELECT DISTINCT r FROM Room r WHERE " + TENANT_FILTERS)
+    @Query("SELECT r FROM Room r WHERE " + TENANT_FILTERS + RANKING)
     Page<Room> searchRoomsForTenantSimple(@Param("search") String search, @Param("roomType") RoomType roomType,
                                           @Param("priceMin") Double priceMin,
                                           @Param("priceMax") Double priceMax,
@@ -89,6 +104,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
                                           @Param("floorMin") Integer floorMin,
                                           @Param("floorMax") Integer floorMax,
                                           @Param("minRating") Double minRating,
+                                          @Param("ranked") boolean ranked,
                                           Pageable pageable);
 }
 

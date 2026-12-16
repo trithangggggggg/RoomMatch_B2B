@@ -15,7 +15,8 @@ import java.util.Map;
 @Service
 public class UploadServiceImpl implements UploadService {
 
-    private static final long MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+    private static final long MAX_IMAGE_FILE_SIZE = 10L * 1024 * 1024; // 10MB
+    private static final long MAX_VIDEO_FILE_SIZE = 50L * 1024 * 1024; // 50MB
     private static final List<String> ALLOWED_CONTENT_TYPES = Arrays.asList(
             "image/jpeg", "image/png", "image/webp", "image/gif"
     );
@@ -27,9 +28,9 @@ public class UploadServiceImpl implements UploadService {
     public String uploadImage(MultipartFile file) throws IOException {
         ra.demo.util.FileValidationUtils.validateImageFile(file);
 
-        // Kiểm tra kích thước file (tối đa 5MB)
-        if (file.getSize() > MAX_FILE_SIZE) {
-            throw new IllegalArgumentException("Kích thước tệp tin vượt quá giới hạn cho phép (tối đa 5MB)");
+        // Kiểm tra kích thước file (tối đa 10MB)
+        if (file.getSize() > MAX_IMAGE_FILE_SIZE) {
+            throw new IllegalArgumentException("Kích thước tệp tin vượt quá giới hạn cho phép (tối đa 10MB)");
         }
 
         // Kiểm tra MIME type
@@ -41,8 +42,8 @@ public class UploadServiceImpl implements UploadService {
         }
 
         Map uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.emptyMap());
-        String url = uploadResult.get("secure_url") != null 
-                ? uploadResult.get("secure_url").toString() 
+        String url = uploadResult.get("secure_url") != null
+                ? uploadResult.get("secure_url").toString()
                 : uploadResult.get("url").toString();
 
         if (url.startsWith("http://")) {
@@ -53,8 +54,8 @@ public class UploadServiceImpl implements UploadService {
 
     @Override
     public String uploadRoomVideo(MultipartFile file) throws IOException {
-        if (file.isEmpty() || file.getSize() > 10L * 1024 * 1024) {
-            throw new IllegalArgumentException("Video phải có dung lượng từ 1 byte đến 10 MB.");
+        if (file.isEmpty() || file.getSize() > MAX_VIDEO_FILE_SIZE) {
+            throw new IllegalArgumentException("Video phải có dung lượng từ 1 byte đến 50 MB.");
         }
         byte[] data = file.getBytes();
         boolean mp4 = "video/mp4".equals(file.getContentType()) && data.length >= 12
@@ -65,11 +66,12 @@ public class UploadServiceImpl implements UploadService {
             throw new IllegalArgumentException("Vui lòng chọn video MP4 hoặc WebM hợp lệ.");
         }
         Map result = cloudinary.uploader().upload(data, ObjectUtils.asMap("resource_type", "video"));
-        return result.get("secure_url").toString();
+        String url = result.get("secure_url").toString();
+        return url.startsWith("http://") ? url.replace("http://", "https://") : url;
     }
+
     @Override
     public void deleteImage(String publicId) throws IOException {
         cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
     }
 }
-

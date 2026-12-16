@@ -19,8 +19,10 @@ interface Room {
   landlordId: number;
   landlordName: string;
   landlordAvatar?: string;
-  landlordPhone: string;
+  landlordPhone: string | null;
+  landlordContactUnlocked: boolean;
   landlordVerified: boolean;
+  landlordReputationScore: number;
   roomName: string;
   address: string;
   area: number;
@@ -45,9 +47,12 @@ interface Room {
   createdAt: string;
 }
 
-export function roomDetailOptions(id: string | number) {
+export function roomDetailOptions(id: string | number, viewerId?: number) {
   return queryOptions({
-    queryKey: queryKeys.roomDetail(id),
-    queryFn: () => api.get<Room>(`/rooms/${id}`).then(r => r.data),
+    queryKey: [...queryKeys.roomDetail(id), viewerId ?? 'guest'],
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    queryFn: ({ signal }) => api.get<Room>(`/rooms/${id}`, { signal }).then(r => r.data),
   });
 }

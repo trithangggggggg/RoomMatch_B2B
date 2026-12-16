@@ -23,7 +23,11 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     long countByRoomId(Long roomId);
 
+    @Query("SELECT r.room.id, COUNT(r), COALESCE(AVG(r.rating), 0.0) FROM Review r WHERE r.room.id IN :roomIds GROUP BY r.room.id")
+    List<Object[]> findReviewStatsByRoomIds(@Param("roomIds") java.util.Collection<Long> roomIds);
+
     boolean existsByContractId(Long contractId);
+    boolean existsByContractIdAndRating(Long contractId, Integer rating);
 
     @Query("SELECT r FROM Review r WHERE " +
            "(:search IS NULL OR LOWER(r.comment) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +

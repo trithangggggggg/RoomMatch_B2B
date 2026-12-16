@@ -19,6 +19,7 @@ public class ChatMessageResponse {
     private String senderName;
     private String senderAvatar;
     private String content;
+    private boolean contactFiltered;
     private MessageType type;
     private Long attachmentId;
     private boolean isRead;

@@ -30,6 +30,9 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
     private RentalRequestRepository rentalRequestRepository;
 
     @Autowired
+    private ra.demo.repository.InvoiceRepository invoices;
+
+    @Autowired
     private UserRepository userRepository;
 
     @Autowired
@@ -46,6 +49,12 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
     public RentalRequest createRequest(String email, Long roomId, RentalRequestDto dto) {
         User tenant = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
+
+        if (invoices.existsByContractTenantIdAndFalseClaimRestrictionThroughGreaterThanEqual(
+                tenant.getId(), java.time.LocalDate.now(ra.demo.service.common.PaymentTerms.ZONE))) {
+            throw new ra.demo.exception.CustomException(
+                    "Quyền đặt lịch mới đang tạm dừng theo kết quả xác minh khiếu nại. Vui lòng xem thông báo từ Sàn.", 403);
+        }
 
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));

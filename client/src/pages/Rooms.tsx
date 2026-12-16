@@ -53,7 +53,7 @@ export const Rooms: React.FC = () => {
   const { showToast } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const sortBy = searchParams.get('sortBy') ?? 'createdAt';
+  const sortBy = searchParams.get('sortBy') ?? 'ranked';
   const direction = searchParams.get('direction')?.toUpperCase() ?? 'DESC';
   const sortIndex = SORT_OPTIONS.findIndex(item => item.sortBy === sortBy && item.direction === direction);
   const applied = updateParams(searchParams, { sortBy: '', direction: '' });
@@ -89,6 +89,8 @@ export const Rooms: React.FC = () => {
   const pageSize = isMapView ? '30' : '9';
   const { data, isPending, isFetching, isFetchingNextPage, isError, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
     queryKey: [...queryKeys.roomsList(filterKey), pageSize],
+    staleTime: 60_000,
+    refetchOnMount: true,
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
       const params = new URLSearchParams(filterKey);

@@ -14,7 +14,6 @@ import ra.demo.repository.RoommateRepository;
 import ra.demo.service.landlord.RoommateService;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -55,7 +54,7 @@ public class RoommateServiceImpl implements RoommateService {
                 .build();
 
         roommate = roommateRepository.save(roommate);
-        return mapToResponse(roommate);
+        return RoommateResponse.from(roommate, contract.getLandlord().getId().equals(userId));
     }
 
     @Override
@@ -65,9 +64,10 @@ public class RoommateServiceImpl implements RoommateService {
         
         checkPermission(contract, userId);
 
+        boolean landlordView = contract.getLandlord().getId().equals(userId);
         return roommateRepository.findByContractId(contractId).stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+                .map(roommate -> RoommateResponse.from(roommate, landlordView))
+                .toList();
     }
 
     @Override
@@ -94,15 +94,4 @@ public class RoommateServiceImpl implements RoommateService {
         }
     }
 
-    private RoommateResponse mapToResponse(Roommate roommate) {
-        return RoommateResponse.builder()
-                .id(roommate.getId())
-                .contractId(roommate.getContract().getId())
-                .fullName(roommate.getFullName())
-                .dob(roommate.getDob())
-                .cmnd(roommate.getCmnd())
-                .phoneNumber(roommate.getPhoneNumber())
-                .createdAt(roommate.getCreatedAt())
-                .build();
-    }
 }

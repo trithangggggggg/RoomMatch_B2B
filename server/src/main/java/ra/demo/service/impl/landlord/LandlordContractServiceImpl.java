@@ -8,24 +8,24 @@ import org.springframework.transaction.annotation.Transactional;
 import ra.demo.exception.CustomException;
 import ra.demo.model.dto.request.ContractRequest;
 import ra.demo.model.dto.response.ContractResponse;
+import ra.demo.service.common.ContractMapper;
 import ra.demo.model.entity.Contract;
-import ra.demo.model.entity.Invoice;
 import ra.demo.model.entity.Room;
 import ra.demo.model.entity.User;
 import ra.demo.model.enums.ContractStatus;
-import ra.demo.model.enums.InvoiceStatus;
+import ra.demo.model.enums.RequestStatus;
 import ra.demo.model.enums.RoomStatus;
 import ra.demo.model.enums.UserRole;
 import ra.demo.repository.ContractRepository;
-import ra.demo.repository.InvoiceRepository;
+import ra.demo.repository.RentalRequestRepository;
 import ra.demo.repository.RoomRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.service.common.NotificationService;
+import ra.demo.service.admin.SettlementService;
+import ra.demo.service.common.PaymentTerms;
 import ra.demo.service.landlord.LandlordContractService;
 
-import java.text.NumberFormat;
 import java.time.LocalDate;
-import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -34,24 +34,23 @@ public class LandlordContractServiceImpl implements LandlordContractService {
     private final ContractRepository contractRepository;
     private final RoomRepository roomRepository;
     private final UserRepository userRepository;
-    private final InvoiceRepository invoiceRepository;
-    private final ra.demo.repository.RentalRequestRepository rentalRequestRepository;
+    private final RentalRequestRepository rentalRequestRepository;
     private final NotificationService notificationService;
-
-    @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:50000}")
-    private Double adminViewingDeposit;
+    private final SettlementService settlement;
+    private final ra.demo.service.common.IdentityService identities;
+    private final ra.demo.service.common.CashbackService cashback;
 
     @Override
     @Transactional
     public ContractResponse createContract(Long landlordId, ContractRequest request) {
-        Room room = roomRepository.findById(request.getRoomId())
+        Room room = roomRepository.findForMediaUpdate(request.getRoomId())
                 .orElseThrow(() -> new CustomException("Không tìm thấy phòng trọ", 404));
 
         if (!room.getLandlord().getId().equals(landlordId)) {
             throw new CustomException("Bạn không có quyền tạo hợp đồng cho phòng này", 403);
         }
 
-        ra.demo.service.common.PaymentTerms.requireBank(room.getLandlord());
+        PaymentTerms.requireBank(room.getLandlord());
         if (room.getLandlord().getEkycStatus() != ra.demo.model.enums.EkycStatus.VERIFIED) {
             throw new CustomException("Tài khoản của bạn (Chủ trọ) chưa được xác minh danh tính (eKYC). Vui lòng xác minh danh tính trước khi tạo hợp đồng.", 400);
         }
@@ -95,6 +94,11 @@ public class LandlordContractServiceImpl implements LandlordContractService {
             throw new CustomException("Tài khoản của khách thuê chưa được xác minh danh tính (eKYC). Vui lòng yêu cầu khách thuê xác minh trước khi ký hợp đồng.", 400);
         }
 
+        if (tenant.getIdCardNumber() == null || tenant.getIdCardNumber().isBlank()) {
+            throw new CustomException("Vui lòng đề nghị khách thuê bổ sung số CMND/CCCD trong hồ sơ trước khi lập hợp đồng.");
+        }
+
+        identities.requireRecipient(room.getLandlord());
         Contract contract = Contract.builder()
                 .room(room)
                 .landlord(room.getLandlord())
@@ -112,9 +116,9 @@ public class LandlordContractServiceImpl implements LandlordContractService {
                 .landlordCmndPlace(request.getLandlordCmndPlace())
                 .tenantDob(request.getTenantDob())
                 .tenantHktt(request.getTenantHktt())
-                .tenantCmnd(request.getTenantCmnd())
-                .tenantCmndDate(request.getTenantCmndDate())
-                .tenantCmndPlace(request.getTenantCmndPlace())
+                .tenantCmnd(tenant.getIdCardNumber())
+                .tenantCmndDate(tenant.getIdCardDate())
+                .tenantCmndPlace(tenant.getIdCardPlace())
                 .floorNumber(request.getFloorNumber())
                 .roomNumber(request.getRoomNumber())
                 .paymentMethod(request.getPaymentMethod())
@@ -122,6 +126,7 @@ public class LandlordContractServiceImpl implements LandlordContractService {
                 .waterPrice(request.getWaterPrice())
                 .build();
 
+        cashback.prepareDraft(contract, request.isCommercialFeesEnabled());
         contract = contractRepository.save(contract);
 
         // Giữ phòng tạm ẩn trong lúc chờ khách thuê xem & ký xác nhận hợp đồng
@@ -137,44 +142,38 @@ public class LandlordContractServiceImpl implements LandlordContractService {
                 "/tenant/contracts"
         );
 
-        return mapToResponse(contract);
+        return ContractMapper.forLandlord(contract);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<ContractResponse> getLandlordContracts(Long landlordId, Pageable pageable) {
-        return contractRepository.findByLandlordId(landlordId, pageable).map(this::mapToResponse);
+        return contractRepository.findByLandlordId(landlordId, pageable).map(ContractMapper::forLandlord);
     }
 
     @Override
     @Transactional
     public void terminateContract(Long landlordId, Long contractId) {
-        Contract contract = contractRepository.findById(contractId)
-                .orElseThrow(() -> new CustomException("Không tìm thấy hợp đồng", 404));
-
-        if (!contract.getLandlord().getId().equals(landlordId)) {
-            throw new CustomException("Bạn không có quyền thao tác trên hợp đồng này", 403);
-        }
-
-        if (contract.getStatus() != ContractStatus.ACTIVE) {
-            throw new CustomException("Chỉ có thể thanh lý hợp đồng đang hiệu lực", 400);
-        }
-
+        Contract contract = settlement.prepareTermination(landlordId, contractId);
+        boolean early = contract.getStartDate().isAfter(LocalDate.now(PaymentTerms.ZONE));
         contract.setStatus(ContractStatus.TERMINATED);
         contractRepository.save(contract);
 
-        Room room = contract.getRoom();
+        Room room = roomRepository.findForMediaUpdate(contract.getRoom().getId()).orElseThrow();
         boolean hasOtherActiveContract = contractRepository.findByRoomIdAndStatus(room.getId(), ContractStatus.ACTIVE)
                 .stream().anyMatch(c -> !c.getId().equals(contract.getId()));
         if (room.getStatus() == RoomStatus.RENTED && !hasOtherActiveContract) {
-            room.setStatus(RoomStatus.DISPLAYING);
+            room.setStatus(early || !rentalRequestRepository.findAllByRoomAndStatus(room,
+                    RequestStatus.DEPOSIT_CONFIRMED).isEmpty()
+                    ? RoomStatus.TEMPORARILY_HIDDEN : RoomStatus.DISPLAYING);
             roomRepository.save(room);
         }
 
         notificationService.sendNotification(
                 contract.getTenant(),
                 "Hợp đồng thuê phòng đã được thanh lý",
-                "Chủ trọ đã thanh lý hợp đồng phòng " + room.getRoomName() + ". Bạn hiện có thể gửi đánh giá cho phòng trọ này.",
+                early ? "Chủ trọ đã hủy trước ngày nhận phòng. Vui lòng theo dõi khoản hoàn tại mục hóa đơn và lịch xem phòng."
+                        : "Chủ trọ đã thanh lý hợp đồng phòng " + room.getRoomName() + ". Bạn hiện có thể gửi đánh giá cho phòng trọ này.",
                 "/tenant/contracts"
         );
     }
@@ -198,63 +197,5 @@ public class LandlordContractServiceImpl implements LandlordContractService {
         }
 
         contractRepository.delete(contract);
-    }
-
-    private ContractResponse mapToResponse(Contract contract) {
-        boolean reviewed = contract.getReview() != null;
-        int headcount = 1 + (contract.getRoommates() != null ? contract.getRoommates().size() : 0);
-
-        java.util.List<ra.demo.model.dto.response.RoommateResponse> roommateList = contract.getRoommates() != null ?
-                contract.getRoommates().stream().map(r -> ra.demo.model.dto.response.RoommateResponse.builder()
-                        .id(r.getId())
-                        .contractId(contract.getId())
-                        .fullName(r.getFullName())
-                        .dob(r.getDob())
-                        .cmnd(r.getCmnd())
-                        .phoneNumber(r.getPhoneNumber())
-                        .createdAt(r.getCreatedAt())
-                        .build()
-                ).collect(java.util.stream.Collectors.toList()) : java.util.Collections.emptyList();
-
-        return ContractResponse.builder()
-                .id(contract.getId())
-                .roomId(contract.getRoom().getId())
-                .roomName(contract.getRoom().getRoomName())
-                .roomAddress(contract.getRoom().getAddress())
-                .landlordId(contract.getLandlord().getId())
-                .landlordName(contract.getLandlord().getFullName())
-                .landlordPhone(contract.getLandlord().getPhoneNumber())
-                .tenantId(contract.getTenant().getId())
-                .tenantName(contract.getTenant().getFullName())
-                .tenantPhone(contract.getTenant().getPhoneNumber())
-                .tenantEmail(contract.getTenant().getEmail())
-                .startDate(contract.getStartDate())
-                .endDate(contract.getEndDate())
-                .depositAmount(contract.getDepositAmount())
-                .monthlyRent(contract.getMonthlyRent())
-                .status(contract.getStatus())
-                .notes(contract.getNotes())
-                .landlordDob(contract.getLandlordDob())
-                .landlordHktt(contract.getLandlordHktt())
-                .landlordCmnd(contract.getLandlordCmnd())
-                .landlordCmndDate(contract.getLandlordCmndDate())
-                .landlordCmndPlace(contract.getLandlordCmndPlace())
-                .tenantDob(contract.getTenantDob())
-                .tenantHktt(contract.getTenantHktt())
-                .tenantCmnd(contract.getTenantCmnd())
-                .tenantCmndDate(contract.getTenantCmndDate())
-                .tenantCmndPlace(contract.getTenantCmndPlace())
-                .floorNumber(contract.getFloorNumber())
-                .roomNumber(contract.getRoomNumber())
-                .paymentMethod(contract.getPaymentMethod())
-                .electricityPrice(contract.getElectricityPrice())
-                .waterPrice(contract.getWaterPrice())
-                .internetPrice(contract.getRoom().getInternetPrice())
-                .cleaningFee(contract.getRoom().getCleaningFee())
-                .headcount(headcount)
-                .roommates(roommateList)
-                .reviewed(reviewed)
-                .createdAt(contract.getCreatedAt())
-                .build();
     }
 }

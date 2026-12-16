@@ -8,6 +8,7 @@ import { AlertTriangle, Eye, CheckCircle, Clock, ChevronLeft, ChevronRight, } fr
 import api from '../../apis/axiosClient';
 import { InvoiceDetailModal } from '../../components/invoices/InvoiceDetailModal';
 import Swal from 'sweetalert2';
+import { EscrowInfo, TenantEscrowActions } from '../../components/invoices/EscrowInfo';
 
 export const TenantInvoices: React.FC = () => {
   const { showToast } = useAuth();
@@ -63,6 +64,7 @@ export const TenantInvoices: React.FC = () => {
   const getStatusLabel = (status: string) => {
     switch (status) {
       case 'PAID': return 'Đã thanh toán';
+      case 'CANCELLED': return 'Đã hủy';
       case 'PENDING_CONFIRM': return 'Chờ xác nhận';
       case 'OVERDUE': return 'Quá hạn';
       default: return 'Chưa thanh toán';
@@ -111,7 +113,7 @@ export const TenantInvoices: React.FC = () => {
       {invoices.length > 0 && (
         <TableSearch query={searchQuery} onQuery={setSearchQuery} placeholder="Tìm theo tên phòng, địa chỉ..."
             filter={tableFilter} onFilter={value => { setTableFilter(value); setCurrentPage(1); }}
-            label="Tất cả trạng thái" options={{ UNPAID: "Chưa thanh toán", PAID: "Đã thanh toán", PENDING_CONFIRM: "Chờ xác nhận", OVERDUE: "Quá hạn" }} />
+            label="Tất cả trạng thái" options={{ UNPAID: "Chưa thanh toán", PAID: "Đã thanh toán", PENDING_CONFIRM: "Chờ xác nhận", OVERDUE: "Quá hạn", CANCELLED: "Đã hủy" }} />
       )}
 
       {invoices.length === 0 ? (
@@ -131,63 +133,89 @@ export const TenantInvoices: React.FC = () => {
           <table className="portal-table">
             <thead>
               <tr>
-                <th style={{ width: '130px' }}>Kỳ Hóa Đơn</th>
-                <th>Phòng</th>
-                <th style={{ width: '180px' }}>Chu kỳ</th>
-                <th style={{ width: '120px' }}>Tổng Tiền</th>
-                <th style={{ width: '110px' }}>Hạn nộp</th>
-                <th style={{ width: '140px' }}>Trạng thái</th>
-                <th style={{ width: '220px' }}>Hành động</th>
+                <th>Hóa đơn & Kỳ</th>
+                <th>Phòng trọ</th>
+                <th>Chu kỳ & Hạn nộp</th>
+                <th>Tổng tiền</th>
+                <th>Trạng thái</th>
+                <th style={{ textAlign: 'right' }}>Hành động</th>
               </tr>
             </thead>
             <tbody>
-              {displayedInvoices.map(inv => (
+              {displayedInvoices.map(inv => {
+                const fmtDate = (d?: string) => {
+                  if (!d) return '—';
+                  const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                  return m ? `${m[3]}/${m[2]}/${m[1]}` : d;
+                };
+                return (
                 <tr key={inv.id}>
-                  <td>Tháng {inv.month}/{inv.year}</td>
+                  <td className="table-cell-nowrap">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary)', background: 'var(--primary-light)', padding: '1px 6px', borderRadius: '6px' }}>
+                        #{inv.id}
+                      </span>
+                      <strong style={{ color: 'var(--text-heading)' }}>Tháng {inv.month}/{inv.year}</strong>
+                    </div>
+                    {inv.isFirstInvoice && (
+                      <div className="table-subtext" style={{ color: 'var(--primary)', fontWeight: 600 }}>Kỳ đầu (Qua Sàn)</div>
+                    )}
+                  </td>
                   <td>
-                    <span style={{ fontWeight: 600 }}>Phòng {inv.roomNumber || '—'}</span>
-                    <div style={{ fontSize: '0.85rem', color: 'var(--text-heading)', marginTop: '2px' }}>{inv.roomName}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{inv.roomAddress}</div>
+                    <div style={{ fontWeight: 650, color: 'var(--text-heading)' }}>
+                      Phòng {inv.roomNumber || '—'} · {inv.roomName}
+                    </div>
+                    <div className="table-subtext">{inv.roomAddress}</div>
                   </td>
-                  <td style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                    {inv.billingStartDate ? `${inv.billingStartDate} → ${inv.billingEndDate}` : '—'}
+                  <td className="table-cell-nowrap">
+                    <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>
+                      {inv.billingStartDate ? `${fmtDate(inv.billingStartDate)} → ${fmtDate(inv.billingEndDate)}` : '—'}
+                    </div>
+                    <div className="table-subtext">Hạn nộp: {fmtDate(inv.dueDate)}</div>
                   </td>
-                  <td style={{ fontWeight: 700, color: 'var(--primary)' }}>{inv.totalAmount?.toLocaleString('vi-VN')} đ</td>
-                  <td style={{ fontSize: '0.85rem' }}>{inv.dueDate}</td>
+                  <td className="table-cell-nowrap">
+                    <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                      {inv.totalAmount?.toLocaleString('vi-VN')} đ
+                    </div>
+                    {inv.tenantCashbackAmount > 0 && inv.status !== 'CANCELLED' &&
+                      <div className="table-subtext" style={{ color: 'var(--primary)' }}>🎁 Đã trừ {inv.tenantCashbackAmount.toLocaleString('vi-VN')} đ quà dọn phòng</div>}
+                  </td>
                   <td>
                     <span className={`card-badge ${getStatusBadge(inv.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
                       {getStatusLabel(inv.status)}
                     </span>
+                    {inv.paymentRecipient === 'PLATFORM' && <EscrowInfo invoice={inv} />}
                   </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <td style={{ textAlign: 'right' }}>
+                    <div className="table-action-group" style={{ justifyContent: 'flex-end' }}>
                       <button 
-                        className="btn btn-outline" 
-                        style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        className="btn btn-outline btn-sm"
                         onClick={() => setSearchParams({ showDetail: inv.id.toString() })}
                       >
                         <Eye size={14} /> Chi tiết
                       </button>
 
-                      {(inv.status === 'UNPAID' || inv.status === 'OVERDUE') && (
+                      {inv.paymentRecipient !== 'PLATFORM' && inv.payoutBlocked && inv.status !== 'PAID' && <small>Tạm dừng chuyển tiền, liên hệ Sàn.</small>}
+                      {(inv.paymentRecipient === 'PLATFORM' || !inv.payoutBlocked) && (inv.status === 'UNPAID' || inv.status === 'OVERDUE') && (
                         <button 
-                          className="btn" 
-                          style={{ backgroundColor: '#10b981', color: 'white', padding: '0.4rem 0.75rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                          className="btn btn-primary btn-sm"
                           onClick={() => handleConfirmPayment(inv.id)}
                         >
                           <CheckCircle size={14} /> Tôi đã chuyển khoản
                         </button>
                       )}
 
+                      {inv.paymentRecipient === 'PLATFORM' && <TenantEscrowActions invoice={inv} />}
                       {inv.status === 'PENDING_CONFIRM' && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--info)', fontSize: '0.85rem', fontWeight: 500 }}>
-                          <Clock size={14} /> Đang chờ bên nhận xác nhận...
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--info)', fontSize: '0.8rem', fontWeight: 500 }}>
+                          <Clock size={14} /> Chờ xác nhận...
                         </span>
                       )}
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -26,6 +26,7 @@ import ra.demo.repository.RoomRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.service.common.CommonRoomService;
 import ra.demo.service.landlord.LandlordRoomService;
+import ra.demo.util.ContactLeakageFilter;
 
 import java.util.HashSet;
 import java.util.List;
@@ -50,6 +51,11 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
     private ContractRepository contractRepository;
 
     @Autowired
+    private ra.demo.service.common.LeakageAlertService leakageAlerts;
+
+    @Autowired private ra.demo.service.common.IdentityService identities;
+
+    @Autowired
     private RentalRequestRepository rentalRequestRepository;
 
     @Autowired
@@ -61,7 +67,7 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
     @Override
     @Transactional
     public RoomResponse createRoom(String email, RoomRequest request) {
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findLockedByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin người dùng"));
 
         if (user.getRole() != UserRole.LANDLORD && user.getRole() != UserRole.ADMIN) {
@@ -72,6 +78,10 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
             throw new RuntimeException("Tài khoản của bạn chưa được xác minh danh tính (eKYC). Vui lòng xác minh để đăng tin.");
         }
 
+        identities.requireRecipient(user);
+        if (user.getRole() == UserRole.LANDLORD && user.getReputationScore() < 40)
+            throw new ra.demo.exception.CustomException("Điểm uy tín dưới 40. Tạm dừng đăng tin mới để Admin rà soát.", 403);
+        ContactLeakageFilter.validateListing(request.getRoomName(), request.getDescription(), request.getAddress());
         Room room = Room.builder()
                 .landlord(user)
                 .roomName(request.getRoomName())
@@ -120,6 +130,7 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
             throw new RuntimeException("Không được thay đổi giá thuê của phòng đang có hợp đồng thuê hiệu lực.");
         }
 
+        ContactLeakageFilter.validateListing(request.getRoomName(), request.getDescription(), request.getAddress());
         room.setRoomName(request.getRoomName());
         room.setAddress(request.getAddress());
         room.setArea(request.getArea());
@@ -176,7 +187,7 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
     @Override
     @Transactional
     public RoomResponse changeRoomStatus(String email, Long id, String statusStr) {
-        Room room = roomRepository.findById(id)
+        Room room = roomRepository.findForMediaUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
 
         User user = userRepository.findByEmail(email)
@@ -198,6 +209,8 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
         }
 
         if (user.getRole() != UserRole.ADMIN) {
+            if (newStatus == RoomStatus.DISPLAYING && room.getStatus() == RoomStatus.DRAFT && user.getReputationScore() < 40)
+                throw new ra.demo.exception.CustomException("Điểm uy tín dưới 40. Vui lòng liên hệ Admin.", 403);
             if (room.getStatus() == RoomStatus.RENTED) {
                 throw new RuntimeException("Không thể đổi trạng thái thủ công cho phòng đang có hợp đồng thuê. Vui lòng thanh lý hợp đồng trước.");
             }
@@ -214,6 +227,7 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
             }
         }
 
+        leakageAlerts.landlordChangedStatus(room, newStatus, user);
         room.setStatus(newStatus);
         Room updated = roomRepository.save(room);
         return commonRoomService.mapToRoomResponse(updated);

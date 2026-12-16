@@ -2,6 +2,7 @@ import { queryClient } from '../apis/queryClient';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../apis/axiosClient';
 import type { User } from '../types';
+import { X } from 'lucide-react';
 import Favico from 'favico.js';
 
 export interface Notification {
@@ -293,11 +294,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         </div>
       )}
       {isLogoutModalOpen && (
-        <div className="modal-overlay" style={{ zIndex: 11000 }}>
-          <div className="modal-content" style={{ maxWidth: '400px' }}>
+        <div className="modal-overlay" style={{ zIndex: 11000 }} onClick={() => setIsLogoutModalOpen(false)}>
+          <div className="modal-content" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 style={{ fontWeight: 700 }}>Xác nhận đăng xuất</h3>
-              <button onClick={() => setIsLogoutModalOpen(false)} className="modal-close-btn">✕</button>
+              <button type="button" onClick={() => setIsLogoutModalOpen(false)} className="close-btn" aria-label="Đóng"><X size={16} /></button>
             </div>
             <div className="modal-body" style={{ padding: '1.5rem', textAlign: 'center' }}>
               <p style={{ margin: 0, color: 'var(--text-main)', fontSize: '0.95rem' }}>

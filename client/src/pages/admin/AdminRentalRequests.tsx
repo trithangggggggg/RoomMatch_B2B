@@ -5,6 +5,7 @@ import { Search, ChevronLeft, ChevronRight, Eye, X, ClipboardList, CheckCircle }
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../../apis/axiosClient';
 import Swal from 'sweetalert2';
+import { feedbackLabels, type ViewingFeedback } from '../../components/modals/ViewingFeedbackModal';
 
 interface RentalRequest {
   id: number;
@@ -27,6 +28,7 @@ interface RentalRequest {
   message: string;
   preferredViewingTime: string;
   status: string;
+  postViewingFeedback?: ViewingFeedback;
   rejectReason?: string;
   createdAt: string;
   updatedAt: string;
@@ -222,6 +224,9 @@ export const AdminRentalRequests: React.FC = () => {
                       <span className={`card-badge ${getStatusBadgeClass(req.status)}`} style={{ position: 'relative' }}>
                         {getStatusLabel(req.status)}
                       </span>
+                      {req.postViewingFeedback && <div><small>LH{req.id} · {feedbackLabels[req.postViewingFeedback]}</small></div>}
+                      {req.postViewingFeedback === 'MISMATCH_OR_UNAVAILABLE' && req.status === 'DEPOSIT_CONFIRMED' &&
+                        <Link to="/admin/wallet">Xem cọc trong ví</Link>}
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>

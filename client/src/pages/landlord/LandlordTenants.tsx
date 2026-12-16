@@ -3,10 +3,11 @@ import { TablePager, useTablePage } from '../../components/common/TableControls'
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { useChat } from '../../store/ChatContext';
-import { Search, Users, FileText, MessageCircle, Eye } from 'lucide-react';
+import { Search, Users, FileText, MessageCircle, Eye, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../apis/axiosClient';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { maskedIdentityCard } from '../../utils/identityCard';
 
 interface RoommateRecord {
   id?: number;
@@ -90,7 +91,7 @@ export const LandlordTenants: React.FC = () => {
             endDate: item.endDate,
             contractStatus: item.status || 'ACTIVE',
             headcount: item.headcount || (1 + roommatesList.length),
-            roommates: roommatesList
+            roommates: roommatesList.map((rm: RoommateRecord) => ({ ...rm, cmnd: maskedIdentityCard(rm.cmnd) }))
           };
         })
       );
@@ -338,13 +339,13 @@ export const LandlordTenants: React.FC = () => {
 
       {/* Tenant Detail Modal */}
       {detailModalOpen && selectedTenant && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '720px' }}>
+        <div className="modal-overlay" onClick={() => setDetailModalOpen(false)}>
+          <div className="modal-content" style={{ maxWidth: '720px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Users size={20} style={{ color: 'var(--primary)' }} /> Chi tiết hồ sơ Khách thuê
               </h3>
-              <button onClick={() => setDetailModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.25rem' }}>✕</button>
+              <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setDetailModalOpen(false)}><X size={16} /></button>
             </div>
             <div className="modal-body">
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem' }}>

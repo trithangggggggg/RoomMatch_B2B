@@ -40,6 +40,7 @@ class BusinessFlowLogicTest {
     @Mock private InvoiceRepository invoiceRepository;
     @Mock private NotificationService notificationService;
     @Mock private CommonRoomService commonRoomService;
+    @Mock private ra.demo.service.common.IdentityService identities;
     @Mock private CommonRentalRequestService commonRentalRequestService;
 
     @InjectMocks private LandlordRoomServiceImpl landlordRoomService;
@@ -53,7 +54,7 @@ class BusinessFlowLogicTest {
         User landlord = User.builder().id(10L).email("ll@test.vn").role(UserRole.LANDLORD).build();
         Room rentedRoom = Room.builder().id(1L).landlord(landlord).status(RoomStatus.RENTED).build();
 
-        when(roomRepository.findById(1L)).thenReturn(Optional.of(rentedRoom));
+        when(roomRepository.findForMediaUpdate(1L)).thenReturn(Optional.of(rentedRoom));
         when(userRepository.findByEmail("ll@test.vn")).thenReturn(Optional.of(landlord));
 
         RuntimeException ex = assertThrows(RuntimeException.class,
@@ -101,7 +102,7 @@ class BusinessFlowLogicTest {
         req.setMonthlyRent(3000000.0);
         req.setDepositAmount(3000000.0);
 
-        when(roomRepository.findById(1L)).thenReturn(Optional.of(room));
+        when(roomRepository.findForMediaUpdate(1L)).thenReturn(Optional.of(room));
         when(contractRepository.findByRoomIdAndStatus(1L, ContractStatus.ACTIVE)).thenReturn(Collections.emptyList());
 
         assertThrows(CustomException.class, () -> landlordContractService.createContract(10L, req));

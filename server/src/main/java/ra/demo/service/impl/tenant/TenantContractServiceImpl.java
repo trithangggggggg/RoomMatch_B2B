@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ra.demo.exception.CustomException;
 import ra.demo.model.dto.response.ContractResponse;
+import ra.demo.service.common.ContractMapper;
 import ra.demo.model.entity.Contract;
 import ra.demo.model.entity.Invoice;
 import ra.demo.model.entity.RentalRequest;
@@ -40,6 +41,8 @@ public class TenantContractServiceImpl implements TenantContractService {
     private final InvoiceRepository invoiceRepository;
     private final RentalRequestRepository rentalRequestRepository;
     private final NotificationService notificationService;
+    private final ra.demo.service.common.IdentityService identities;
+    private final ra.demo.service.common.CashbackService cashback;
 
     @Value("${admin.viewing-deposit:50000}")
     private Double adminViewingDeposit;
@@ -47,7 +50,7 @@ public class TenantContractServiceImpl implements TenantContractService {
     @Override
     @Transactional(readOnly = true)
     public Page<ContractResponse> getTenantContracts(Long tenantId, Pageable pageable) {
-        return contractRepository.findByTenantId(tenantId, pageable).map(this::mapToResponse);
+        return contractRepository.findByTenantId(tenantId, pageable).map(ContractMapper::forTenantOrAdmin);
     }
 
     @Override
@@ -69,6 +72,7 @@ public class TenantContractServiceImpl implements TenantContractService {
             throw new CustomException("Phòng này hiện đã có hợp đồng khác đang hiệu lực", 400);
         }
 
+        identities.requireRecipient(contract.getLandlord());
         contract.setStatus(ContractStatus.ACTIVE);
         contract = contractRepository.save(contract);
 
@@ -77,6 +81,9 @@ public class TenantContractServiceImpl implements TenantContractService {
 
         LocalDate startDate = contract.getStartDate();
         List<RentalRequest> roomRequests = rentalRequestRepository.findLockedByRoom(room);
+        if (roomRequests.stream().anyMatch(req -> req.getStatus() == RequestStatus.DEPOSIT_CONFIRMED
+                && req.getLandlordCancelledAt() != null))
+            throw new CustomException("Vui lòng chờ Sàn hoàn cọc cho lịch đã bị hủy trước khi ký.", 409);
         RentalRequest credit = roomRequests.stream().filter(req ->
                 req.getTenant().getId().equals(tenantId) && req.getStatus() == RequestStatus.DEPOSIT_CONFIRMED)
                 .filter(req -> !invoiceRepository.existsByViewingRequestId(req.getId()))
@@ -98,6 +105,8 @@ public class TenantContractServiceImpl implements TenantContractService {
                 .billingEndDate(startDate.plusMonths(1).minusDays(1))
                 .build();
         ra.demo.service.common.PaymentTerms.firstInvoice(invoice, credit, adminViewingDeposit);
+        cashback.apply(invoice);
+        contract.clearDraftSignals();
         invoiceRepository.save(invoice);
 
         // Từ chối các yêu cầu còn mở của khách thuê khác cho phòng này
@@ -129,11 +138,16 @@ public class TenantContractServiceImpl implements TenantContractService {
         notificationService.sendNotification(
                 contract.getTenant(),
                 "Hợp đồng có hiệu lực & Hóa đơn kỳ đầu",
-                "Bạn đã ký xác nhận hợp đồng phòng " + room.getRoomName() + ". Hóa đơn kỳ đầu là " + formattedAmount + ". Vui lòng thanh toán qua Sàn RoomMatch.",
+                "Bạn đã ký xác nhận hợp đồng phòng " + room.getRoomName() + ". Hóa đơn kỳ đầu là " + formattedAmount
+                        + (invoice.getTenantCashbackAmount() > 0 ? ", đã trừ quà dọn phòng RoomMatch "
+                        + currencyFormat.format(invoice.getTenantCashbackAmount()) : "")
+                        + ". Vui lòng thanh toán qua Sàn RoomMatch."
+                        + (startDate.isAfter(LocalDate.now(VN_ZONE).plusDays(14))
+                        ? " Để được bảo vệ, nên thanh toán trong vòng 14 ngày trước khi nhận phòng." : ""),
                 "/tenant/invoices"
         );
 
-        return mapToResponse(contract);
+        return ContractMapper.forTenantOrAdmin(contract);
     }
 
     @Override
@@ -152,6 +166,7 @@ public class TenantContractServiceImpl implements TenantContractService {
 
         String rejectNote = (reason != null && !reason.isBlank()) ? reason.trim() : "Khách thuê từ chối ký hợp đồng";
         contract.setStatus(ContractStatus.TERMINATED);
+        contract.clearDraftSignals();
         contract.setNotes((contract.getNotes() != null && !contract.getNotes().isBlank() ? contract.getNotes() + "\n" : "")
                 + "[Khách thuê từ chối]: " + rejectNote);
         contract = contractRepository.save(contract);
@@ -171,51 +186,6 @@ public class TenantContractServiceImpl implements TenantContractService {
                 "/landlord/contracts"
         );
 
-        return mapToResponse(contract);
-    }
-
-    private ContractResponse mapToResponse(Contract contract) {
-        boolean reviewed = contract.getReview() != null;
-        int headcount = 1 + (contract.getRoommates() != null ? contract.getRoommates().size() : 0);
-
-        return ContractResponse.builder()
-                .id(contract.getId())
-                .roomId(contract.getRoom().getId())
-                .roomName(contract.getRoom().getRoomName())
-                .roomAddress(contract.getRoom().getAddress())
-                .landlordId(contract.getLandlord().getId())
-                .landlordName(contract.getLandlord().getFullName())
-                .landlordPhone(contract.getLandlord().getPhoneNumber())
-                .tenantId(contract.getTenant().getId())
-                .tenantName(contract.getTenant().getFullName())
-                .tenantPhone(contract.getTenant().getPhoneNumber())
-                .tenantEmail(contract.getTenant().getEmail())
-                .startDate(contract.getStartDate())
-                .endDate(contract.getEndDate())
-                .depositAmount(contract.getDepositAmount())
-                .monthlyRent(contract.getMonthlyRent())
-                .status(contract.getStatus())
-                .notes(contract.getNotes())
-                .landlordDob(contract.getLandlordDob())
-                .landlordHktt(contract.getLandlordHktt())
-                .landlordCmnd(contract.getLandlordCmnd())
-                .landlordCmndDate(contract.getLandlordCmndDate())
-                .landlordCmndPlace(contract.getLandlordCmndPlace())
-                .tenantDob(contract.getTenantDob())
-                .tenantHktt(contract.getTenantHktt())
-                .tenantCmnd(contract.getTenantCmnd())
-                .tenantCmndDate(contract.getTenantCmndDate())
-                .tenantCmndPlace(contract.getTenantCmndPlace())
-                .floorNumber(contract.getFloorNumber())
-                .roomNumber(contract.getRoomNumber())
-                .paymentMethod(contract.getPaymentMethod())
-                .electricityPrice(contract.getElectricityPrice())
-                .waterPrice(contract.getWaterPrice())
-                .internetPrice(contract.getRoom().getInternetPrice())
-                .cleaningFee(contract.getRoom().getCleaningFee())
-                .headcount(headcount)
-                .reviewed(reviewed)
-                .createdAt(contract.getCreatedAt())
-                .build();
+        return ContractMapper.forTenantOrAdmin(contract);
     }
 }

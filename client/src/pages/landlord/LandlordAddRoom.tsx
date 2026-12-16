@@ -437,6 +437,7 @@ export const LandlordAddRoom: React.FC = () => {
 
           <div className="form-group">
             <label htmlFor="description">Mô tả thêm</label>
+            <small>Không ghi số điện thoại, liên kết Zalo, Facebook hoặc lời mời giao dịch ngoài RoomMatch.</small>
             <textarea
               id="description"
               rows={5}

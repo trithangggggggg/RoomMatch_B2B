@@ -597,6 +597,7 @@
    FOOTER (INPUT AREA)
    ================================================================ */
 .chat-footer {
+  flex-wrap: wrap;
   padding: 10px 14px;
   background: white;
   border-top: 1px solid rgba(0, 0, 0, 0.08);
@@ -793,5 +794,16 @@
 
 .chat-dropdown-item.delete:hover {
   background-color: var(--danger-light);
+}
+
+.chat-protection {
+  flex: 0 0 100%;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-card));
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 

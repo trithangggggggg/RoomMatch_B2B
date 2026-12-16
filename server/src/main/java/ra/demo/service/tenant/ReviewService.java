@@ -30,6 +30,9 @@ public class ReviewService {
     private ReviewRepository reviewRepository;
 
     @Autowired
+    private ra.demo.service.common.ReputationService reputation;
+
+    @Autowired
     private UserRepository userRepository;
 
     @Autowired
@@ -83,7 +86,9 @@ public class ReviewService {
                 .comment(request.getComment())
                 .build();
 
-        return reviewRepository.save(review);
+        reviewRepository.save(review);
+        reputation.reviewed(review);
+        return review;
     }
 
     @Transactional

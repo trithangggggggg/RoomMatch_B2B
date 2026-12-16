@@ -18,6 +18,7 @@ public class CommonInvoiceServiceImpl implements CommonInvoiceService {
 
     private final InvoiceRepository invoiceRepository;
     private final UserRepository userRepository;
+    private final ra.demo.service.common.IdentityService identities;
 
     @Override
     @Transactional(readOnly = true)
@@ -37,7 +38,10 @@ public class CommonInvoiceServiceImpl implements CommonInvoiceService {
             throw new CustomException("Bạn không có quyền xem hóa đơn này", 403);
         }
 
-        return mapToResponse(invoice);
+        var response = mapToResponse(invoice);
+        if (!identities.blockedRecipients(java.util.List.of(invoice.getContract().getLandlord())).isEmpty())
+            response.blockRecipient();
+        return response;
     }
 
     private final ra.demo.service.common.InvoiceMapper mapper;

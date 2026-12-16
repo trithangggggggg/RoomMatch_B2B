@@ -18,12 +18,12 @@ public interface UserService {
     void changePassword(String email, ChangePasswordRequest request);
     User upgradeRoleToLandlord(String email);
     User downgradeRoleToTenant(String email);
-    void submitEkyc(String email, org.springframework.web.multipart.MultipartFile front, org.springframework.web.multipart.MultipartFile back);
+    void submitEkyc(String email, org.springframework.web.multipart.MultipartFile front, org.springframework.web.multipart.MultipartFile back, String cardNumber);
     org.springframework.data.domain.Page<User> getPendingEkyc(org.springframework.data.domain.Pageable pageable);
     void reviewEkyc(String adminEmail, Long userId, String action);
     User adminCreateUser(RegisterRequest request);
     User adminUpdateUser(Long id, AdminUpdateUserRequest request);
     TenantSearchResponse searchTenant(String identifier);
-    User saveUser(User user);
+    User updateBank(String email, BankInfoRequest request);
 }
 

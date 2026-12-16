@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import Swal from 'sweetalert2';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { RefreshCw, Search, Pencil, Trash2, ChevronLeft, ChevronRight, X, Save } from 'lucide-react';
 import { queryKeys } from '../../apis/queryClient';
 import api from '../../apis/axiosClient';
 import { useAuth } from '../../store/AuthContext';
@@ -45,13 +47,22 @@ export default function AdminConciergeRequests() {
     onError:()=>showToast('Không thể xử lý yêu cầu, hãy thử lại.','error'),
   });
   const options = Object.entries(states).map(([key,label])=><option key={key} value={key}>{label}</option>);
-  return <div className="admin-content">
-    <header><h2>Hỗ trợ & Kiểm chứng ({list.data?.totalElements ?? '…'})</h2>
-      <button onClick={()=>list.refetch()}>Làm mới</button>
+  return <div className="admin-content concierge-page">
+    <header>
+      <h2>Hỗ trợ & Kiểm chứng ({list.data?.totalElements ?? '…'})</h2>
+      <button type="button" className="btn btn-outline concierge-btn" onClick={()=>list.refetch()}>
+        <RefreshCw size={15} /> Làm mới
+      </button>
     </header>
-    <nav>{Object.entries({'':'Tất cả',...types}).map(([key,label])=><button key={key}
-      aria-pressed={(params.get('type')||'')===key} onClick={()=>filter('type',key)}>{label}</button>)}</nav>
-    <form onSubmit={e=>{e.preventDefault();filter('search',search.trim());}}>
+    <nav className="concierge-tabs">
+      {Object.entries({'':'Tất cả',...types}).map(([key,label])=>(
+        <button key={key} type="button" className="concierge-tab"
+          aria-pressed={(params.get('type')||'')===key} onClick={()=>filter('type',key)}>
+          {label}
+        </button>
+      ))}
+    </nav>
+    <form className="concierge-filters" onSubmit={e=>{e.preventDefault();filter('search',search.trim());}}>
       <select aria-label="Trạng thái" value={params.get('status')||''} onChange={e=>filter('status',e.target.value)}>
         <option value="">Mọi trạng thái</option>{options}
       </select>
@@ -59,7 +70,9 @@ export default function AdminConciergeRequests() {
         <option value="0">Mọi thời điểm</option><option value="7">7 ngày qua</option><option value="30">30 ngày qua</option>
       </select>
       <input type="search" placeholder="SĐT, tên hoặc địa chỉ" value={search} onChange={e=>setSearch(e.target.value)}/>
-      <button className="accent">Tìm kiếm</button>
+      <button type="submit" className="btn btn-primary concierge-btn">
+        <Search size={15} /> Tìm kiếm
+      </button>
     </form>
     {list.isPending ? <TableSkeleton/> : list.isError ? <p>Không tải được yêu cầu. Hãy nhấn Làm mới.</p> :
       <div className="table-container"><table className="portal-table">
@@ -69,20 +82,60 @@ export default function AdminConciergeRequests() {
           <td>{r.requesterName || 'Khách'}<br/><a href={'tel:'+r.contactInfo.replace(/[^+0-9]/g,'')}>{r.contactInfo}</a></td>
           <td>{/^https?:\/\//i.test(r.locationOrLink)?<a href={r.locationOrLink} target="_blank" rel="noopener noreferrer">{r.locationOrLink}</a>:r.locationOrLink}</td>
           <td><b>{r.budget}</b> {r.note}</td><td>{states[r.status]}</td><td>{r.adminNote}</td>
-          <td><button onClick={()=>setEditing(r)}>Cập nhật</button>
-            <button disabled={action.isPending} onClick={()=>{if(confirm('Xóa vĩnh viễn yêu cầu #'+r.id+'?'))action.mutate({id:r.id});}}>Xóa</button></td>
+          <td>
+            <div className="concierge-row-actions">
+              <button type="button" className="concierge-action-btn concierge-action-edit" onClick={()=>setEditing(r)}>
+                <Pencil size={14} /> Cập nhật
+              </button>
+              <button type="button" className="concierge-action-btn concierge-action-delete" disabled={action.isPending} onClick={async()=>{
+                const res = await Swal.fire({
+                  title: 'Xác nhận xóa yêu cầu',
+                  text: 'Xóa vĩnh viễn yêu cầu #' + r.id + '?',
+                  icon: 'warning',
+                  showCancelButton: true,
+                  confirmButtonText: 'Xóa',
+                  cancelButtonText: 'Hủy',
+                  confirmButtonColor: '#ef4444',
+                  cancelButtonColor: '#64748b',
+                });
+                if(res.isConfirmed) action.mutate({id:r.id});
+              }}>
+                <Trash2 size={14} /> Xóa
+              </button>
+            </div>
+          </td>
         </tr>)}
         {!list.data.content.length && <tr><td colSpan={7}>Chưa có yêu cầu phù hợp.</td></tr>}</tbody>
       </table></div>}
-    <nav><button disabled={!page} onClick={()=>filter('page',String(page-1))}>Trước</button>
-      Trang {page+1} / {list.data?.totalPages || 1}
-      <button disabled={page+1>=(list.data?.totalPages||1)} onClick={()=>filter('page',String(page+1))}>Sau</button></nav>
-    {editing && <div className="modal-overlay"><div className="modal-content" role="dialog" aria-modal="true">
-      <h3>Cập nhật yêu cầu #{editing.id}</h3><p>{editing.requesterName} · {editing.contactInfo}</p>
-      <label>Trạng thái<select value={editing.status} onChange={e=>setEditing({...editing,status:e.target.value as RequestItem['status']})}>{options}</select></label>
-      <label>Ghi chú xử lý<textarea rows={5} maxLength={8000} value={editing.adminNote || ''} onChange={e=>setEditing({...editing,adminNote:e.target.value})}/></label>
-      <button onClick={()=>setEditing(undefined)}>Đóng</button>
-      <button className="accent" disabled={action.isPending} onClick={()=>action.mutate({id:editing.id,item:editing})}>Lưu thay đổi</button>
-    </div></div>}
+    <nav className="concierge-pager">
+      <button type="button" className="btn btn-outline concierge-btn" disabled={!page} onClick={()=>filter('page',String(page-1))}>
+        <ChevronLeft size={15} /> Trước
+      </button>
+      <span className="concierge-page-info">Trang {page+1} / {list.data?.totalPages || 1}</span>
+      <button type="button" className="btn btn-outline concierge-btn" disabled={page+1>=(list.data?.totalPages||1)} onClick={()=>filter('page',String(page+1))}>
+        Sau <ChevronRight size={15} />
+      </button>
+    </nav>
+    {editing && <div className="modal-overlay" onClick={()=>setEditing(undefined)}>
+      <div className="modal-content contract-modal-shell" style={{ width: 'min(94vw, 520px)', maxWidth: '520px' }} role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}>
+        <div className="modal-header contract-modal-header">
+          <h3 style={{ margin: 0 }}>Cập nhật yêu cầu #{editing.id}</h3>
+          <button type="button" className="close-btn" aria-label="Đóng" onClick={()=>setEditing(undefined)}>
+            <X size={16} />
+          </button>
+        </div>
+        <div className="contract-modal-body" style={{ padding: '16px 20px 18px' }}>
+          <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}>{editing.requesterName} · {editing.contactInfo}</p>
+          <label>Trạng thái<select value={editing.status} onChange={e=>setEditing({...editing,status:e.target.value as RequestItem['status']})}>{options}</select></label>
+          <label>Ghi chú xử lý<textarea rows={4} maxLength={8000} value={editing.adminNote || ''} onChange={e=>setEditing({...editing,adminNote:e.target.value})}/></label>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+            <button type="button" className="btn btn-outline concierge-btn" onClick={()=>setEditing(undefined)}>Đóng</button>
+            <button type="button" className="btn btn-primary concierge-btn" disabled={action.isPending} onClick={()=>action.mutate({id:editing.id,item:editing})}>
+              <Save size={15} /> Lưu thay đổi
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>}
   </div>;
 }

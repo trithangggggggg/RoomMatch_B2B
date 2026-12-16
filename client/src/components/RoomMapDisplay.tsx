@@ -29,6 +29,7 @@ interface MapRoom {
   longitude: number;
   price: number;
   roomName: string;
+  landlordContactUnlocked?: boolean;
   address: string;
   images?: { imageUrl: string; isCover: boolean }[];
 }
@@ -111,9 +112,9 @@ function RoomMarker({ room }: { room: MapRoom }) {
           </div>
           <div className="rm-popup-actions">
             <Link className="rm-primary" to={`/rooms/${room.id}`}>Xem chi tiết</Link>
-            <a href={getGoogleMapsViewUrl(room.latitude, room.longitude)} target="_blank" rel="noopener noreferrer">
+            {room.landlordContactUnlocked ? <a href={getGoogleMapsViewUrl(room.latitude, room.longitude)} target="_blank" rel="noopener noreferrer">
               Google Maps <ExternalLink size={13} />
-            </a>
+            </a> : <small>Vị trí gần đúng</small>}
           </div>
         </div>
       </Popup>

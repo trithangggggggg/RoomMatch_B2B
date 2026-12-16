@@ -8,6 +8,7 @@ import { Calendar, ChevronLeft, ChevronRight, X, Phone, Mail, Eye, Trash2, Info,
 import { Link } from 'react-router-dom';
 import api from '../../apis/axiosClient';
 import { ViewingRequestDetailModal } from '../../components/modals/ViewingRequestDetailModal';
+import { ViewingFeedbackModal, feedbackLabels, type ViewingFeedback } from '../../components/modals/ViewingFeedbackModal';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { format } from 'date-fns';
 import { vi } from 'date-fns/locale';
@@ -38,6 +39,8 @@ interface Request {
   landlordName?: string;
   landlordPhone?: string;
   landlordEmail?: string;
+  postViewingFeedback?: ViewingFeedback;
+  landlordCancelledAt?: string;
 }
 
 export const TenantRequests: React.FC = () => {
@@ -69,6 +72,7 @@ export const TenantRequests: React.FC = () => {
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [requestDetail, setRequestDetail] = useState<Request | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [feedbackRequest, setFeedbackRequest] = useState<Request | null>(null);
 
   const handleConfirmDeposit = async (requestId: number) => {
     try {
@@ -83,7 +87,7 @@ export const TenantRequests: React.FC = () => {
     }
   };
 
-  const { data, isPending: loading } = usePortalQuery<PortalPage<Request>>('requests', `/rental-requests/my-requests?size=1000`);
+  const { data, isPending: loading, refetch } = usePortalQuery<PortalPage<Request>>('requests', `/rental-requests/my-requests?size=1000`);
   const requests = data?.content ?? [];
 
   useEffect(() => {
@@ -95,7 +99,7 @@ export const TenantRequests: React.FC = () => {
     const matchesSearch = !searchQuery ||
       req.room?.roomName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       req.room?.address?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      req.landlordName?.toLowerCase().includes(searchQuery.toLowerCase());
+      (req.landlordName ?? req.room.landlord?.fullName)?.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesTab && matchesSearch;
   });
 
@@ -184,6 +188,11 @@ export const TenantRequests: React.FC = () => {
       <div className="portal-title-row">
         <h2>Lịch hẹn xem phòng</h2>
       </div>
+      {feedbackRequest && (
+        <ViewingFeedbackModal id={feedbackRequest.id} roomName={feedbackRequest.room.roomName}
+          onClose={() => setFeedbackRequest(null)}
+          onSent={() => { setFeedbackRequest(null); void refetch(); }} />
+      )}
 
       {requests.length > 0 && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
@@ -192,6 +201,7 @@ export const TenantRequests: React.FC = () => {
               { id: 'ALL', label: 'Tất cả' },
               { id: 'PENDING', label: 'Đang chờ' },
               { id: 'ACCEPTED', label: 'Đã duyệt' },
+              { id: 'DEPOSIT_CONFIRMED', label: 'Đã xác nhận cọc' },
               { id: 'REJECTED', label: 'Bị từ chối' },
               { id: 'CANCELLED', label: 'Đã hủy' }
             ].map(tab => (
@@ -235,106 +245,127 @@ export const TenantRequests: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="request-list">
+          <div className="table-container">
+            <table className="portal-table">
+              <thead>
+                <tr>
+                  <th>Phòng trọ</th>
+                  <th>Giá thuê</th>
+                  <th>Lịch hẹn xem</th>
+                  <th>Liên hệ & Phản hồi</th>
+                  <th>Trạng thái</th>
+                  <th style={{ textAlign: 'right' }}>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
                 {displayedRequests.map(req => (
-                  <article className="request-card" key={req.id}>
-                    {req.room.coverImageUrl && <img className="request-photo" src={new URL(roomPoster(req.room.coverImageUrl), new URL(api.defaults.baseURL!, window.location.href)).href} alt={req.room.roomName} />}
-                    <div data-label="Phòng trọ">
-                      <Link to={`/rooms/${req.room.id}`} style={{ fontWeight: 600, color: 'var(--text-heading)' }}>
-                        {req.room.roomName}
-                      </Link>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{req.room.address}</div>
-                    </div>
-                    <div data-label="Giá phòng" style={{ fontWeight: 700, color: 'var(--primary)' }}>
-                      {(req.room.price).toLocaleString('vi-VN')} đ
-                    </div>
-                    <div data-label="Lịch hẹn">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <Calendar size={14} style={{ color: 'var(--text-muted)' }} />
+                  <tr key={req.id}>
+                    <td>
+                      <div className="room-cell-wrap">
+                        {req.room.coverImageUrl ? (
+                          <img
+                            className="room-cell-thumb"
+                            src={new URL(roomPoster(req.room.coverImageUrl), new URL(api.defaults.baseURL!, window.location.href)).href}
+                            alt={req.room.roomName}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="room-cell-thumb room-cell-thumb--placeholder">🏠</div>
+                        )}
+                        <div className="room-cell-text">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary)', background: 'var(--primary-light)', padding: '1px 6px', borderRadius: '6px', flexShrink: 0 }}>
+                              LH{req.id}
+                            </span>
+                            <Link to={`/rooms/${req.room.id}`} className="room-cell-title" style={{ textDecoration: 'none' }} title={req.room.roomName}>
+                              {req.room.roomName}
+                            </Link>
+                          </div>
+                          <span className="room-cell-detail" title={req.room.address}>{req.room.address}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="table-cell-nowrap">
+                      <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                        {req.room.price.toLocaleString('vi-VN')} đ/tháng
+                      </div>
+                      <div className="table-subtext">Cọc xem: 50.000 đ</div>
+                    </td>
+                    <td className="table-cell-nowrap">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600, color: 'var(--text-heading)' }}>
+                        <Calendar size={14} style={{ color: 'var(--primary)' }} />
                         <span>{formatViewingTime(req.preferredViewingTime)}</span>
                       </div>
-                    </div>
-                    <div data-label="Trạng thái">
-                      <StatusBadge status={req.status} type="request" />
-                    </div>
-                    <div data-label="Phản hồi" style={{ maxWidth: '240px', fontSize: '0.85rem' }}>
+                      <div className="table-subtext">Gửi: {new Date(req.createdAt).toLocaleDateString('vi-VN')}</div>
+                    </td>
+                    <td style={{ minWidth: '210px', maxWidth: '270px', fontSize: '0.83rem' }}>
                       {req.status === 'REJECTED' && req.rejectReason ? (
                         <span style={{ color: 'var(--danger)' }}>Lý do: {req.rejectReason}</span>
-                      ) : req.status === 'ACCEPTED' ? (
+                      ) : req.status === 'DEPOSIT_CONFIRMED' || req.status === 'DISBURSED' ? (
                         <div>
-                          <div style={{ color: 'var(--success)', fontWeight: 600, marginBottom: '0.5rem' }}>
-                            Chủ trọ đã duyệt! Liên hệ:
+                          <div style={{ color: 'var(--success)', fontWeight: 600, marginBottom: '3px' }}>
+                            {req.landlordCancelledAt ? 'Chủ trọ đã hủy lịch, chờ hoàn cọc' :
+                              req.postViewingFeedback ? feedbackLabels[req.postViewingFeedback] : 'Đã mở khóa liên hệ'}
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                            <div style={{ fontWeight: 500 }}>{req.landlordName}</div>
+                          <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{req.landlordName}</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', marginTop: '2px' }}>
                             {req.landlordPhone && (
-                              <a href={`tel:${req.landlordPhone}`} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary)', textDecoration: 'none' }}>
-                                <Phone size={14} /> {req.landlordPhone}
+                              <a href={`tel:${req.landlordPhone}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}>
+                                <Phone size={12} /> {req.landlordPhone}
                               </a>
                             )}
                             {req.landlordEmail && (
-                              <a href={`mailto:${req.landlordEmail}`} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
-                                <Mail size={14} /> {req.landlordEmail}
+                              <a href={`mailto:${req.landlordEmail}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.78rem' }}>
+                                <Mail size={12} /> {req.landlordEmail}
                               </a>
                             )}
                           </div>
                         </div>
+                      ) : req.status === 'ACCEPTED' ? (
+                        <span style={{ color: 'var(--text-main)' }}>Đặt cọc xem phòng để mở khóa SĐT & địa chỉ.</span>
+                      ) : req.status === 'DEPOSIT_SUBMITTED' ? (
+                        <span style={{ color: 'var(--text-main)' }}>Đang chờ Admin xác nhận cọc.</span>
+                      ) : req.status === 'REFUNDED' ? (
+                        <span style={{ color: 'var(--text-main)' }}>Đã hoàn cọc xem phòng.</span>
                       ) : req.status === 'CANCELLED' ? (
                         <span style={{ color: 'var(--text-muted)' }}>Bạn đã hủy yêu cầu này</span>
                       ) : (
                         <span style={{ color: 'var(--text-muted)' }}>Đang đợi phản hồi từ chủ trọ...</span>
                       )}
-                    </div>
-                    <div data-label="Thao tác">
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                          {new Date(req.createdAt).toLocaleDateString('vi-VN')}
-                        </span>
+                    </td>
+                    <td className="table-cell-nowrap">
+                      <StatusBadge status={req.status} type="request" />
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div className="table-action-group" style={{ justifyContent: 'flex-end' }}>
+                        <button
+                          className="btn btn-outline btn-sm"
+                          onClick={() => handleViewDetail(req.id)}
+                          title="Xem chi tiết lịch hẹn"
+                        >
+                          <Info size={13} /> Chi tiết
+                        </button>
 
-                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        {req.status === 'PENDING' && (
                           <button
                             className="btn btn-outline btn-sm"
-                            style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
-                            onClick={() => handleViewDetail(req.id)}
-                            title="Xem chi tiết lịch hẹn"
+                            style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}
+                            onClick={() => handleOpenCancelModal(req.id)}
                           >
-                            <Info size={12} style={{ marginRight: '0.25rem' }} /> Chi tiết
+                            <X size={13} /> Hủy
                           </button>
+                        )}
 
-                          {req.status === 'PENDING' && (
-                            <button
-                              className="btn btn-outline btn-sm"
-                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', color: 'var(--danger)', borderColor: 'var(--danger)' }}
-                              onClick={() => handleOpenCancelModal(req.id)}
-                            >
-                              <X size={12} style={{ marginRight: '0.25rem' }} /> Hủy
-                            </button>
-                          )}
-
-                          {req.status !== 'PENDING' && (
-                            <button
-                              className="btn btn-danger btn-sm"
-                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
-                              onClick={() => handleOpenDeleteModal(req.id)}
-                              title="Xóa lịch hẹn cũ"
-                            >
-                              <Trash2 size={12} style={{ marginRight: '0.25rem' }} /> Xóa
-                            </button>
-                          )}
-                        </div>
+                        {req.status === 'DEPOSIT_CONFIRMED' && !req.postViewingFeedback && (
+                          <button className="btn btn-primary btn-sm" onClick={() => setFeedbackRequest(req)}>
+                            Phản hồi sau xem
+                          </button>
+                        )}
 
                         {req.status === 'ACCEPTED' && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                            <Link
-                              to={`/rooms/${req.room.id}`}
-                              className="btn btn-primary btn-sm"
-                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', marginTop: '0.25rem' }}
-                            >
-                              <Eye size={12} style={{ marginRight: '0.25rem' }} /> Tới phòng trọ
-                            </Link>
+                          <>
                             <button
                               className="btn btn-primary btn-sm"
-                              style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', marginTop: '0.25rem', backgroundColor: '#10b981', borderColor: '#10b981' }}
                               onClick={() => {
                                 setSelectedRequest(req);
                                 setDepositStep(1);
@@ -343,12 +374,27 @@ export const TenantRequests: React.FC = () => {
                             >
                               Đặt cọc giữ phòng
                             </button>
-                          </div>
+                            <Link to={`/rooms/${req.room.id}`} className="btn btn-outline btn-sm">
+                              <Eye size={13} /> Phòng
+                            </Link>
+                          </>
+                        )}
+
+                        {['CANCELLED', 'REJECTED'].includes(req.status) && (
+                          <button
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleOpenDeleteModal(req.id)}
+                            title="Xóa lịch hẹn cũ"
+                          >
+                            <Trash2 size={13} /> Xóa
+                          </button>
                         )}
                       </div>
-                    </div>
-                  </article>
+                    </td>
+                  </tr>
                 ))}
+              </tbody>
+            </table>
           </div>
 
           {/* Pagination */}
@@ -378,11 +424,11 @@ export const TenantRequests: React.FC = () => {
 
       {/* Cancel Confirmation Modal */}
       {cancelModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content">
+        <div className="modal-overlay" onClick={() => setCancelModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 style={{ margin: 0 }}>Hủy yêu cầu thuê phòng</h3>
-              <button onClick={() => setCancelModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.25rem' }}>✕</button>
+              <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setCancelModalOpen(false)}><X size={16} /></button>
             </div>
 
             <div className="modal-body">
@@ -403,11 +449,11 @@ export const TenantRequests: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {deleteModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content">
+        <div className="modal-overlay" onClick={() => setDeleteModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 style={{ margin: 0, color: 'var(--danger)' }}>Xóa lịch sử hẹn</h3>
-              <button onClick={() => setDeleteModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.25rem' }}>✕</button>
+              <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setDeleteModalOpen(false)}><X size={16} /></button>
             </div>
 
             <div className="modal-body">
@@ -441,7 +487,7 @@ export const TenantRequests: React.FC = () => {
           <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px' }}>
             <div className="modal-header">
               <h3>Đặt cọc giữ phòng {depositStep === 2 ? '— Quét mã QR' : ''}</h3>
-              <button className="close-btn" onClick={() => setShowPayDepositModal(false)}>&times;</button>
+              <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setShowPayDepositModal(false)}><X size={16} /></button>
             </div>
 
             {/* Step indicator */}

@@ -18,6 +18,14 @@ public interface RentalRequestRepository extends JpaRepository<RentalRequest, Lo
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     java.util.Optional<RentalRequest> findLockedById(Long id);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select r from RentalRequest r where r.status = :status and r.postViewingFeedback is null and r.landlordCancelledAt is null
+        and r.feedbackRemindedAt is null and r.preferredViewingTime <> ''
+        and r.preferredViewingTime <= :cutoff order by r.id
+        """)
+    List<RentalRequest> findDueForFeedback(@Param("status") RequestStatus status, @Param("cutoff") String cutoff);
+
 
     Page<RentalRequest> findAllByTenant(User tenant, Pageable pageable);
 
@@ -25,6 +33,8 @@ public interface RentalRequestRepository extends JpaRepository<RentalRequest, Lo
     Page<RentalRequest> findAllByLandlord(@Param("landlord") User landlord, @Param("status") RequestStatus status, Pageable pageable);
 
     boolean existsByTenantAndRoomAndStatus(User tenant, Room room, RequestStatus status);
+    boolean existsByTenantIdAndRoomIdAndStatusIn(Long tenantId, Long roomId, List<RequestStatus> statuses);
+    boolean existsByTenantIdAndRoomLandlordIdAndStatusIn(Long tenantId, Long landlordId, List<RequestStatus> statuses);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     List<RentalRequest> findLockedByRoom(Room room);

@@ -14,6 +14,9 @@ export function usePortalQuery<T>(resource: string, path: string) {
   const query = useQuery({
     queryKey: ['portal', resource, user?.id, path],
     enabled: !!user,
+    refetchOnMount: ['requests', 'invoices', 'contracts', 'reputation', 'blacklist'].includes(resource) ? 'always' : false,
+    refetchOnWindowFocus: ['requests', 'invoices', 'contracts', 'reputation', 'blacklist'].includes(resource) ? 'always' : false,
+    refetchInterval: resource === 'invoices' ? 60_000 : false,
     queryFn: ({ signal }) => api.get<T>(path, { signal }).then(r => r.data),
   });
   useEffect(() => {

@@ -34,7 +34,7 @@ export function RoomMediaPicker({ files, onChange, disabled, slots = 10 }: {
             }
             for (const file of added) {
               const video = videoTypes.includes(file.type);
-              const limit = video ? 10 : 5;
+              const limit = video ? 50 : 10;
               if ((!video && !imageTypes.includes(file.type)) || !file.size || file.size > limit * 1024 * 1024) {
                 setError(`Tệp “${file.name}” không đúng định dạng hoặc dung lượng cho phép.`);
                 return;
@@ -44,7 +44,7 @@ export function RoomMediaPicker({ files, onChange, disabled, slots = 10 }: {
             onChange([...files, ...added]);
           }} />
       </label>
-      <small>Tối đa 10 tệp mỗi phòng. Ảnh JPG, PNG, WebP, GIF đến 5 MB. Video MP4, WebM đến 10 MB mỗi tệp.</small>
+      <small>Tối đa 10 tệp mỗi phòng. Ảnh JPG, PNG, WebP, GIF đến 10 MB. Video MP4, WebM đến 50 MB mỗi tệp.</small>
       {error && <p role="alert">{error}</p>}
       <div className="room-media-previews">{files.map((file, index) => (
         <div key={`${file.name}-${file.lastModified}-${index}`}>

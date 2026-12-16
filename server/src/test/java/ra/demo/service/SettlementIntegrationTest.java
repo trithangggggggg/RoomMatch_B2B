@@ -63,7 +63,7 @@ class SettlementIntegrationTest {
         contracts.confirmContract(tenant.getId(),contract.getId());
         Invoice first = em.createQuery("from Invoice i where i.contract=:c",Invoice.class).setParameter("c",contract).getSingleResult();
         assertEquals(5950000d,first.getTotalAmount());
-        assertEquals(5760000d,first.getLandlordPayoutAmount());
+        assertEquals(2760000d,first.getLandlordPayoutAmount());
         invoices.tenantConfirmPayment(tenant.getId(),first.getId());
         String auth = "Bearer "+tokens.generateToken(admin.getEmail());
         String url = "/api/admin/invoices/"+first.getId();
@@ -72,10 +72,15 @@ class SettlementIntegrationTest {
         assertEquals(RequestStatus.DISBURSED,request.getStatus());
         mvc.perform(get("/api/admin/wallet").header("Authorization",auth)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.realizedCommissionRevenue").value(240000d))
-                .andExpect(jsonPath("$.pendingLandlordPayoutAmount").value(5760000d))
+                .andExpect(jsonPath("$.pendingLandlordPayoutAmount").value(2760000d))
+                .andExpect(jsonPath("$.holdingContractDepositAmount").value(3000000d))
                 .andExpect(jsonPath("$.firstInvoices[0].paymentRecipient").value("PLATFORM"))
                 .andExpect(jsonPath("$.firstInvoices[0].isFirstInvoice").value(true));
+        assertEquals(PayoutStatus.WAITING_CHECKIN,first.getPayoutStatus());
+        mvc.perform(put("/api/v1/invoices/"+first.getId()+"/check-in")
+                .header("Authorization","Bearer "+tokens.generateToken(tenant.getEmail()))).andExpect(status().isOk());
+        assertEquals(PayoutStatus.READY_FOR_DISBURSEMENT,first.getPayoutStatus());
         mvc.perform(put(url+"/disburse-landlord").header("Authorization",auth)).andExpect(status().isOk());
-        assertEquals("DISBURSED",first.getPayoutStatus());
+        assertEquals(PayoutStatus.DISBURSED,first.getPayoutStatus());
     }
 }

@@ -10,6 +10,8 @@ import ra.demo.model.entity.RentalRequest;
 import ra.demo.model.entity.User;
 import ra.demo.model.enums.RequestStatus;
 import ra.demo.model.enums.UserRole;
+import ra.demo.exception.CustomException;
+import ra.demo.model.enums.ReputationEvent;
 import ra.demo.repository.RentalRequestRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.service.common.NotificationService;
@@ -30,6 +32,30 @@ public class LandlordRentalRequestServiceImpl implements LandlordRentalRequestSe
 
     @Autowired
     private CommonRentalRequestService commonRentalRequestService;
+
+    @Autowired private ra.demo.repository.InvoiceRepository invoices;
+    @Autowired private ra.demo.service.common.ReputationService reputation;
+
+    @Override
+    @Transactional
+    public void cancelPaidViewing(String email, Long id) {
+        RentalRequest request = rentalRequestRepository.findLockedById(id)
+                .orElseThrow(() -> new CustomException("Không tìm thấy lịch hẹn.", 404));
+        User owner = request.getRoom().getLandlord();
+        if (!owner.getEmail().equals(email) || owner.getRole() != UserRole.LANDLORD)
+            throw new CustomException("Bạn không sở hữu lịch hẹn này.", 403);
+        if (request.getStatus() != RequestStatus.DEPOSIT_CONFIRMED || request.getLandlordCancelledAt() != null
+                || invoices.existsByViewingRequestId(id))
+            throw new CustomException("Lịch đã hủy, chưa duyệt cọc hoặc đã gộp cọc vào hóa đơn.", 409);
+        // Keep the deposit in the wallet until an administrator confirms the actual refund.
+        request.setLandlordCancelledAt(java.time.LocalDateTime.now());
+        reputation.viewingPenalty(request, ReputationEvent.CANCELLED_VIEWING);
+        notificationService.sendNotification(request.getTenant(), "Chủ trọ đã hủy lịch LH" + id,
+                "Sàn đang giữ cọc chờ hoàn lại cho bạn.", "/tenant/requests");
+        for (var admin : userRepository.findByRole(UserRole.ADMIN))
+            notificationService.sendNotification(admin, "Cần hoàn cọc LH" + id,
+                    "Chủ trọ đã hủy lịch xem phòng có cọc.", "/admin/wallet");
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -79,7 +105,7 @@ public class LandlordRentalRequestServiceImpl implements LandlordRentalRequestSe
             );
 
         } else if (newStatus == RequestStatus.REJECTED) {
-            request.setRejectReason(rejectReason != null ? rejectReason : "Chủ trọ từ chối yêu cầu.");
+            request.setRejectReason(rejectReason != null ? ra.demo.util.ContactLeakageFilter.mask(rejectReason) : "Chủ trọ từ chối yêu cầu.");
 
             notificationService.sendNotification(
                     request.getTenant(),

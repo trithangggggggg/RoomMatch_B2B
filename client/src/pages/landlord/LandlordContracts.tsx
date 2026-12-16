@@ -5,6 +5,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { Plus, Printer, X, Eye, Search, Users, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { printElement } from '../../utils/printElement';
+import { maskedIdentityCard } from '../../utils/identityCard';
+import { useReputation } from '../../components/Reputation';
+import { contractDeviceHeaders } from '../../utils/contractDevice';
 import api from '../../apis/axiosClient';
 import Swal from 'sweetalert2';
 import './../../index.css';
@@ -13,8 +16,12 @@ import { RoommateManagerModal } from '../../components/contracts/RoommateManager
 import { useNavigate } from 'react-router-dom';
 
 
+const emptyTenant = { tenantName: '', tenantDob: '', tenantHktt: '', tenantCardPreview: '', tenantPhone: '' };
+
 export const LandlordContracts: React.FC = () => {
   const { showToast, user } = useAuth();
+  const { data: reputation } = useReputation();
+  const [commercial, setCommercial] = useState<boolean>();
   const navigate = useNavigate();
   const [tableFilter, setTableFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -61,19 +68,13 @@ export const LandlordContracts: React.FC = () => {
     landlordCmndPlace: '',
     landlordPhone: '',
     // Tenant
-    tenantName: '',
-    tenantDob: '',
-    tenantHktt: '',
-    tenantCmnd: '',
-    tenantCmndDate: '',
-    tenantCmndPlace: '',
-    tenantPhone: '',
+    ...emptyTenant,
     // Contract
     floorNumber: '',
     roomNumber: '',
     roomAddress: '',
     monthlyRent: '',
-    paymentMethod: 'Tiền mặt',
+    paymentMethod: 'Chuyển khoản ngân hàng (VietQR)',
     electricityPrice: '3500',
     waterPrice: '100000',
     depositAmount: '',
@@ -107,6 +108,17 @@ export const LandlordContracts: React.FC = () => {
     currentPage * ITEMS_PER_PAGE
   );
 
+  const toDateInput = (value?: string | null) => {
+    if (!value) return '';
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+    const match = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (match) {
+      return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+    }
+    return '';
+  };
+
   const handleOpenForm = async () => {
     if (user?.ekycStatus !== 'VERIFIED') {
       Swal.fire({
@@ -125,34 +137,62 @@ export const LandlordContracts: React.FC = () => {
       return;
     }
 
+    setCommercial(undefined);
     setShowForm(true);
-    try {
-      const res = await api.get('/rooms/my-listings?size=100');
-      let roomData = Array.isArray(res.data) ? res.data : (res.data.content || []);
-      // Chỉ hiện những phòng chưa được cho thuê
+    // Điền ngay thông tin Bên A từ session hiện tại trước khi tải bản mới nhất từ /users/profile
+    setFormData(prev => ({
+      ...prev,
+      ...emptyTenant,
+      tenantEmail: '',
+      landlordName: user?.fullName || prev.landlordName,
+      landlordPhone: user?.phoneNumber || prev.landlordPhone,
+      landlordDob: user?.dob || prev.landlordDob,
+      landlordHktt: user?.hktt || prev.landlordHktt,
+      landlordCmnd: user?.idCardNumber || prev.landlordCmnd,
+      landlordCmndDate: user?.idCardDate || prev.landlordCmndDate,
+      landlordCmndPlace: user?.idCardPlace || prev.landlordCmndPlace,
+    }));
+
+    const [profileRes, roomsRes, feesRes] = await Promise.allSettled([
+      api.get('/users/profile'),
+      api.get('/rooms/my-listings?size=100'),
+      api.get<{ commercialFeesEnabled: boolean }>('/v1/contracts/landlord/fees'),
+    ]);
+    if (feesRes.status === 'fulfilled') setCommercial(feesRes.value.data.commercialFeesEnabled);
+    else showToast('Không thể tải biểu phí. Vui lòng mở lại mẫu hợp đồng.', 'error');
+
+    const profile = profileRes.status === 'fulfilled' ? profileRes.value.data : null;
+    let roomData: any[] = [];
+    if (roomsRes.status === 'fulfilled') {
+      const raw = roomsRes.value.data;
+      roomData = Array.isArray(raw) ? raw : (raw.content || []);
       roomData = roomData.filter((r: any) => r.status === 'DISPLAYING' || r.status === 'TEMPORARILY_HIDDEN');
       setRooms(roomData);
-
-      if (roomData && roomData.length > 0) {
-        setFormData(prev => ({
-          ...prev,
-          roomId: roomData[0].id,
-          roomAddress: (roomData[0].roomName ? roomData[0].roomName + ', ' : '') + (roomData[0].address || ''),
-          monthlyRent: roomData[0].price || '',
-          floorNumber: roomData[0].floorNumber || '',
-          roomNumber: roomData[0].roomNumber || '',
-          landlordName: user?.fullName || '',
-          landlordPhone: user?.phoneNumber || '',
-          landlordDob: user?.dob || '',
-          landlordHktt: user?.hktt || '',
-          landlordCmnd: user?.idCardNumber || '',
-          landlordCmndDate: user?.idCardDate || '',
-          landlordCmndPlace: user?.idCardPlace || ''
-        }));
-      }
-    } catch (err) {
+    } else {
       showToast('Không thể tải danh sách phòng', 'error');
     }
+
+    const firstRoom = roomData[0];
+    setFormData(prev => ({
+      ...prev,
+      landlordName: profile?.fullName || user?.fullName || prev.landlordName,
+      landlordPhone: profile?.phoneNumber || user?.phoneNumber || prev.landlordPhone,
+      landlordDob: toDateInput(profile?.dob || user?.dob) || prev.landlordDob,
+      landlordHktt: profile?.hktt || user?.hktt || prev.landlordHktt,
+      landlordCmnd: profile?.idCardNumber || user?.idCardNumber || prev.landlordCmnd,
+      landlordCmndDate: toDateInput(profile?.idCardDate || user?.idCardDate) || prev.landlordCmndDate,
+      landlordCmndPlace: profile?.idCardPlace || user?.idCardPlace || prev.landlordCmndPlace,
+      ...(firstRoom ? {
+        roomId: String(firstRoom.id),
+        roomAddress: firstRoom.address || '',
+        monthlyRent: firstRoom.price ?? '',
+        depositAmount: firstRoom.depositAmount ?? firstRoom.price ?? '',
+        electricityPrice: firstRoom.electricityPrice ?? prev.electricityPrice,
+        waterPrice: firstRoom.waterPrice ?? prev.waterPrice,
+        floorNumber: firstRoom.floorNumber ?? '',
+        roomNumber: firstRoom.roomNumber ?? '',
+      } : {}),
+    }));
   };
 
   const handlePrint = () => {
@@ -165,13 +205,13 @@ export const LandlordContracts: React.FC = () => {
       showToast('Tài khoản của bạn chưa được xác minh eKYC', 'error');
       return;
     }
+    if (commercial === undefined) return;
     setSubmitting(true);
     try {
-      // Gọi API để lưu backend theo đúng cấu trúc entity của Contract.java
-      // Lưu ý: Backend hiện tại chỉ nhận một số trường nhất định, ta sẽ lưu các thông tin còn lại vào 'notes' hoặc update backend sau
       await api.post('/v1/contracts/landlord', {
+        commercialFeesEnabled: commercial,
         roomId: Number(formData.roomId),
-        tenantEmailOrPhone: formData.tenantEmail || 'no-email@example.com',
+        tenantEmailOrPhone: formData.tenantEmail.trim(),
         startDate: formData.startDate,
         endDate: formData.endDate,
         depositAmount: Number(formData.depositAmount),
@@ -183,21 +223,17 @@ export const LandlordContracts: React.FC = () => {
         landlordCmndPlace: formData.landlordCmndPlace,
         tenantDob: formData.tenantDob,
         tenantHktt: formData.tenantHktt,
-        tenantCmnd: formData.tenantCmnd,
-        tenantCmndDate: formData.tenantCmndDate,
-        tenantCmndPlace: formData.tenantCmndPlace,
         floorNumber: formData.floorNumber,
         roomNumber: formData.roomNumber,
         paymentMethod: formData.paymentMethod,
         electricityPrice: Number(formData.electricityPrice),
         waterPrice: Number(formData.waterPrice),
         notes: formData.notes
-      });
+      }, { headers: commercial ? contractDeviceHeaders() : {} });
       showToast('Lưu hợp đồng thành công', 'success');
       setShowForm(false);
       setShowPreview(false); 
     } catch (err: any) {
-      console.error('Lỗi khi lưu hợp đồng:', err.response?.data || err);  // ← thêm để debug sau này
       showToast(err.response?.data?.message || 'Lỗi khi lưu hợp đồng', 'error');
     } finally {
       setSubmitting(false);
@@ -206,32 +242,34 @@ export const LandlordContracts: React.FC = () => {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData(prev => ({ ...prev, ...(name === 'tenantEmail' ? emptyTenant : {}), [name]: value }));
   };
 
   const [searchingTenant, setSearchingTenant] = useState(false);
 
   const handleSearchTenant = async () => {
-    if (!formData.tenantEmail) {
+    if (!formData.tenantEmail.trim()) {
       showToast('Vui lòng nhập Email hoặc SĐT của khách thuê', 'error');
       return;
     }
     setSearchingTenant(true);
     try {
-      const res = await api.get(`/users/search-tenant?identifier=${formData.tenantEmail}`);
+      const res = await api.get('/users/search-tenant', { params: { identifier: formData.tenantEmail.trim() } });
       const tenantData = res.data;
-      setFormData(prev => ({
+      setFormData(prev => prev.tenantEmail !== formData.tenantEmail ? prev : ({
         ...prev,
         tenantName: tenantData.fullName || '',
         tenantDob: tenantData.dob || '',
         tenantHktt: tenantData.hktt || '',
-        tenantCmnd: tenantData.cmnd || '',
-        tenantCmndDate: tenantData.cmndDate || '',
-        tenantCmndPlace: tenantData.cmndPlace || '',
+        tenantCardPreview: maskedIdentityCard(tenantData.cmnd),
         tenantPhone: tenantData.phoneNumber || '',
         tenantEmail: tenantData.email || prev.tenantEmail
       }));
-      showToast('Đã tìm thấy thông tin khách thuê hợp lệ (Đã eKYC)', 'success');
+      if (!tenantData.cmnd) {
+        showToast('Khách thuê cần cập nhật số CMND/CCCD trong hồ sơ trước khi lập hợp đồng.', 'warning');
+      } else {
+        showToast('Đã tìm thấy khách thuê đã xác minh eKYC.', 'success');
+      }
     } catch (err: any) {
       const errorMsg = err.response?.data?.message || 'Không tìm thấy khách thuê. Khách thuê cần đăng ký tài khoản và eKYC trước.';
       Swal.fire({
@@ -246,10 +284,53 @@ export const LandlordContracts: React.FC = () => {
     }
   };
 
+  const handleProposeDepositSettlement = async (contract: any) => {
+    const held = contract.heldDepositAmount || contract.depositAmount || 0;
+    const { value, isConfirmed } = await Swal.fire({
+      title: `Thanh lý & trả cọc HĐ #${contract.id}`,
+      html: `
+        <div style="text-align:left;font-size:0.88rem;line-height:1.5">
+          <p style="margin:0 0 10px">Tiền cọc Sàn đang giữ hộ: <strong style="color:#087c28">${held.toLocaleString('vi-VN')} đ</strong></p>
+          <label style="display:block;font-weight:600;margin-bottom:4px">Số tiền khấu trừ hư hỏng / điện nước cuối (đ):</label>
+          <input id="swal-deduction" type="number" min="0" max="${held}" value="0" class="swal2-input" style="margin:0 0 10px;width:100%;box-sizing:border-box" />
+          <label style="display:block;font-weight:600;margin-bottom:4px">Ghi chú / Lý do khấu trừ (để trống nếu trả 100% cọc):</label>
+          <textarea id="swal-reason" rows="3" class="swal2-textarea" placeholder="VD: Phòng nguyên vẹn, hoàn 100% cọc cho khách..." style="margin:0;width:100%;box-sizing:border-box"></textarea>
+          <p style="margin:8px 0 0;font-size:0.78rem;color:#64748b">• Nếu khấu trừ = 0 đ: Sàn chuyển thẳng sang hoàn 100% cọc cho khách.<br/>• Nếu khấu trừ &gt; 0 đ: Gửi cho khách xác nhận trước khi Sàn tất toán.</p>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Gửi đề xuất thanh lý',
+      cancelButtonText: 'Hủy',
+      confirmButtonColor: '#087c28',
+      preConfirm: () => {
+        const ded = Number((document.getElementById('swal-deduction') as HTMLInputElement)?.value || 0);
+        const reason = (document.getElementById('swal-reason') as HTMLTextAreaElement)?.value?.trim() || '';
+        if (!Number.isFinite(ded) || ded < 0 || ded > held) {
+          Swal.showValidationMessage(`Số tiền khấu trừ phải từ 0 đến ${held.toLocaleString('vi-VN')} đ`);
+          return false;
+        }
+        if (ded > 0 && !reason) {
+          Swal.showValidationMessage('Vui lòng nhập lý do khi có khấu trừ cọc');
+          return false;
+        }
+        return { deductionAmount: ded, reason };
+      }
+    });
+    if (!isConfirmed || !value) return;
+    try {
+      await api.post(`/v1/contracts/${contract.id}/deposit/propose-settlement`, value);
+      showToast(value.deductionAmount === 0
+        ? 'Đã xác nhận hoàn 100% cọc! Sàn sẽ chuyển trả cọc cho khách.'
+        : 'Đã gửi đề xuất khấu trừ cọc cho khách thuê xác nhận.', 'success');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Không thể gửi đề xuất thanh lý cọc', 'error');
+    }
+  };
+
   const handleTerminate = async (contractId: number) => {
     const result = await Swal.fire({
       title: 'Xác nhận',
-      text: 'Bạn có chắc chắn muốn hủy hợp đồng này? Hành động này không thể hoàn tác.',
+      text: 'Nếu hủy trước ngày nhận phòng, Sàn sẽ giữ lại toàn bộ tiền kỳ đầu đã thu để hoàn cho khách. Bạn không thể hoàn tác sau khi hủy.',
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Đồng ý',
@@ -318,25 +399,23 @@ export const LandlordContracts: React.FC = () => {
       </div>
 
       {showForm && !showPreview && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 1000, backdropFilter: 'blur(4px)',
-          animation: 'fadeIn 0.2s ease-out',
-          padding: '2rem'
-        }}>
-          <div className="auth-card" style={{
-            width: '100%', maxWidth: '900px', margin: '0',
-            maxHeight: '90vh', overflowY: 'auto',
-            animation: 'slideUp 0.3s ease-out'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-color)' }}>
+        <div className="modal-overlay" onClick={() => setShowForm(false)}>
+          <div className="auth-card contract-modal-shell" onClick={e => e.stopPropagation()}>
+            <div className="modal-header contract-modal-header">
               <h3 style={{ color: 'var(--text-heading)', margin: 0 }}>Soạn Hợp Đồng Thuê Phòng</h3>
-              <button type="button" onClick={() => setShowForm(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
+              <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setShowForm(false)}>
+                <X size={16} />
+              </button>
             </div>
 
-            <form onSubmit={(e) => { e.preventDefault(); setShowPreview(true); }} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form className="contract-modal-body" onSubmit={(e) => {
+              e.preventDefault();
+              if (!formData.tenantCardPreview) {
+                showToast('Vui lòng tra cứu khách thuê có đủ thông tin CMND/CCCD trước khi xem hợp đồng.', 'warning');
+                return;
+              }
+              setShowPreview(true);
+            }}>
               <datalist id="cmnd-places">
                 <option value="Cục Cảnh sát quản lý hành chính về trật tự xã hội" />
                 <option value="Cục Cảnh sát đăng ký quản lý cư trú và dữ liệu quốc gia về dân cư" />
@@ -404,21 +483,17 @@ export const LandlordContracts: React.FC = () => {
                     <input type="tel" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="tenantPhone" required value={formData.tenantPhone} onChange={handleChange} />
                   </div>
                   <div className="form-group">
-                    <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>CMND/CCCD số *</label>
-                    <input type="text" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="tenantCmnd" required value={formData.tenantCmnd} onChange={handleChange} />
-                  </div>
-                  <div className="form-group">
-                    <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Cấp ngày</label>
-                    <input type="date" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="tenantCmndDate" value={formData.tenantCmndDate} onChange={handleChange} />
-                  </div>
-                  <div className="form-group">
-                    <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Tại</label>
-                    <input type="text" className="input-control" list="cmnd-places" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="tenantCmndPlace" value={formData.tenantCmndPlace} onChange={handleChange} />
+                    <label htmlFor="tenant-card-preview" style={{ fontSize: '0.8rem', marginBottom: '4px' }}>CMND/CCCD (4 số cuối)</label>
+                    <input id="tenant-card-preview" className="input-control" readOnly value={formData.tenantCardPreview}
+                      placeholder="Tra cứu khách thuê" style={{ padding: '6px 8px', fontSize: '0.85rem' }} />
                   </div>
                   <div className="form-group" style={{ gridColumn: '1 / span 2' }}>
                     <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Nơi đăng ký HKTT *</label>
                     <input type="text" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="tenantHktt" required value={formData.tenantHktt} onChange={handleChange} />
                   </div>
+                  <small style={{ gridColumn: '1 / -1', color: 'var(--text-muted)' }}>
+                    RoomMatch lấy CMND/CCCD từ hồ sơ khách thuê. Chủ trọ chỉ xem được 4 số cuối, kể cả trên bản in.
+                  </small>
                 </div>
               </div>
 
@@ -435,7 +510,10 @@ export const LandlordContracts: React.FC = () => {
                           ...formData,
                           roomId: e.target.value,
                           monthlyRent: room ? room.price : formData.monthlyRent,
-                          roomAddress: room ? (room.roomName ? room.roomName + ', ' : '') + (room.address || '') : formData.roomAddress,
+                          roomAddress: room ? (room.address || '') : formData.roomAddress,
+                          depositAmount: room ? (room.depositAmount ?? room.price ?? formData.depositAmount) : formData.depositAmount,
+                          electricityPrice: room?.electricityPrice ?? formData.electricityPrice,
+                          waterPrice: room?.waterPrice ?? formData.waterPrice,
                           floorNumber: room?.floorNumber || '',
                           roomNumber: room?.roomNumber || ''
                         });
@@ -478,8 +556,13 @@ export const LandlordContracts: React.FC = () => {
                     <input type="number" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="waterPrice" required value={formData.waterPrice} onChange={handleChange} />
                   </div>
                   <div className="form-group" style={{ gridColumn: '3 / span 2' }}>
-                    <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Hình thức thanh toán</label>
-                    <input type="text" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="paymentMethod" required value={formData.paymentMethod} onChange={handleChange} />
+                    <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Hình thức thanh toán *</label>
+                    <select className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="paymentMethod" required value={formData.paymentMethod} onChange={handleChange}>
+                      <option value="Chuyển khoản ngân hàng (VietQR)">Chuyển khoản ngân hàng (VietQR)</option>
+                      <option value="Tiền mặt">Tiền mặt</option>
+                      <option value="Chuyển khoản hoặc Tiền mặt">Chuyển khoản hoặc Tiền mặt</option>
+                      <option value="Ví điện tử (MoMo / ZaloPay)">Ví điện tử (MoMo / ZaloPay)</option>
+                    </select>
                   </div>
 
                   <div className="form-group" style={{ gridColumn: '1 / span 2' }}>
@@ -491,13 +574,77 @@ export const LandlordContracts: React.FC = () => {
                     <input type="date" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="endDate" required value={formData.endDate} onChange={handleChange} />
                   </div>
                 </div>
+
+                {/* Minh bạch Phí dịch vụ Sàn ngay lúc soạn hợp đồng */}
+                {commercial === undefined ? <p role="status">Chưa tải được biểu phí dịch vụ Sàn.</p> : (() => {
+                  const rent = Number(formData.monthlyRent) || 0;
+                  const deposit = Number(formData.depositAmount) || 0;
+                  let months = 0;
+                  if (formData.startDate && formData.endDate) {
+                    const s = new Date(formData.startDate + 'T00:00:00');
+                    const e = new Date(formData.endDate + 'T00:00:00');
+                    if (!Number.isNaN(s.getTime()) && !Number.isNaN(e.getTime()) && e > s) {
+                      months = (e.getFullYear() - s.getFullYear()) * 12 + (e.getMonth() - s.getMonth());
+                      // Match LocalDate.plusMonths when the target month has fewer days.
+                      if (e.getDate() < s.getDate()) months -= 1;
+                      const lastDay = new Date(s.getFullYear(), s.getMonth() + months + 1, 0).getDate();
+                      const anchor = new Date(s.getFullYear(), s.getMonth() + months, Math.min(s.getDate(), lastDay));
+                      const remDays = Math.round((e.getTime() - anchor.getTime()) / 86400000);
+                      if (remDays >= 15) months += 1;
+                    }
+                  }
+                  const tiers = commercial ? [10, 15, 18, 20, 25] : [5, 6, 7, 8, 10];
+                  const base = tiers[months >= 24 ? 4 : months >= 12 ? 3 : months >= 9 ? 2 : months >= 6 ? 1 : 0];
+                  const discount = (reputation?.score ?? 0) >= 90 ? 2 : 0;
+                  const rate = (base - discount) / 100;
+                  const fee = Math.round(rent * rate);
+                  const expectedPayout = Math.max(0, rent - fee);
+                  return (
+                    <div style={{
+                      marginTop: '0.9rem',
+                      padding: '0.85rem 1rem',
+                      borderRadius: '10px',
+                      backgroundColor: 'var(--primary-light)',
+                      border: '1px solid color-mix(in srgb, var(--primary) 26%, var(--border-color))',
+                      fontSize: '0.82rem',
+                      lineHeight: 1.5,
+                      color: 'var(--text-main)'
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '4px' }}>
+                        <strong style={{ color: 'var(--text-heading)' }}>
+                          Phí dịch vụ Sàn & Cơ chế Sàn giữ cọc hợp đồng
+                          {discount > 0 && <small style={{display:'block'}}>Ưu đãi uy tín từ {base}% xuống {base - discount}% nếu giữ đủ 90 điểm đến khi ký.</small>}
+                        </strong>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)', background: 'var(--bg-card)', padding: '2px 8px', borderRadius: '999px', border: '1px solid color-mix(in srgb, var(--primary) 25%, var(--border-color))' }}>
+                          {months > 0 ? `${months} tháng · ` : ''}Mức phí {Math.round(rate * 100)}%
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1.25rem', margin: '4px 0' }}>
+                        <span>
+                          Phí Sàn (kỳ 1): <strong style={{ color: 'var(--text-heading)', whiteSpace: 'nowrap' }}>{fee.toLocaleString('vi-VN')} đ</strong>
+                        </span>
+                        <span>
+                          Chủ trọ nhận kỳ 1 (Tiền phòng T1 − Phí Sàn): <strong style={{ color: 'var(--primary)', whiteSpace: 'nowrap' }}>{expectedPayout.toLocaleString('vi-VN')} đ</strong>
+                        </span>
+                        <span>
+                          Cọc HĐ Sàn giữ hộ đến khi thanh lý: <strong style={{ color: 'var(--text-heading)', whiteSpace: 'nowrap' }}>{deposit.toLocaleString('vi-VN')} đ</strong>
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                        • Sàn giữ hộ <strong>tiền cọc hợp đồng</strong> đến khi thanh lý (bảo chứng cho cả 2 bên). Kỳ 1 Sàn giải ngân <strong>Tiền phòng tháng 1 − Phí Sàn</strong> sau khi khách nhận phòng. <strong>Từ tháng thứ 2 miễn phí 0%</strong>.<br />
+                        • Biểu phí {commercial ? 'thương mại' : 'Beta'} · Dưới 6 tháng {tiers[0]}% · 6–8 tháng {tiers[1]}% · 9–11 tháng {tiers[2]}% · 12–23 tháng {tiers[3]}% · Từ 24 tháng {tiers[4]}%.
+                        {commercial && <div>RoomMatch chi trả quà dọn phòng nếu có. Số tiền chủ trọ nhận giữ nguyên.</div>}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
                 <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setShowForm(false)}>
                   Hủy bỏ
                 </button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
+                <button type="submit" className="btn btn-primary" disabled={commercial === undefined} style={{ flex: 1 }}>
                   <Eye size={16} /> Xem trước Hợp Đồng & In
                 </button>
               </div>
@@ -566,7 +713,7 @@ export const LandlordContracts: React.FC = () => {
                   <p style={{ fontWeight: 'bold' }}>2. Bên thuê phòng trọ (Bên B):</p>
                   <p>Ông/bà: {formData.tenantName || '...................................'} Sinh ngày: {formData.tenantDob || '...........................'}</p>
                   <p>Nơi đăng ký HK thường trú: {formData.tenantHktt || '........................................................................'}</p>
-                  <p>Số CMND/CCCD: {formData.tenantCmnd || '...........................'} cấp ngày {formData.tenantCmndDate || '...............'} tại: {formData.tenantCmndPlace || '....................'}</p>
+                  <p>Số CMND/CCCD: {formData.tenantCardPreview}</p>
                   <p>Số điện thoại: {formData.tenantPhone || '.......................................................................'}</p>
                 </div>
 
@@ -640,6 +787,7 @@ export const LandlordContracts: React.FC = () => {
       />
 
       <RoommateManagerModal
+        key={roommateContractId}
         open={!!roommateContractId}
         contractId={roommateContractId}
         onClose={() => setRoommateContractId(null)}
@@ -669,40 +817,71 @@ export const LandlordContracts: React.FC = () => {
           <table className="portal-table">
             <thead>
               <tr>
-                <th style={{ width: '200px' }}>Khách thuê</th>
-                <th>Phòng</th>
-                <th style={{ width: '180px' }}>Thời hạn</th>
-                <th style={{ width: '120px' }}>Tiền cọc</th>
-                <th style={{ width: '140px' }}>Trạng thái</th>
-                <th style={{ width: '280px' }}>Thao tác</th>
+                <th>Hợp đồng & Khách thuê</th>
+                <th>Phòng trọ</th>
+                <th>Thời hạn</th>
+                <th>Giá thuê & Cọc</th>
+                <th>Trạng thái</th>
+                <th style={{ textAlign: 'right' }}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {displayedContracts.map(contract => (
+              {displayedContracts.map(contract => {
+                const fmtDate = (d?: string) => {
+                  if (!d) return '—';
+                  const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                  return m ? `${m[3]}/${m[2]}/${m[1]}` : d;
+                };
+                return (
                 <tr key={contract.id}>
                   <td>
-                    <span style={{ fontWeight: 600 }}>{contract.tenantName}</span>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{contract.tenantPhone}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--primary)', background: 'var(--primary-light)', padding: '1px 6px', borderRadius: '6px' }}>
+                        #{contract.id}
+                      </span>
+                      <span style={{ fontWeight: 650, color: 'var(--text-heading)' }}>{contract.tenantName}</span>
+                    </div>
+                    <div className="table-subtext">📞 {contract.tenantPhone || '—'}</div>
                   </td>
                   <td>
-                    <span style={{ fontWeight: 600 }}>Phòng {contract.roomNumber || '—'}</span>
-                    <div style={{ fontSize: '0.85rem', color: 'var(--text-heading)', marginTop: '2px' }}>{contract.roomName}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{contract.roomAddress}</div>
+                    <div style={{ fontWeight: 650, color: 'var(--text-heading)' }}>
+                      Phòng {contract.roomNumber || '—'} · {contract.roomName}
+                    </div>
+                    <div className="table-subtext" title={contract.roomAddress}>{contract.roomAddress}</div>
                   </td>
-                  <td>{contract.startDate} đến {contract.endDate}</td>
-                  <td>{contract.depositAmount?.toLocaleString('vi-VN')} đ</td>
-                  <td>
+                  <td className="table-cell-nowrap">
+                    <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{fmtDate(contract.startDate)} → {fmtDate(contract.endDate)}</div>
+                    <div className="table-subtext">{contract.paymentMethod || 'Chuyển khoản'}</div>
+                  </td>
+                  <td className="table-cell-nowrap">
+                    <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                      {contract.monthlyRent ? `${contract.monthlyRent.toLocaleString('vi-VN')} đ/tháng` : '—'}
+                    </div>
+                    <div className="table-subtext">
+                      Cọc: {contract.depositAmount?.toLocaleString('vi-VN') || '0'} đ
+                    </div>
+                    {contract.depositCustodyStatus && contract.depositCustodyStatus !== 'NOT_HELD' && (
+                      <div className="table-subtext" style={{ color: contract.depositCustodyStatus === 'DISPUTED' ? 'var(--danger)' : 'var(--primary)', fontWeight: 600 }}>
+                        {contract.depositCustodyStatus === 'HELD_BY_PLATFORM' && `🛡️ Sàn giữ cọc ${(contract.heldDepositAmount || 0).toLocaleString('vi-VN')} đ`}
+                        {contract.depositCustodyStatus === 'SETTLEMENT_PROPOSED' && '⏳ Chờ khách duyệt thanh lý cọc'}
+                        {contract.depositCustodyStatus === 'DISPUTED' && '⚠️ Khách khiếu nại khấu trừ cọc'}
+                        {contract.depositCustodyStatus === 'READY_TO_RELEASE' && '✅ Sàn đang tất toán cọc'}
+                        {contract.depositCustodyStatus === 'RELEASED' && '✓ Đã tất toán tiền cọc'}
+                      </div>
+                    )}
+                  </td>
+                  <td className="table-cell-nowrap">
                     <span className={`card-badge ${getContractStatusBadge(contract.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
                       {statusMap[contract.status] || contract.status}
                     </span>
                   </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <td style={{ textAlign: 'right' }}>
+                    <div className="table-action-group" style={{ justifyContent: 'flex-end' }}>
                       <button
                         className="btn btn-outline btn-sm"
                         onClick={() => { setSelectedContract(contract); setShowDetailPreview(true); }}
                       >
-                        <Eye size={14} /> Xem chi tiết
+                        <Eye size={14} /> Chi tiết
                       </button>
                       {contract.status === 'ACTIVE' && (
                         <button
@@ -712,13 +891,21 @@ export const LandlordContracts: React.FC = () => {
                           <Users size={14} /> Nhân khẩu
                         </button>
                       )}
+                      {(contract.depositCustodyStatus === 'HELD_BY_PLATFORM' || contract.depositCustodyStatus === 'DISPUTED') && (
+                        <button
+                          className="btn btn-primary btn-sm"
+                          onClick={() => handleProposeDepositSettlement(contract)}
+                        >
+                          Thanh lý & trả cọc
+                        </button>
+                      )}
                       {contract.status === 'ACTIVE' && (
                         <button
                           className="btn btn-outline btn-sm"
                           style={{ color: '#dc3545', borderColor: '#dc3545' }}
                           onClick={() => handleTerminate(contract.id)}
                         >
-                          <X size={14} /> Hủy hợp đồng
+                          <X size={14} /> Hủy
                         </button>
                       )}
                       {(contract.status === 'TERMINATED' || contract.status === 'EXPIRED') && (
@@ -727,13 +914,14 @@ export const LandlordContracts: React.FC = () => {
                           style={{ color: '#dc3545', borderColor: '#dc3545' }}
                           onClick={() => handleDeleteContract(contract.id)}
                         >
-                          <Trash2 size={14} /> Xóa hợp đồng
+                          <Trash2 size={14} /> Xóa
                         </button>
                       )}
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

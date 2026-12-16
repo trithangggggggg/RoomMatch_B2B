@@ -19,7 +19,7 @@ import ra.demo.model.entity.*;
 import ra.demo.model.enums.*;
 import ra.demo.repository.UserRepository;
 import ra.demo.service.AmenityService;
-import ra.demo.service.RefreshTokenService;
+import ra.demo.service.common.IdentityService;
 import ra.demo.service.ReportService;
 import ra.demo.service.tenant.ReviewService;
 import ra.demo.service.admin.AdminRentalRequestService;
@@ -68,7 +68,7 @@ public class AdminController {
     private CommonRentalRequestService commonRentalRequestService;
 
     @Autowired
-    private RefreshTokenService refreshTokenService;
+    private IdentityService identities;
 
     @Autowired
     private AuditLogService auditLogService;
@@ -141,37 +141,8 @@ public class AdminController {
             Principal principal,
             @PathVariable Long id,
             @RequestParam("status") String statusStr) {
-        try {
-            User currentAdmin = userRepository.findByEmail(principal.getName())
-                    .orElseThrow(() -> new RuntimeException("Admin not found"));
-
-            if (currentAdmin.getId().equals(id)) {
-                return ResponseEntity.badRequest().body(new ApiResponse(false, "Quản trị viên không được tự khóa tài khoản Admin đang đăng nhập"));
-            }
-
-            User user = userRepository.findById(id)
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
-
-            UserStatus status = UserStatus.valueOf(statusStr.toUpperCase());
-            user.setStatus(status);
-            userRepository.save(user);
-
-            if (status != UserStatus.ACTIVE) {
-                refreshTokenService.deleteByUserId(user.getId());
-            }
-
-            auditLogService.record(
-                    currentAdmin.getEmail(),
-                    "CHANGE_USER_STATUS",
-                    "User",
-                    user.getId(),
-                    "Updated status to " + status.name()
-            );
-
-            return ResponseEntity.ok(new ApiResponse(true, "Cập nhật trạng thái người dùng thành công"));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
-        }
+        identities.changeStatus(principal.getName(), id, UserStatus.valueOf(statusStr.toUpperCase()));
+        return ResponseEntity.ok(new ApiResponse(true, "Cập nhật trạng thái người dùng thành công"));
     }
 
     // --- eKYC management ---
@@ -196,12 +167,8 @@ public class AdminController {
             Principal principal,
             @PathVariable Long userId,
             @RequestParam("action") String action) {
-        try {
-            userService.reviewEkyc(principal.getName(), userId, action);
-            return ResponseEntity.ok(new ApiResponse(true, "Đã xử lý yêu cầu xác minh danh tính."));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
-        }
+        userService.reviewEkyc(principal.getName(), userId, action);
+        return ResponseEntity.ok(new ApiResponse(true, "Đã xử lý yêu cầu xác minh danh tính."));
     }
 
     // --- Room checking ---

@@ -20,6 +20,9 @@ import ra.demo.repository.InvoiceRepository;
 import ra.demo.repository.RoomRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.service.common.ChatService;
+import ra.demo.service.common.ContactAccessService;
+import ra.demo.util.ContactLeakageFilter;
+import ra.demo.util.RoomPrivacy;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -34,6 +37,7 @@ public class ChatServiceImpl implements ChatService {
     private final RoomRepository roomRepository;
     private final InvoiceRepository invoiceRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final ContactAccessService contactAccess;
 
     @Override
     public List<ConversationResponse> getUserConversations(String email) {
@@ -53,8 +57,9 @@ public class ChatServiceImpl implements ChatService {
             throw new RuntimeException("Access denied");
         }
 
+        boolean unlocked = mayShareContacts(conversation);
         return chatMessageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId).stream()
-                .map(this::mapToChatMessageResponse)
+                .map(message -> mapToChatMessageResponse(message, unlocked))
                 .collect(Collectors.toList());
     }
 
@@ -63,25 +68,6 @@ public class ChatServiceImpl implements ChatService {
     public ChatMessageResponse sendMessage(String email, ChatMessageRequest request) {
         User sender = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
         User receiver = userRepository.findById(request.getReceiverId()).orElseThrow(() -> new RuntimeException("Receiver not found"));
-
-        User tenant;
-        User landlord;
-        if (sender.getRole() == UserRole.LANDLORD) {
-            landlord = sender;
-            tenant = receiver;
-        } else if (receiver.getRole() == UserRole.LANDLORD) {
-            landlord = receiver;
-            tenant = sender;
-        } else {
-            // Default fallback
-            tenant = sender;
-            landlord = receiver;
-        }
-
-        Room room = null;
-        if (request.getRoomId() != null) {
-            room = roomRepository.findById(request.getRoomId()).orElse(null);
-        }
 
         // Find existing conversation — require conversationId explicitly
         Conversation conversation = null;
@@ -114,11 +100,14 @@ public class ChatServiceImpl implements ChatService {
             }
         }
 
-        // Create message
+        String content = request.getContent();
+        boolean filtered = ContactLeakageFilter.containsContact(content) && !mayShareContacts(conversation);
+        if (filtered) content = ContactLeakageFilter.mask(content);
         ChatMessage message = ChatMessage.builder()
                 .conversation(conversation)
                 .sender(sender)
-                .content(request.getContent())
+                .content(content)
+                .contactFiltered(filtered)
                 .type(messageType)
                 .attachmentId(request.getAttachmentId())
                 .isRead(false)
@@ -126,10 +115,10 @@ public class ChatServiceImpl implements ChatService {
         message = chatMessageRepository.save(message);
 
         // Update conversation
-        conversation.setLastMessage(messageType == MessageType.INVOICE ? "[Hóa đơn]" : request.getContent());
+        conversation.setLastMessage(messageType == MessageType.INVOICE ? "[Hóa đơn]" : content);
         conversationRepository.save(conversation);
 
-        ChatMessageResponse response = mapToChatMessageResponse(message);
+        ChatMessageResponse response = mapToChatMessageResponse(message, true);
 
         // Send via WebSocket to receiver
         messagingTemplate.convertAndSendToUser(
@@ -237,6 +226,10 @@ public class ChatServiceImpl implements ChatService {
         }
     }
 
+    private boolean mayShareContacts(Conversation c) {
+        return contactAccess.canShareInChat(c.getTenant().getId(), c.getLandlord().getId());
+    }
+
     private ConversationResponse mapToConversationResponse(Conversation c, Long currentUserId) {
         User partner = c.getTenant().getId().equals(currentUserId) ? c.getLandlord() : c.getTenant();
         long unreadCount = chatMessageRepository.countUnreadMessages(c.getId(), currentUserId);
@@ -244,25 +237,29 @@ public class ChatServiceImpl implements ChatService {
         return ConversationResponse.builder()
                 .id(c.getId())
                 .partnerId(partner.getId())
-                .partnerName(partner.getFullName())
+                .partnerName(ContactLeakageFilter.mask(partner.getFullName()))
                 .partnerAvatar(partner.getAvatar())
                 .partnerRole(partner.getRole().name())
                 .roomId(c.getRoom() != null ? c.getRoom().getId() : null)
-                .roomName(c.getRoom() != null ? c.getRoom().getRoomName() : null)
-                .lastMessage(c.getLastMessage())
+                .roomName(c.getRoom() != null ? RoomPrivacy.publicText(c.getRoom().getRoomName(), c.getRoom().getAddress()) : null)
+                .lastMessage(ContactLeakageFilter.containsContact(c.getLastMessage()) && !mayShareContacts(c)
+                        ? ContactLeakageFilter.mask(c.getLastMessage()) : c.getLastMessage())
                 .updatedAt(c.getUpdatedAt())
                 .unreadCount(unreadCount)
                 .build();
     }
 
-    private ChatMessageResponse mapToChatMessageResponse(ChatMessage m) {
+    private ChatMessageResponse mapToChatMessageResponse(ChatMessage m, boolean unlocked) {
+        // Also protect older messages and previews after a deposit has been refunded.
+        boolean mask = !unlocked && ContactLeakageFilter.containsContact(m.getContent());
         return ChatMessageResponse.builder()
                 .id(m.getId())
                 .conversationId(m.getConversation().getId())
                 .senderId(m.getSender().getId())
-                .senderName(m.getSender().getFullName())
+                .senderName(ContactLeakageFilter.mask(m.getSender().getFullName()))
                 .senderAvatar(m.getSender().getAvatar())
-                .content(m.getContent())
+                .content(mask ? ContactLeakageFilter.mask(m.getContent()) : m.getContent())
+                .contactFiltered(mask || Boolean.TRUE.equals(m.getContactFiltered()))
                 .type(m.getType())
                 .attachmentId(m.getAttachmentId())
                 .isRead(m.isRead())

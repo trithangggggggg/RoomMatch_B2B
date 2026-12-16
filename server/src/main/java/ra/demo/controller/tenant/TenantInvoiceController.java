@@ -19,6 +19,21 @@ import ra.demo.util.SecurityUtils;
 public class TenantInvoiceController {
 
     private final TenantInvoiceService tenantInvoiceService;
+    private final ra.demo.service.admin.SettlementService settlement;
+
+    public record Dispute(String reason) {}
+
+    @PutMapping("/{id}/check-in")
+    @PreAuthorize("hasRole('TENANT')")
+    public void checkIn(@PathVariable Long id) {
+        settlement.checkIn(SecurityUtils.getCurrentUser().getUser().getId(), id);
+    }
+
+    @PutMapping("/{id}/dispute")
+    @PreAuthorize("hasRole('TENANT')")
+    public void dispute(@PathVariable Long id, @RequestBody Dispute body) {
+        settlement.dispute(SecurityUtils.getCurrentUser().getUser().getId(), id, body.reason());
+    }
 
     @GetMapping("/tenant")
     @PreAuthorize("hasRole('TENANT')")

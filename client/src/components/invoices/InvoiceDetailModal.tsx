@@ -1,7 +1,7 @@
-import { TableSearch, TablePager, useTablePage } from '../common/TableControls';
 import React, { useState, useEffect } from 'react';
-import { X, FileText, Landmark, CheckCircle } from 'lucide-react';
+import { X, FileText, Landmark, CheckCircle, Copy, Check } from 'lucide-react';
 import api from '../../apis/axiosClient';
+import { EscrowInfo, TenantEscrowActions } from './EscrowInfo';
 
 interface InvoiceDetailModalProps {
   open: boolean;
@@ -9,6 +9,7 @@ interface InvoiceDetailModalProps {
   onClose: () => void;
   onConfirmPayment?: (invoiceId: number) => void;
 }
+
 const bankNamesMap: Record<string, string> = {
   mb: 'MBBank (Ngân hàng Quân đội)',
   vcb: 'Vietcombank (Ngân hàng Ngoại thương)',
@@ -24,25 +25,41 @@ const bankNamesMap: Record<string, string> = {
   hdb: 'HDBank (Ngân hàng Phát triển TP.HCM)',
   ocb: 'OCB (Ngân hàng Phương Đông)'
 };
+
+const formatDateVN = (dateStr?: string) => {
+  if (!dateStr) return '—';
+  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : dateStr;
+};
+
 export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, invoiceId, onClose, onConfirmPayment }) => {
   const [invoice, setInvoice] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [copiedField, setCopiedField] = useState<'account' | 'memo' | null>(null);
 
   useEffect(() => {
     if (!open || !invoiceId) return;
     const controller = new AbortController();
     setInvoice(null);
     setLoading(true);
-    api.get('/v1/invoices/'+invoiceId,{signal:controller.signal})
-      .then(res=>{ if(!controller.signal.aborted) setInvoice(res.data) })
-      .catch(()=>{ if(!controller.signal.aborted) setInvoice(null) })
-      .finally(()=>{ if(!controller.signal.aborted) setLoading(false) });
-    return ()=>controller.abort();
+    api.get('/v1/invoices/' + invoiceId, { signal: controller.signal })
+      .then(res => { if (!controller.signal.aborted) setInvoice(res.data); })
+      .catch(() => { if (!controller.signal.aborted) setInvoice(null); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [open, invoiceId]);
+
+  const handleCopy = (value: string, field: 'account' | 'memo') => {
+    if (!value) return;
+    navigator.clipboard?.writeText(value).catch(() => {});
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(prev => (prev === field ? null : prev)), 1800);
+  };
 
   const getStatusLabel = (status: string) => {
     switch (status) {
       case 'PAID': return 'Đã thanh toán';
+      case 'CANCELLED': return 'Đã hủy';
       case 'PENDING_CONFIRM': return 'Chờ xác nhận';
       case 'OVERDUE': return 'Quá hạn';
       default: return 'Chưa thanh toán';
@@ -59,196 +76,293 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
   };
 
   if (!open || !invoiceId) return null;
+
   const platform = invoice?.paymentRecipient === 'PLATFORM' || invoice?.isFirstInvoice;
+  const bankBlocked = !platform && invoice?.payoutBlocked;
   const bank = platform ? invoice.adminBankId : invoice?.landlordBankName;
   const account = platform ? invoice.adminBankAccountNumber : invoice?.landlordBankAccount;
   const holder = platform ? invoice.adminBankAccountName : invoice?.landlordBankAccountName;
-  const memo = platform ? 'RMHD'+invoiceId : 'HD'+invoiceId+' T'+invoice?.month;
+  const memo = platform ? 'RMHD' + invoiceId : 'HD' + invoiceId + ' T' + invoice?.month;
 
   return (
-    <div style={{
-      position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      zIndex: 1200, padding: '1rem', backdropFilter: 'blur(4px)', animation: 'fadeIn 0.2s ease-out'
-    }}>
-      <div className="auth-card" style={{ width: '100%', maxWidth: '650px', maxHeight: '90vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem' }}>
-          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-heading)' }}>
-            <FileText size={20} /> Chi tiết Hóa đơn #{invoiceId}
-          </h3>
-          <button className="btn btn-outline btn-sm" onClick={onClose}><X size={16} /></button>
-        </div>
-
-        {loading ? <div style={{ padding: '2rem', textAlign: 'center' }}>Đang tải...</div> : invoice?.id === invoiceId ? (
-          <div>
-            {/* Thông tin chung */}
-            <div style={{ marginBottom: '1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div>
-                <p style={{ margin: '0 0 0.25rem 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Phòng:</p>
-                <p style={{ margin: 0, fontWeight: 600 }}>Phòng {invoice.roomNumber || '—'}</p>
-                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-heading)', fontWeight: 500 }}>{invoice.roomName}</p>
-                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>{invoice.roomAddress}</p>
-              </div>
-              <div>
-                <p style={{ margin: '0 0 0.25rem 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Kỳ hóa đơn:</p>
-                <p style={{ margin: 0, fontWeight: 600 }}>Tháng {invoice.month}/{invoice.year}</p>
-              </div>
-              <div>
-                <p style={{ margin: '0 0 0.25rem 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Khách thuê:</p>
-                <p style={{ margin: 0, fontWeight: 600 }}>{invoice.tenantName}</p>
-              </div>
-              <div>
-                <p style={{ margin: '0 0 0.25rem 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Trạng thái:</p>
-                <span className={`card-badge ${getStatusBadge(invoice.status)}`}>
-                  {getStatusLabel(invoice.status)}
-                </span>
-              </div>
-              {invoice.billingStartDate && (
-                <div>
-                  <p style={{ margin: '0 0 0.25rem 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Chu kỳ thanh toán:</p>
-                  <p style={{ margin: 0, fontWeight: 600 }}>{invoice.billingStartDate} → {invoice.billingEndDate}</p>
-                </div>
-              )}
-              <div>
-                <p style={{ margin: '0 0 0.25rem 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Hạn nộp:</p>
-                <p style={{ margin: 0, fontWeight: 600, color: invoice.status === 'OVERDUE' ? 'var(--danger)' : 'inherit' }}>{invoice.dueDate}</p>
-              </div>
-            </div>
-
-            {/* Bảng chi tiết các khoản thu */}
-            <InvoiceCharges key={invoice.id ?? invoiceId} invoice={invoice} />
-
-
-            {platform && <div className="payment-info">
-              <strong>Thanh toán qua Sàn RoomMatch</strong>
-              <p>Kỳ đầu Sàn thu hộ tiền thuê và tiền cọc. Từ tháng thứ hai, bạn chuyển trực tiếp cho chủ trọ.</p>
-              {invoice.viewingDepositCredit > 0 && <p>Đã khấu trừ cọc xem phòng: −{invoice.viewingDepositCredit.toLocaleString('vi-VN')} đ (đã tính vào tổng tiền).</p>}
-            </div>}
-            {invoice.status !== 'PAID' && (
-              <div style={{
-                padding: '1rem 1.25rem',
-                borderRadius: '12px',
-                border: '1px solid var(--border-color)',
-                backgroundColor: 'var(--bg-muted)',
-                marginBottom: '1rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.75rem', fontWeight: 600, color: 'var(--text-heading)' }}>
-                  <Landmark size={18} /> Thông tin chuyển khoản
-                </div>
-                {bank && account && holder ? (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.9rem' }}>
-                    <div>
-                      <span style={{ color: 'var(--text-muted)' }}>Ngân hàng: </span>
-                      <strong>{bankNamesMap[bank.toLowerCase()] || bank}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: 'var(--text-muted)' }}>Số TK: </span>
-                      <strong style={{ letterSpacing: '1px', color: 'var(--primary)' }}>{account}</strong>
-                    </div>
-                    <div style={{ gridColumn: '1 / -1' }}>
-                      <span style={{ color: 'var(--text-muted)' }}>Chủ TK: </span>
-                      <strong>{holder}</strong>
-                    </div>
-                    <div style={{ gridColumn: '1 / -1', marginTop: '0.5rem', padding: '0.5rem 0.75rem', backgroundColor: 'var(--bg-card)', borderRadius: '8px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                      💡 Nội dung CK: <strong style={{ color: 'var(--text-heading)' }}>{memo}</strong>
-                    </div>
-                    
-                    {/* VietQR Code */}
-                    <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '1rem', padding: '1rem', backgroundColor: 'var(--bg-card)', borderRadius: '12px', border: '1px dashed var(--border-color)' }}>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.5rem', fontWeight: 500 }}>
-                        Quét mã VietQR để thanh toán nhanh qua App Ngân hàng
-                      </div>
-                      <img 
-                        src={`https://img.vietqr.io/image/${encodeURIComponent(bank.toLowerCase())}-${encodeURIComponent(account)}-compact.png?amount=${invoice.totalAmount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(holder || '')}`}
-                        alt="VietQR Code" 
-                        style={{ width: '200px', height: '200px', objectFit: 'contain', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'white', padding: '8px' }}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <p style={{ margin: 0, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                    Chưa có đủ thông tin ngân hàng. Vui lòng liên hệ {platform ? "RoomMatch" : "chủ trọ"}.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Nút xác nhận cho tenant */}
-            {onConfirmPayment && (invoice.status === 'UNPAID' || invoice.status === 'OVERDUE') && (
-              <button
-                className="btn"
-                style={{
-                  width: '100%', padding: '0.75rem', fontSize: '1rem',
-                  backgroundColor: '#10b981', color: 'white',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                  borderRadius: '10px', fontWeight: 600
-                }}
-                onClick={() => { onConfirmPayment(invoice.id); onClose(); }}
-              >
-                <CheckCircle size={18} /> Tôi đã chuyển khoản
-              </button>
-            )}
-
-            {invoice.status === 'PENDING_CONFIRM' && (
-              <div style={{
-                padding: '0.75rem 1rem', borderRadius: '10px',
-                backgroundColor: '#dbeafe', color: '#1e40af', textAlign: 'center',
-                fontWeight: 500, fontSize: '0.9rem'
-              }}>
-                ⏳ Đã báo chuyển khoản lúc {invoice.tenantConfirmedAt ? new Date(invoice.tenantConfirmedAt).toLocaleString('vi-VN') : '—'}. Đang chờ {platform ? "Sàn" : "chủ trọ"} xác nhận...
-              </div>
-            )}
-
-            {invoice.status === 'PAID' && (
-              <div style={{
-                padding: '0.75rem 1rem', borderRadius: '10px',
-                backgroundColor: '#d1fae5', color: '#065f46', textAlign: 'center',
-                fontWeight: 500, fontSize: '0.9rem'
-              }}>
-                ✅ Đã thanh toán lúc {invoice.paidAt ? new Date(invoice.paidAt).toLocaleString('vi-VN') : '—'}
-              </div>
+    <div
+      style={{
+        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+        backgroundColor: 'rgba(0,0,0,0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        zIndex: 1200, padding: '1rem', backdropFilter: 'blur(4px)', animation: 'fadeIn 0.2s ease-out'
+      }}
+      onClick={onClose}
+    >
+      <div
+        className="auth-card contract-modal-shell invoice-modal-shell"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header contract-modal-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-heading)' }}>
+              <FileText size={20} /> Chi tiết Hóa đơn #{invoiceId}
+            </h3>
+            {invoice?.id === invoiceId && (
+              <span className={`card-badge ${getStatusBadge(invoice.status)}`}>
+                {getStatusLabel(invoice.status)}
+              </span>
             )}
           </div>
-        ) : (
-          <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '2rem' }}>Không tìm thấy dữ liệu hóa đơn</div>
-        )}
+          <button type="button" className="close-btn" aria-label="Đóng" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="contract-modal-body">
+          {loading ? (
+            <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>Đang tải chi tiết hóa đơn...</div>
+          ) : invoice?.id === invoiceId ? (
+            <div className="invoice-modal-grid">
+              {/* TRANG TRÁI: Thông tin chung & Bảng khoản thu */}
+              <div className="invoice-modal-pane">
+                <div className="invoice-meta-grid">
+                  <div>
+                    <p className="invoice-meta-label">Phòng</p>
+                    <p className="invoice-meta-value">Phòng {invoice.roomNumber || '—'}</p>
+                    <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: 'var(--text-heading)', fontWeight: 500 }}>
+                      {invoice.roomName}
+                    </p>
+                    {invoice.roomAddress && (
+                      <p style={{ margin: '2px 0 0', fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>
+                        {invoice.roomAddress}
+                      </p>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                    <div>
+                      <p className="invoice-meta-label">Kỳ hóa đơn</p>
+                      <p className="invoice-meta-value">Tháng {invoice.month}/{invoice.year}</p>
+                    </div>
+                    <div>
+                      <p className="invoice-meta-label">Khách thuê</p>
+                      <p className="invoice-meta-value">{invoice.tenantName}</p>
+                    </div>
+                  </div>
+                  {invoice.billingStartDate && (
+                    <div>
+                      <p className="invoice-meta-label">Chu kỳ thanh toán</p>
+                      <p className="invoice-meta-value">
+                        {formatDateVN(invoice.billingStartDate)} → {formatDateVN(invoice.billingEndDate)}
+                      </p>
+                    </div>
+                  )}
+                  <div>
+                    <p className="invoice-meta-label">Hạn nộp</p>
+                    <p className="invoice-meta-value" style={{ color: invoice.status === 'OVERDUE' ? 'var(--danger)' : undefined }}>
+                      {formatDateVN(invoice.dueDate)}
+                    </p>
+                  </div>
+                </div>
+
+                <InvoiceCharges invoice={invoice} />
+              </div>
+
+              {/* TRANG PHẢI: Thanh toán, VietQR & Xác nhận */}
+              <div className="invoice-modal-pane invoice-modal-pane--right">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  {platform && (
+                    <div className="payment-info" style={{ margin: 0, padding: '8px 10px', fontSize: '0.78rem', lineHeight: 1.38 }}>
+                      <strong>Thanh toán qua Sàn RoomMatch</strong>
+                      <p style={{ margin: '2px 0 0' }}>
+                        Kỳ đầu Sàn thu hộ tiền thuê và tiền cọc. Từ tháng thứ hai, bạn chuyển trực tiếp cho chủ trọ.
+                      </p>
+                    </div>
+                  )}
+
+                  {platform && <EscrowInfo invoice={invoice} detail />}
+                  {platform && onConfirmPayment && <TenantEscrowActions invoice={invoice} onDone={onClose} />}
+                  {invoice.status === 'CANCELLED' ? <strong>Hóa đơn đã hủy. Vui lòng không chuyển tiền.</strong>
+                    : bankBlocked && invoice.status !== 'PAID' ? <strong>Tạm dừng thanh toán. Vui lòng liên hệ Sàn để đối soát tài khoản nhận tiền.</strong>
+                    : invoice.status !== 'PAID' ? (
+                    <div className="invoice-bank-card">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, fontSize: '0.86rem', color: 'var(--text-heading)' }}>
+                        <Landmark size={15} /> Thông tin chuyển khoản
+                      </div>
+
+                      {bank && account && holder ? (
+                        <>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.28rem', fontSize: '0.8rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                              <span style={{ color: 'var(--text-muted)' }}>Ngân hàng:</span>
+                              <strong style={{ textAlign: 'right' }}>{bankNamesMap[bank.toLowerCase()] || bank}</strong>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                              <span style={{ color: 'var(--text-muted)' }}>Số tài khoản:</span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                <strong style={{ letterSpacing: '0.5px', color: 'var(--primary)' }}>{account}</strong>
+                                <button type="button" className="invoice-copy-btn" onClick={() => handleCopy(account, 'account')}>
+                                  {copiedField === 'account' ? <Check size={11} /> : <Copy size={11} />}
+                                  {copiedField === 'account' ? 'Đã chép' : 'Chép'}
+                                </button>
+                              </span>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                              <span style={{ color: 'var(--text-muted)' }}>Chủ tài khoản:</span>
+                              <strong style={{ textAlign: 'right' }}>{holder}</strong>
+                            </div>
+                            <div style={{
+                              display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px',
+                              marginTop: '0.15rem', padding: '0.35rem 0.55rem',
+                              backgroundColor: 'var(--bg-card)', borderRadius: '7px',
+                              border: '1px solid var(--border-color)', fontSize: '0.78rem'
+                            }}>
+                              <span style={{ color: 'var(--text-muted)' }}>
+                                Nội dung CK: <strong style={{ color: 'var(--text-heading)' }}>{memo}</strong>
+                              </span>
+                              <button type="button" className="invoice-copy-btn" onClick={() => handleCopy(memo, 'memo')}>
+                                {copiedField === 'memo' ? <Check size={11} /> : <Copy size={11} />}
+                                {copiedField === 'memo' ? 'Đã chép' : 'Chép'}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="invoice-qr-box">
+                            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                              Quét mã VietQR để thanh toán nhanh
+                            </span>
+                            <img
+                              src={`https://img.vietqr.io/image/${encodeURIComponent(bank.toLowerCase())}-${encodeURIComponent(account)}-compact.png?amount=${invoice.totalAmount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(holder || '')}`}
+                              alt="VietQR Code"
+                              style={{ width: '138px', height: '138px', objectFit: 'contain', borderRadius: '7px', border: '1px solid var(--border-color)', backgroundColor: 'white', padding: '5px' }}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <p style={{ margin: 0, color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '0.88rem' }}>
+                          Chưa có đủ thông tin ngân hàng. Vui lòng liên hệ {platform ? 'RoomMatch' : 'chủ trọ'}.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div style={{
+                      padding: '1.5rem 1.25rem', borderRadius: '12px',
+                      backgroundColor: '#d1fae5', color: '#065f46', textAlign: 'center',
+                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem'
+                    }}>
+                      <CheckCircle size={36} />
+                      <strong style={{ fontSize: '1rem' }}>Hóa đơn đã thanh toán thành công</strong>
+                      <span style={{ fontSize: '0.86rem' }}>
+                        Thời gian: {invoice.paidAt ? new Date(invoice.paidAt).toLocaleString('vi-VN') : '—'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Hành động / Trạng thái cuối cột phải */}
+                <div style={{ marginTop: '0.25rem' }}>
+                  {onConfirmPayment && !bankBlocked && (invoice.status === 'UNPAID' || invoice.status === 'OVERDUE') && (
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{
+                        width: '100%', padding: '0.6rem', fontSize: '0.88rem',
+                        backgroundColor: '#10b981', color: 'white',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
+                        borderRadius: '9px', fontWeight: 600, border: 'none', cursor: 'pointer'
+                      }}
+                      onClick={() => { onConfirmPayment(invoice.id); onClose(); }}
+                    >
+                      <CheckCircle size={16} /> Tôi đã chuyển khoản
+                    </button>
+                  )}
+
+                  {invoice.status === 'PENDING_CONFIRM' && (
+                    <div style={{
+                      padding: '0.6rem 0.8rem', borderRadius: '9px',
+                      backgroundColor: '#dbeafe', color: '#1e40af', textAlign: 'center',
+                      fontWeight: 500, fontSize: '0.8rem', lineHeight: 1.4
+                    }}>
+                      ⏳ Đã báo chuyển khoản lúc {invoice.tenantConfirmedAt ? new Date(invoice.tenantConfirmedAt).toLocaleString('vi-VN') : '—'}. Đang chờ {platform ? 'Sàn' : 'chủ trọ'} xác nhận...
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '2rem' }}>
+              Không tìm thấy dữ liệu hóa đơn
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 };
 
-function InvoiceCharges({ invoice }: { invoice: {
-  roomFee?: number; electricityFee?: number; electricityIndex?: number;
-  waterFee?: number; waterIndex?: number; internetFee?: number;
-  serviceFee?: number; depositFee?: number; additionalFee?: number; totalAmount: number;
-} }) {
-  const [query, setQuery] = useState('');
-  const [group, setGroup] = useState('');
-  const charges = [
-    { label: 'Tiền phòng', amount: invoice.roomFee, group: 'rent' },
-    { label: 'Tiền điện' + (invoice.electricityIndex ? ' (Tiêu thụ: ' + invoice.electricityIndex + ' kWh)' : ''), amount: invoice.electricityFee, group: 'service' },
-    { label: 'Tiền nước' + (invoice.waterIndex ? ' (Tiêu thụ: ' + invoice.waterIndex + ' Khối)' : ''), amount: invoice.waterFee, group: 'service' },
-    { label: 'Tiền Internet', amount: invoice.internetFee, group: 'service' },
-    { label: 'Tiền dịch vụ / rác', amount: invoice.serviceFee, group: 'service' },
+function InvoiceCharges({ invoice }: {
+  invoice: {
+    roomFee?: number;
+    electricityFee?: number;
+    electricityIndex?: number;
+    waterFee?: number;
+    waterIndex?: number;
+    internetFee?: number;
+    serviceFee?: number;
+    depositFee?: number;
+    additionalFee?: number;
+    viewingDepositCredit?: number;
+    tenantCashbackAmount?: number;
+    totalAmount: number;
+  };
+}) {
+  const charges: { label: string; amount: number; isCredit?: boolean }[] = [
+    { label: 'Tiền phòng', amount: invoice.roomFee || 0 },
+    { label: 'Tiền điện' + (invoice.electricityIndex ? ` (${invoice.electricityIndex} kWh)` : ''), amount: invoice.electricityFee || 0 },
+    { label: 'Tiền nước' + (invoice.waterIndex ? ` (${invoice.waterIndex} m³)` : ''), amount: invoice.waterFee || 0 },
+    { label: 'Tiền Internet', amount: invoice.internetFee || 0 },
+    { label: 'Tiền dịch vụ / rác', amount: invoice.serviceFee || 0 },
   ];
-  if (invoice.depositFee && invoice.depositFee > 0) charges.push({ label: 'Tiền cọc hợp đồng', amount: invoice.depositFee, group: 'other' });
-  if (invoice.additionalFee && invoice.additionalFee > 0) charges.push({ label: 'Tiền phát sinh', amount: invoice.additionalFee, group: 'other' });
-  const filtered = charges.filter(row => (!group || row.group === group) && row.label.toLowerCase().includes(query.trim().toLowerCase()));
-  const pagination = useTablePage(filtered, 5);
-  return <section aria-label="Chi tiết các khoản thu">
-    <TableSearch query={query} onQuery={value => { setQuery(value); pagination.setPage(1); }}
-      placeholder="Tìm khoản thu..." filter={group} onFilter={value => { setGroup(value); pagination.setPage(1); }}
-      options={{ rent: 'Tiền phòng', service: 'Dịch vụ', other: 'Khoản khác' }} label="Tất cả khoản thu" />
-    <div className="table-container" tabIndex={0} aria-label="Các khoản thu">
-      <table className="portal-table">
-        <thead><tr><th>Khoản thu</th><th style={{ textAlign: 'right' }}>Thành tiền</th></tr></thead>
-        <tbody>{pagination.rows.map(row => <tr key={row.label}><td>{row.label}</td>
-          <td style={{ textAlign: 'right' }}>{row.amount?.toLocaleString('vi-VN')} đ</td></tr>)}
-          {!filtered.length && <tr><td colSpan={2}>Không có khoản thu phù hợp.</td></tr>}
+
+  // The API's depositFee is already reduced by the viewing credit.
+  const deposit = (invoice.depositFee ?? 0) + (invoice.viewingDepositCredit ?? 0);
+  if (deposit > 0) {
+    charges.push({ label: 'Tiền cọc hợp đồng', amount: deposit });
+  }
+  if (invoice.additionalFee && invoice.additionalFee > 0) {
+    charges.push({ label: 'Tiền phát sinh', amount: invoice.additionalFee });
+  }
+  if (invoice.viewingDepositCredit && invoice.viewingDepositCredit > 0) {
+    charges.push({ label: 'Khấu trừ cọc xem phòng', amount: -invoice.viewingDepositCredit, isCredit: true });
+  }
+  if (invoice.tenantCashbackAmount && invoice.tenantCashbackAmount > 0) {
+    charges.push({ label: '🎁 Quà dọn phòng RoomMatch', amount: -invoice.tenantCashbackAmount, isCredit: true });
+  }
+
+  return (
+    <section aria-label="Chi tiết các khoản thu" className="invoice-charges-card">
+      <table className="invoice-charges-table">
+        <thead>
+          <tr>
+            <th>Khoản thu</th>
+            <th style={{ textAlign: 'right' }}>Thành tiền</th>
+          </tr>
+        </thead>
+        <tbody>
+          {charges.map((row) => (
+            <tr key={row.label}>
+              <td style={{ color: row.isCredit ? 'var(--primary)' : undefined, fontWeight: row.isCredit ? 500 : undefined }}>
+                {row.label}
+              </td>
+              <td style={{
+                textAlign: 'right',
+                fontWeight: row.amount !== 0 ? 600 : 400,
+                color: row.isCredit ? 'var(--primary)' : row.amount === 0 ? 'var(--text-muted)' : 'var(--text-heading)'
+              }}>
+                {row.amount < 0 ? `−${Math.abs(row.amount).toLocaleString('vi-VN')} đ` : `${row.amount.toLocaleString('vi-VN')} đ`}
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
-    </div>
-    <div className="invoice-table-total"><strong>Tổng hóa đơn</strong><strong>{invoice.totalAmount?.toLocaleString('vi-VN')} đ</strong></div>
-    <TablePager page={pagination.page} pages={pagination.pages} onChange={pagination.setPage} />
-  </section>;
+      <div className="invoice-charges-total">
+        <strong>Tổng cần thanh toán</strong>
+        <strong>{invoice.totalAmount?.toLocaleString('vi-VN')} đ</strong>
+      </div>
+    </section>
+  );
 }

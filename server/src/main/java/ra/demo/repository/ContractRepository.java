@@ -18,7 +18,10 @@ public interface ContractRepository extends JpaRepository<Contract, Long> {
     Page<Contract> findByLandlordId(Long landlordId, Pageable pageable);
     Page<Contract> findByTenantId(Long tenantId, Pageable pageable);
     List<Contract> findByRoomIdAndStatus(Long roomId, ContractStatus status);
+    boolean existsByRoomIdAndCreatedAtBetween(Long roomId, java.time.LocalDateTime from, java.time.LocalDateTime to);
     List<Contract> findByTenantIdAndRoomId(Long tenantId, Long roomId);
     List<Contract> findByStatus(ContractStatus status);
     boolean existsByLandlordIdAndStatus(Long landlordId, ContractStatus status);
+    boolean existsByTenantIdAndRoomIdAndStatus(Long tenantId, Long roomId, ContractStatus status);
+    boolean existsByTenantIdAndLandlordIdAndStatus(Long tenantId, Long landlordId, ContractStatus status);
 }

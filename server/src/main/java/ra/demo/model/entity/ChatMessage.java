@@ -30,6 +30,9 @@ public class ChatMessage {
     @Column(columnDefinition = "TEXT")
     private String content;
 
+    @Column(name = "contact_filtered")
+    private Boolean contactFiltered;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private MessageType type;

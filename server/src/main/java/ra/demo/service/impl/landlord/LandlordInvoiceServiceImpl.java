@@ -42,6 +42,7 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
         }
 
         ra.demo.service.common.PaymentTerms.requireBank(contract.getLandlord());
+        identities.requireRecipient(contract.getLandlord());
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw new CustomException("Chỉ có thể tạo hóa đơn cho hợp đồng đang hiệu lực", 400);
         }
@@ -98,7 +99,7 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
     @Override
     @Transactional(readOnly = true)
     public Page<InvoiceResponse> getLandlordInvoices(Long landlordId, Integer month, Integer year, InvoiceStatus status, Pageable pageable) {
-        return invoiceRepository.findByFilters(landlordId, month, year, status, pageable).map(this::mapToResponse);
+        return mapper.mapPage(invoiceRepository.findByFilters(landlordId, month, year, status, pageable));
     }
 
     @Override
@@ -270,7 +271,8 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
                     double amt = inv.getTotalAmount() != null ? inv.getTotalAmount() : 0.0;
                     boolean platform = "PLATFORM".equals(inv.getPaymentRecipient());
                     if (platform) amt = inv.getLandlordPayoutAmount();
-                    if (inv.getStatus() == InvoiceStatus.PAID && (!platform || "DISBURSED".equals(inv.getPayoutStatus()))) {
+                    if (inv.getStatus() == InvoiceStatus.CANCELLED) continue;
+                    if (inv.getStatus() == InvoiceStatus.PAID && (!platform || inv.getPayoutStatus().paidToLandlord())) {
                         paid += amt;
                     } else if (inv.getStatus() == InvoiceStatus.OVERDUE) {
                         overdue += amt;
@@ -306,6 +308,7 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
     }
 
     private final ra.demo.service.common.InvoiceMapper mapper;
+    private final ra.demo.service.common.IdentityService identities;
 
     private InvoiceResponse mapToResponse(Invoice invoice) {
         return mapper.map(invoice);

@@ -27,4 +27,20 @@ public class CompanyContact {
 
     @Setter @NotBlank @Size(max = 255)
     private String operatingHours = "";
+
+    @Setter @Size(max = 100)
+    @Column(name = "bank_name", length = 100)
+    private String bankName = "Vietcombank";
+
+    @Setter @Size(max = 20)
+    @Column(name = "bank_id", length = 20)
+    private String bankId = "vcb";
+
+    @Setter @Size(max = 50)
+    @Column(name = "bank_account_number", length = 50)
+    private String bankAccountNumber = "";
+
+    @Setter @Size(max = 120)
+    @Column(name = "bank_account_name", length = 120)
+    private String bankAccountName = "";
 }

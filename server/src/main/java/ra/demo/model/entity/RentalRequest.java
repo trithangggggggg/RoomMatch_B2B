@@ -6,6 +6,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 import ra.demo.model.enums.RequestStatus;
+import ra.demo.model.enums.ViewingFeedback;
 
 
 @Entity
@@ -21,6 +22,8 @@ public class RentalRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private Double depositAmount;
+    private LocalDateTime depositConfirmedAt;
+    private LocalDateTime landlordCancelledAt;
     @Column(columnDefinition = "TEXT") private String paymentProofUrl;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -36,6 +39,13 @@ public class RentalRequest {
 
     @Column(name = "preferred_viewing_time", length = 100)
     private String preferredViewingTime;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "post_viewing_feedback", length = 40)
+    private ViewingFeedback postViewingFeedback;
+
+    @Column(name = "feedback_reminded_at")
+    private LocalDateTime feedbackRemindedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

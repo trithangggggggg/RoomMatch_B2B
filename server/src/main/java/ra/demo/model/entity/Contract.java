@@ -5,6 +5,7 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import ra.demo.model.enums.ContractStatus;
+import ra.demo.model.enums.DepositCustodyStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -45,8 +46,57 @@ public class Contract {
     @Column(name = "deposit_amount", nullable = false)
     private Double depositAmount;
 
+    @Builder.Default
+    @Column(name = "held_deposit_amount")
+    private Double heldDepositAmount = 0.0;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "deposit_custody_status", length = 32)
+    private DepositCustodyStatus depositCustodyStatus = DepositCustodyStatus.NOT_HELD;
+
+    @Builder.Default
+    @Column(name = "settlement_deduction_amount")
+    private Double settlementDeductionAmount = 0.0;
+
+    @Builder.Default
+    @Column(name = "settlement_refund_amount")
+    private Double settlementRefundAmount = 0.0;
+
+    @Column(name = "settlement_reason", length = 1000)
+    private String settlementReason;
+
+    @Column(name = "settlement_tenant_note", length = 1000)
+    private String settlementTenantNote;
+
+    @Column(name = "settlement_proposed_at")
+    private LocalDateTime settlementProposedAt;
+
+    @Column(name = "deposit_released_at")
+    private LocalDateTime depositReleasedAt;
+
     @Column(name = "monthly_rent", nullable = false)
     private Double monthlyRent;
+
+    // Freeze the fee schedule offered to the owner, including for pre-rollout drafts.
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean commercialFeesEnabled;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(length = 64)
+    private String draftingIpHash;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(length = 64)
+    private String draftingDeviceHash;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(length = 64)
+    private String draftingOverlap;
+
+    public void clearDraftSignals() {
+        draftingIpHash = null;
+        draftingDeviceHash = null;
+        draftingOverlap = null;
+    }
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

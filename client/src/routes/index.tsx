@@ -10,6 +10,7 @@ import { Home } from '../pages/Home';
 // Lazy-loaded pages (code splitting)
 const Rooms = lazy(() => import('../pages/Rooms').then((m) => ({ default: m.Rooms })));
 const RoomDetails = lazy(() => import('../pages/RoomDetails').then((m) => ({ default: m.RoomDetails })));
+const LeakageAlerts = lazy(() => import('../pages/LeakageAlerts'));
 
 // Auth pages
 const Login = lazy(() => import('../pages/auth/Login').then((m) => ({ default: m.Login })));
@@ -44,6 +45,7 @@ const LandlordInvoices = lazy(() => import('../pages/landlord/LandlordInvoices')
 // Admin pages
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const AdminUsers = lazy(() => import('../pages/admin/AdminUsers').then((m) => ({ default: m.AdminUsers })));
+const AdminBlacklist = lazy(() => import('../pages/admin/AdminBlacklist').then(m => ({ default: m.AdminBlacklist })));
 const AdminRooms = lazy(() => import('../pages/admin/AdminRooms').then((m) => ({ default: m.AdminRooms })));
 const AdminReports = lazy(() => import('../pages/admin/AdminReports').then((m) => ({ default: m.AdminReports })));
 const AdminAmenities = lazy(() => import('../pages/admin/AdminAmenities').then((m) => ({ default: m.AdminAmenities })));
@@ -106,6 +108,7 @@ export const AppRoutes = () => {
           <Route path="rooms/new" element={<LandlordAddRoom />} />
           <Route path="rooms/edit/:id" element={<LandlordEditRoom />} />
           <Route path="requests" element={<LandlordRequests />} />
+          <Route path="leakage-alerts" element={<LeakageAlerts />} />
           <Route path="contracts" element={<LandlordContracts />} />
           <Route path="tenants" element={<LandlordTenants />} />
           <Route path="invoices" element={<LandlordInvoices />} />
@@ -118,12 +121,14 @@ export const AppRoutes = () => {
         <Route path="/admin" element={<PortalLayout allowedRoles={['ADMIN']} />}>
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="users" element={<AdminUsers />} />
+          <Route path="blacklist" element={<AdminBlacklist />} />
           <Route path="rooms" element={<AdminRooms />} />
           <Route path="reports" element={<AdminReports />} />
           <Route path="ekyc" element={<AdminEkycReview />} />
           <Route path="amenities" element={<AdminAmenities />} />
           <Route path="reviews" element={<AdminReviews />} />
           <Route path="rental-requests" element={<AdminRentalRequests />} />
+          <Route path="leakage-alerts" element={<LeakageAlerts />} />
           <Route path="contracts" element={<AdminContracts />} />
           <Route path="homepage" element={<AdminHomepageCms />} />
           <Route path="concierge" element={<AdminConciergeRequests />} />

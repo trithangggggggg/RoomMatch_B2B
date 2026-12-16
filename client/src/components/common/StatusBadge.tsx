@@ -59,8 +59,12 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
         return { class: 'badge-displaying', label: 'Đang hiển thị' };
       case 'RENTED':
         return { class: 'badge-rented', label: 'Đã cho thuê' };
+      case 'TEMPORARILY_HIDDEN':
+        return { class: 'badge-hidden', label: 'Đang tạm ẩn' };
       case 'HIDDEN':
         return { class: 'badge-hidden', label: 'Đã ẩn' };
+      case 'INACTIVE':
+        return { class: 'badge-hidden', label: 'Ngừng hoạt động' };
 
       // User Statuses
       case 'LOCKED':

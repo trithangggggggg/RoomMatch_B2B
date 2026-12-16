@@ -73,6 +73,13 @@ export const Profile: React.FC = () => {
     try {
       const res = await api.get('/users/profile');
       setEkycStatus(res.data.ekycStatus || 'UNVERIFIED');
+      if (res.data.fullName) setFullName(res.data.fullName);
+      if (res.data.phoneNumber) setPhoneNumber(res.data.phoneNumber);
+      if (res.data.dob) setDob(res.data.dob);
+      if (res.data.hktt) setHktt(res.data.hktt);
+      if (res.data.idCardNumber) setIdCardNumber(res.data.idCardNumber);
+      if (res.data.idCardDate) setIdCardDate(res.data.idCardDate);
+      if (res.data.idCardPlace) setIdCardPlace(res.data.idCardPlace);
       if (res.data.bankName) setBankName(res.data.bankName);
       if (res.data.bankAccountNumber) setBankAccountNumber(res.data.bankAccountNumber);
       if (res.data.bankAccountName) setBankAccountName(res.data.bankAccountName);
@@ -82,7 +89,7 @@ export const Profile: React.FC = () => {
   };
 
   useEffect(() => {
-    if (user?.role === 'LANDLORD') {
+    if (user) {
       fetchProfile();
     }
   }, []);
@@ -266,6 +273,11 @@ export const Profile: React.FC = () => {
 
   const handleEkycSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const card = idCardNumber.replace(/[\s.-]/g, '');
+    if (!/^\d{9}(\d{3})?$/.test(card)) {
+      showToast('Vui lòng nhập CMND 9 số hoặc CCCD 12 số.', 'warning');
+      return;
+    }
     if (!frontImage || !backImage) {
       showToast('Vui lòng chọn đầy đủ 2 mặt của Căn cước công dân.', 'warning');
       return;
@@ -276,6 +288,7 @@ export const Profile: React.FC = () => {
       const formData = new FormData();
       formData.append('idCardFront', frontImage);
       formData.append('idCardBack', backImage);
+      formData.append('idCardNumber', card);
 
       const res = await api.post('/users/ekyc/submit', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -418,6 +431,10 @@ export const Profile: React.FC = () => {
                                   <div style="font-size: 0.85rem; color: var(--text-muted);">Ngay khi Admin xác nhận thông tin CCCD hợp lệ, bạn sẽ được đăng bài cho thuê và ký hợp đồng điện tử.</div>
                                 </div>
                               </div>
+                            </div>
+
+                            <div style="background-color: var(--primary-light); padding: 0.75rem 0.9rem; border-radius: 8px; margin-bottom: 0.75rem; font-size: 0.84rem;">
+                              Sàn thu phí <strong>một lần trên tiền phòng kỳ đầu</strong> khi khách ký hợp đồng. Mức phí theo kỳ hạn được hiển thị khi tạo dự thảo. Từ tháng thứ hai, khách thanh toán trực tiếp cho chủ trọ và Sàn miễn phí dịch vụ.
                             </div>
 
                             <p style="font-size: 0.85rem; color: var(--text-muted);">Bắt đầu bằng việc gửi ảnh CCCD xác minh (eKYC) ngay bên dưới.</p>
@@ -577,7 +594,7 @@ export const Profile: React.FC = () => {
                         className="input-control"
                         value={idCardNumber}
                         onChange={(e) => setIdCardNumber(e.target.value)}
-                        disabled={infoLoading}
+                        disabled={infoLoading || ekycStatus === 'PENDING' || (ekycStatus === 'VERIFIED' && !!user?.idCardNumber)}
                       />
                     </div>
                     <div className="form-group">
@@ -882,6 +899,11 @@ export const Profile: React.FC = () => {
 
               {(ekycStatus === 'UNVERIFIED' || ekycStatus === 'REJECTED') && (
                 <form onSubmit={handleEkycSubmit}>
+                  <div className="form-group">
+                    <label htmlFor="ekyc-card">Số CCCD / CMND trên ảnh</label>
+                    <input className="input-control" id="ekyc-card" value={idCardNumber} inputMode="numeric"
+                      required maxLength={20} autoComplete="off" onChange={e => setIdCardNumber(e.target.value)} />
+                  </div>
                   {ekycStatus === 'REJECTED' && (
                     <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem', display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
                       <AlertTriangle color="var(--error-color, #ef4444)" size={20} style={{ flexShrink: 0, marginTop: '2px' }} />

@@ -23,6 +23,12 @@ public class LandlordRentalRequestController {
     @Autowired
     private LandlordRentalRequestService landlordRentalRequestService;
 
+    @PutMapping("/{id}/cancel-paid-viewing")
+    @PreAuthorize("hasRole('LANDLORD')")
+    public void cancelPaidViewing(Principal actor, @PathVariable Long id) {
+        landlordRentalRequestService.cancelPaidViewing(actor.getName(), id);
+    }
+
     @GetMapping("/landlord")
     public ResponseEntity<?> getLandlordRequests(
             Principal principal,

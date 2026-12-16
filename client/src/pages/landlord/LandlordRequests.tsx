@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import api, { BACKEND_ORIGIN } from '../../apis/axiosClient';
 import { ViewingRequestDetailModal } from '../../components/modals/ViewingRequestDetailModal';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import Swal from 'sweetalert2';
 
 interface Request {
   id: number;
@@ -32,6 +33,7 @@ interface Request {
   preferredViewingTime?: string;
   status: string;
   rejectReason?: string;
+  landlordCancelledAt?: string;
   createdAt: string;
 }
 
@@ -85,6 +87,22 @@ export const LandlordRequests: React.FC = () => {
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
+
+  const cancelPaid = async (id: number) => {
+    const result = await Swal.fire({
+      title: 'Hủy lịch đã cọc LH' + id + '?', icon: 'warning',
+      text: 'Bạn sẽ bị trừ 5 điểm uy tín. Admin sẽ đối soát để hoàn cọc cho khách.',
+      showCancelButton: true, cancelButtonText: 'Giữ lịch', confirmButtonText: 'Hủy lịch', focusCancel: true,
+    });
+    if (!result.isConfirmed) return;
+    setActionLoading(true);
+    try {
+      await api.put('/rental-requests/' + id + '/cancel-paid-viewing');
+      showToast('Đã hủy lịch và thông báo cho Admin hoàn cọc.', 'success');
+    } catch (e: any) {
+      showToast(e.response?.data?.message || 'Không thể hủy lịch.', 'error');
+    } finally { setActionLoading(false); }
+  };
 
   const handleAccept = async (id: number) => {
     try {
@@ -189,60 +207,69 @@ export const LandlordRequests: React.FC = () => {
             <table className="portal-table">
               <thead>
                 <tr>
-                  <th>Khách thuê</th>
-                  <th>Phòng trọ liên quan</th>
-                  <th>Lịch hẹn xem phòng</th>
-                  <th>Lời nhắn gửi</th>
+                  <th>Mã & Khách thuê</th>
+                  <th>Phòng trọ</th>
+                  <th>Lịch hẹn & Cọc</th>
+                  <th>Lời nhắn</th>
                   <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th style={{ textAlign: 'right' }}>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {displayedRequests.map(req => (
+                {displayedRequests.map(req => {
+                  const fmtTime = (t?: string) => {
+                    if (!t) return 'Không yêu cầu';
+                    const d = new Date(t);
+                    return Number.isNaN(d.getTime()) ? t : d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+                  };
+                  return (
                   <tr key={req.id}>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                         {req.tenant.avatar ? (
                           <img 
                             src={req.tenant.avatar.startsWith('http') ? req.tenant.avatar : `${BACKEND_ORIGIN}${req.tenant.avatar}`} 
                             alt={req.tenant.fullName} 
-                            style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover' }} 
+                            style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} 
                           />
                         ) : (
-                          <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: 'var(--primary)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '0.9rem' }}>
+                          <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: 'var(--primary)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '0.9rem', flexShrink: 0 }}>
                             {req.tenant.fullName.charAt(0).toUpperCase()}
                           </div>
                         )}
                         <div>
-                          <span style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{req.tenant.fullName}</span>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{req.tenant.email}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{req.tenant.phoneNumber}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary)', background: 'var(--primary-light)', padding: '1px 6px', borderRadius: '6px' }}>LH{req.id}</span>
+                            <span style={{ fontWeight: 650, color: 'var(--text-heading)' }}>{req.tenant.fullName}</span>
+                          </div>
+                          <div className="table-subtext">📞 {req.tenant.phoneNumber || '—'} · {req.tenant.email}</div>
                         </div>
                       </div>
                     </td>
                     <td>
-                      <Link to={`/rooms/${req.room.id}`} style={{ fontWeight: 600, color: 'var(--text-heading)', textDecoration: 'none' }}>
+                      <Link to={`/rooms/${req.room.id}`} style={{ fontWeight: 650, color: 'var(--text-heading)', textDecoration: 'none' }}>
                         {req.room.roomName}
                       </Link>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 700 }}>
+                      <div className="table-subtext" style={{ color: 'var(--primary)', fontWeight: 700 }}>
                         {req.room.price.toLocaleString('vi-VN')} đ/tháng
                       </div>
                     </td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <Calendar size={14} style={{ color: 'var(--text-muted)' }} />
-                        <span style={{ fontSize: '0.85rem' }}>{req.preferredViewingTime || 'Không yêu cầu'}</span>
+                    <td className="table-cell-nowrap">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600, color: 'var(--text-heading)' }}>
+                        <Calendar size={14} style={{ color: 'var(--primary)' }} />
+                        <span>{fmtTime(req.preferredViewingTime)}</span>
                       </div>
+                      <div className="table-subtext">Cọc xem phòng: 50.000 đ</div>
                     </td>
-                    <td style={{ maxWidth: '200px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                      {req.message || '_'}
+                    <td style={{ maxWidth: '220px', fontSize: '0.83rem', color: 'var(--text-muted)' }}>
+                      {req.message || '—'}
                     </td>
-                    <td>
+                    <td className="table-cell-nowrap">
                       <StatusBadge status={req.status} type="request" />
                     </td>
-                    <td>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', alignItems: 'flex-end' }}>
+                        <div className="table-action-group" style={{ justifyContent: 'flex-end' }}>
                           <button 
                             className="btn btn-outline btn-sm"
                             style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
@@ -263,6 +290,9 @@ export const LandlordRequests: React.FC = () => {
                             </button>
                           )}
 
+                          {req.status === 'DEPOSIT_CONFIRMED' && (req.landlordCancelledAt
+                            ? <small>Đã hủy, chờ hoàn cọc</small>
+                            : <button className="btn btn-outline btn-sm" disabled={actionLoading} onClick={() => cancelPaid(req.id)}>Hủy lịch đã cọc</button>)}
                           {req.status === 'PENDING' ? (
                             <>
                               <button 
@@ -282,8 +312,8 @@ export const LandlordRequests: React.FC = () => {
                                 <X size={14} /> Từ chối
                               </button>
                             </>
-                          ) : (
-                            <button 
+                          ) : ['CANCELLED','REJECTED'].includes(req.status) && (
+                            <button
                               className="btn btn-danger btn-sm"
                               style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
                               onClick={() => handleOpenDeleteModal(req.id)}
@@ -296,7 +326,8 @@ export const LandlordRequests: React.FC = () => {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -328,11 +359,13 @@ export const LandlordRequests: React.FC = () => {
 
       {/* Reject Reason Modal */}
       {rejectModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content">
+        <div className="modal-overlay" onClick={() => !actionLoading && setRejectModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 style={{ margin: 0 }}>Từ chối yêu cầu thuê phòng</h3>
-              <button onClick={() => setRejectModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.25rem' }}>✕</button>
+              <button type="button" className="close-btn" aria-label="Đóng" disabled={actionLoading} onClick={() => setRejectModalOpen(false)}>
+                <X size={16} />
+              </button>
             </div>
             
             <form onSubmit={handleRejectSubmit}>
@@ -367,11 +400,13 @@ export const LandlordRequests: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {deleteModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content">
+        <div className="modal-overlay" onClick={() => !actionLoading && setDeleteModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 style={{ margin: 0, color: 'var(--danger)' }}>Xóa lịch sử hẹn</h3>
-              <button onClick={() => setDeleteModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.25rem' }}>✕</button>
+              <button type="button" className="close-btn" aria-label="Đóng" disabled={actionLoading} onClick={() => setDeleteModalOpen(false)}>
+                <X size={16} />
+              </button>
             </div>
             
             <div className="modal-body">

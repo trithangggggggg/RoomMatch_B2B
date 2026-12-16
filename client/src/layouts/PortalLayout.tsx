@@ -2,7 +2,7 @@ import { adminGroups } from './adminNavigation';
 import React, { useEffect, useState } from 'react';
 import { Navigate, Outlet, NavLink } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
-import { LayoutDashboard, Heart, Calendar, User, Home, Users, Menu, PanelLeftClose, PanelLeftOpen, ChevronsLeft, ChevronsRight, FileText, Receipt, HelpCircle } from 'lucide-react';
+import { LayoutDashboard, Heart, Calendar, User, Home, Users, Menu, PanelLeftClose, PanelLeftOpen, ChevronsLeft, ChevronsRight, FileText, Receipt, HelpCircle, ShieldAlert } from 'lucide-react';
 import { getTourStorageKey, OnboardingTour } from '../components/OnboardingTour';
 import './AdminLayout.css';
 
@@ -10,6 +10,7 @@ const landlordLinks = [
   { to: '/landlord/dashboard', icon: LayoutDashboard, label: 'Tổng quan' },
   { to: '/landlord/rooms', icon: Home, label: 'Quản lý phòng trọ' },
   { to: '/landlord/requests', icon: Calendar, label: 'Lịch hẹn / Thuê' },
+  { to: '/landlord/leakage-alerts', icon: ShieldAlert, label: 'Kháng nghị' },
   { to: '/landlord/contracts', icon: FileText, label: 'Quản lý hợp đồng' },
   { to: '/landlord/tenants', icon: Users, label: 'Quản lý khách thuê' },
   { to: '/landlord/invoices', icon: Receipt, label: 'Quản lý hóa đơn' },

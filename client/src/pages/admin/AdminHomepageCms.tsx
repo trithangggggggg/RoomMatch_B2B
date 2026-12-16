@@ -3,6 +3,7 @@ import { CmsPreview } from './CmsPreview';
 import { fieldError, useDraftWarning } from './cmsFields';
 import { ExternalLink, RotateCcw, Save } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
+import Swal from 'sweetalert2';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import api from '../../apis/axiosClient';
 import { DEFAULT_HOMEPAGE_CONFIG as defaults, useHomepageConfig, type HomepageConfig } from '../../apis/homepageConfig';
@@ -57,7 +58,7 @@ function Field({name, value, change}: {name:string; value:unknown; change:(value
       onDrop={e=>{const from=e.dataTransfer.getData('application/x-photo');if(from && name==='photos'){e.preventDefault();change(reorder(value,Number(from),i))}}}>
       <strong>{name==='photos'?'Ảnh':'Mục'} {i+1}</strong>
       <Order index={i} length={value.length} move={to=>change(reorder(value,i,to))}
-        remove={()=>value.length===1 ? alert('Cần giữ ít nhất một mục. Bạn có thể tắt hiển thị cả khối.') : change(value.filter((_,j)=>j!==i))}/>
+        remove={()=>{if(value.length===1){void Swal.fire({title:'Không thể xóa mục cuối',text:'Cần giữ ít nhất một mục. Bạn có thể tắt hiển thị cả khối.',icon:'info',confirmButtonText:'Đã hiểu',confirmButtonColor:'#087c28'});} else change(value.filter((_,j)=>j!==i));}}/>
       <Field name={name} value={item} change={v=>change(value.map((old,j)=>i===j?v:old))}/>
     </div>)}
     <button onClick={()=>change([...value,typeof value[0]==='string'?'':structuredClone(value[0])])}>+ Thêm mục</button>
@@ -151,7 +152,19 @@ export default function AdminHomepageCms() {
   return <div className="admin-content cms-editor">
     <header><div><h2>Quản lý Trang chủ</h2><span role="status">{invalid.includes(true)?'Kiểm tra các mục có lỗi':dirty?'Có thay đổi chưa lưu':'Đã đồng bộ'}</span></div>
       <button onClick={()=>compact ? dialog.current?.showModal() : preview()} title={compact?"Xem bản nháp":"Mở bản nháp trong tab mới"}><ExternalLink size={16}/> Xem trước</button>
-      <button onClick={()=>{if(confirm('Thay bản nháp bằng nội dung mặc định?'))setDraft(defaults);}}><RotateCcw size={16}/> Khôi phục mặc định</button>
+      <button onClick={async()=>{
+        const res = await Swal.fire({
+          title: 'Khôi phục mặc định?',
+          text: 'Thay bản nháp hiện tại bằng nội dung trang chủ mặc định?',
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: 'Khôi phục',
+          cancelButtonText: 'Hủy',
+          confirmButtonColor: '#087c28',
+          cancelButtonColor: '#64748b',
+        });
+        if(res.isConfirmed) setDraft(defaults);
+      }}><RotateCcw size={16}/> Khôi phục mặc định</button>
       <button className="accent" disabled={!dirty||invalid.includes(true)||save.isPending} onClick={()=>save.mutate()}><Save size={16}/>{save.isPending?'Đang lưu…':'Lưu thay đổi'}</button>
     </header>
     <nav>{tabs.map(([title],i)=><button key={title} aria-pressed={tab===i} onClick={()=>{formPane.current?.scrollTo(0,0);setTab(i);setBlock(tabs[i][1][0])}}>{title}{invalid[i] && ' • Lỗi'}</button>)}</nav>

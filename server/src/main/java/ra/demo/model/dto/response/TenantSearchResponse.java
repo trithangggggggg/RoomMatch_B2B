@@ -12,7 +12,5 @@ public class TenantSearchResponse {
     private String dob;
     private String hktt;
     private String cmnd;
-    private String cmndDate;
-    private String cmndPlace;
     private String ekycStatus;
 }

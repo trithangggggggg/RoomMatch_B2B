@@ -45,6 +45,12 @@ export function invalidateAfterWrite(url: string) {
   }
   if (resource === 'amenities') invalidate(queryKeys.amenities);
   if (resource === 'users') portal('users');
+  if (resource === 'blacklist' || resource === 'users') portal('blacklist');
+  if (['invoices','reviews','rental-requests','users'].includes(resource) || path.includes('/leakage-alerts/')) {
+    portal('reputation');
+    portal('users');
+    invalidate(['rooms']);
+  }
   if (resource === 'reviews') {
     const roomId = path.match(/^\/reviews\/room\/(\d+)$/)?.[1];
     if (roomId) {
@@ -65,7 +71,7 @@ export function invalidateAfterWrite(url: string) {
     portal('contracts');
     portal('requests');
   }
-  if (['rooms', 'contracts', 'rental-requests', 'reports', 'amenities', 'users'].includes(resource)) {
+  if (['rooms', 'contracts', 'rental-requests', 'reports', 'amenities', 'users', 'invoices'].includes(resource)) {
     invalidate(['rooms']);
     portal('rooms');
     invalidate(queryKeys.favorites);

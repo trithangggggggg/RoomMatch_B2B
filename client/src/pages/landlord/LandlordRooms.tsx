@@ -1,11 +1,12 @@
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
-import { uploadRoomFile } from '../../apis/roomMedia';
+import { uploadRoomFile, roomMediaUrl, isRoomVideo, roomPoster } from '../../apis/roomMedia';
 import { RoomMediaPicker } from '../../components/RoomMediaPicker';
 import { LandlordVerificationNotice } from '../../components/LandlordVerificationNotice';
+import { useReputation } from '../../components/Reputation';
 import React, { useState, useLayoutEffect, useRef } from 'react';
 import { useAuth } from '../../store/AuthContext';
-import { Home, Eye, Edit, Trash2, Image, ToggleLeft, ToggleRight, Plus, Send, PowerOff, Search, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { Home, Eye, Edit, Trash2, Image, ToggleLeft, ToggleRight, Plus, Send, PowerOff, Search, ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../apis/axiosClient';
 import Swal from 'sweetalert2';
@@ -14,11 +15,13 @@ const ROOMS_PER_PAGE = 10;
 
 interface Room {
   id: number;
-  images?: { id: number }[];
+  images?: { id: number; imageUrl?: string; isCover?: boolean; mediaType?: string }[];
   roomName: string;
   address: string;
   area: number;
   price: number;
+  depositAmount?: number | null;
+  maxCapacity?: number | null;
   status: string;
   floorNumber?: number;
   roomNumber?: string;
@@ -26,6 +29,8 @@ interface Room {
 
 export const LandlordRooms: React.FC = () => {
   const { showToast, user } = useAuth();
+  const { data: reputation } = useReputation();
+  const postingPaused = reputation != null && reputation.score < 40;
   const navigate = useNavigate();
   
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
@@ -202,6 +207,7 @@ export const LandlordRooms: React.FC = () => {
   return (
     <div className="rooms-management">
       <LandlordVerificationNotice status={user?.ekycStatus} />
+      {postingPaused && <p role="status">Điểm uy tín dưới 40. Tạm dừng đăng tin mới để Admin rà soát.</p>}
 
       <div className="portal-title-row">
         <h2>Quản lý phòng trọ</h2>
@@ -209,7 +215,7 @@ export const LandlordRooms: React.FC = () => {
           <button className="btn btn-outline" onClick={handleExportExcel}>
             <Download size={16} /> Xuất Excel
           </button>
-          <button onClick={handleCreateRoomClick} className="btn btn-primary">
+          <button onClick={handleCreateRoomClick} disabled={postingPaused} className="btn btn-primary">
             <Plus size={16} /> Đăng phòng trọ mới
           </button>
         </div>
@@ -263,38 +269,62 @@ export const LandlordRooms: React.FC = () => {
             <table className="portal-table">
               <thead>
                 <tr>
-                  <th style={{ width: '60px', textAlign: 'center' }}>STT</th>
-                  <th>Tên phòng</th>
-                  <th>Diện tích</th>
-                  <th>Giá thuê</th>
+                  <th style={{ width: '50px', textAlign: 'center' }}>STT</th>
+                  <th>Phòng trọ</th>
+                  <th>Thông số</th>
+                  <th>Giá thuê & Cọc</th>
                   <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th style={{ textAlign: 'right' }}>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {!currentRooms.length && <tr><td colSpan={6}>Không tìm thấy phòng phù hợp.</td></tr>}
-                {currentRooms.map((room, index) => (
+                {!currentRooms.length && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Không tìm thấy phòng phù hợp.</td></tr>}
+                {currentRooms.map((room, index) => {
+                  const cover = room.images?.find(img => img.isCover) || room.images?.[0];
+                  const thumbSrc = cover?.imageUrl ? (isRoomVideo(cover.imageUrl) ? roomPoster(cover.imageUrl) : roomMediaUrl(cover.imageUrl)) : '';
+                  return (
                   <tr key={room.id} style={{ opacity: room.status === 'INACTIVE' ? 0.6 : 1 }}>
-                    <td style={{ textAlign: 'center', fontWeight: 500 }}>
+                    <td style={{ textAlign: 'center', fontWeight: 500, color: 'var(--text-muted)' }}>
                       {(currentPage - 1) * ROOMS_PER_PAGE + index + 1}
                     </td>
                     <td>
-                      <strong className="room-cell-title" title={room.roomName}>{room.roomName}</strong>
-                      <span className="room-cell-detail" title={room.address}>
-                        Phòng {room.roomNumber || '—'} · Tầng {room.floorNumber ?? '—'} · {room.address}
-                      </span>
+                      <div className="room-cell-wrap">
+                        {thumbSrc ? (
+                          <img src={thumbSrc} alt={room.roomName} className="room-cell-thumb" loading="lazy" />
+                        ) : (
+                          <div className="room-cell-thumb room-cell-thumb--placeholder">
+                            <Home size={16} />
+                          </div>
+                        )}
+                        <div className="room-cell-text">
+                          <strong className="room-cell-title" title={room.roomName}>{room.roomName}</strong>
+                          <span className="room-cell-detail" title={room.address}>
+                            Phòng {room.roomNumber || '—'} · Tầng {room.floorNumber ?? '—'} · {room.address}
+                          </span>
+                        </div>
+                      </div>
                     </td>
-                    <td>{room.area} m²</td>
-                    <td style={{ fontWeight: 700, color: 'var(--primary)' }}>
-                      {room.price.toLocaleString('vi-VN')} đ
+                    <td className="table-cell-nowrap">
+                      <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{room.area} m²</div>
+                      <div className="table-subtext">
+                        {room.maxCapacity ? `Tối đa ${room.maxCapacity} người` : 'Chưa rõ sức chứa'} · {room.images?.length || 0} ảnh
+                      </div>
                     </td>
-                    <td>
+                    <td className="table-cell-nowrap">
+                      <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                        {room.price.toLocaleString('vi-VN')} đ/tháng
+                      </div>
+                      <div className="table-subtext">
+                        Cọc: {room.depositAmount != null ? `${room.depositAmount.toLocaleString('vi-VN')} đ` : 'Chưa cập nhật'}
+                      </div>
+                    </td>
+                    <td className="table-cell-nowrap">
                       <span className={`card-badge ${getStatusBadgeClass(room.status)}`} style={{ position: 'relative' }}>
                         {getStatusLabel(room.status)}
                       </span>
                     </td>
-                    <td>
-                      <div className="room-actions">
+                    <td style={{ textAlign: 'right' }}>
+                      <div className="room-actions" style={{ justifyContent: 'flex-end' }}>
                         <Link to={`/rooms/${room.id}`} className="btn btn-outline btn-sm" title="Xem công khai">
                           <Eye size={14} />
                         </Link>
@@ -339,6 +369,9 @@ export const LandlordRooms: React.FC = () => {
 
                             {room.status === 'TEMPORARILY_HIDDEN' && (
                               <>
+                                <button onClick={() => handleChangeStatus(room.id, room.status, 'INACTIVE')} className="btn btn-outline btn-sm" title="Ngừng kinh doanh">
+                                  <PowerOff size={14} />
+                                </button>
                                 <button onClick={() => handleChangeStatus(room.id, room.status, 'DISPLAYING')} className="btn btn-outline btn-sm" style={{ color: 'var(--success)' }} title="Hiển thị lại tin đăng">
                                   <ToggleRight size={14} />
                                 </button>
@@ -352,7 +385,8 @@ export const LandlordRooms: React.FC = () => {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -384,11 +418,13 @@ export const LandlordRooms: React.FC = () => {
 
       {/* Image upload modal */}
       {uploadModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content">
+        <div className="modal-overlay" onClick={() => !uploadLoading && setUploadModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 style={{ margin: 0 }}>Thêm ảnh và video cho phòng</h3>
-              <button disabled={uploadLoading} onClick={() => setUploadModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.25rem' }}>✕</button>
+              <button type="button" className="close-btn" aria-label="Đóng" disabled={uploadLoading} onClick={() => setUploadModalOpen(false)}>
+                <X size={16} />
+              </button>
             </div>
             
             <form onSubmit={handleImageUploadSubmit}>

@@ -17,6 +17,18 @@ import java.util.Map;
 @ControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+    @ExceptionHandler({org.springframework.dao.OptimisticLockingFailureException.class,
+            jakarta.persistence.OptimisticLockException.class, org.springframework.dao.PessimisticLockingFailureException.class})
+    public ResponseEntity<?> concurrentChange(Exception e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiResponse(false, "Dữ liệu vừa thay đổi. Vui lòng tải lại trước khi tiếp tục."));
+    }
+
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<?> invalidPayload(Exception e) {
+        return ResponseEntity.badRequest().body(new ApiResponse(false, "Dữ liệu yêu cầu không hợp lệ."));
+    }
+
 
     @ExceptionHandler(CustomException.class)
     public ResponseEntity<?> handleCustomException(CustomException e) {
@@ -66,6 +78,12 @@ public class GlobalExceptionHandler {
         log.warn("Bad credentials attempt: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(new ApiResponse(false, "Email/SĐT hoặc mật khẩu không chính xác."));
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<?> conflict(org.springframework.dao.DataIntegrityViolationException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiResponse(false, "Dữ liệu đã tồn tại hoặc xung đột với giao dịch khác."));
     }
 
     @ExceptionHandler(org.springframework.dao.DataAccessException.class)

@@ -61,6 +61,10 @@ public class InvoiceScheduler {
         List<Contract> activeContracts = contractRepository.findByStatus(ContractStatus.ACTIVE);
 
         for (Contract contract : activeContracts) {
+            if (contract.getStartDate() == null || !reminderTarget.isAfter(contract.getStartDate())) {
+                // Kỳ đầu tiên đã tự động tạo hóa đơn khi ký hợp đồng, chỉ nhắc từ chu kỳ thứ 2 trở đi
+                continue;
+            }
             if (contract.getEndDate() != null && !reminderTarget.isBefore(contract.getEndDate())) {
                 continue;
             }
@@ -69,13 +73,21 @@ public class InvoiceScheduler {
             int targetDay = Math.min(billingDay, maxDay);
 
             if (reminderTarget.getDayOfMonth() == targetDay) {
+                if (invoiceRepository.existsByContractIdAndMonthAndYear(
+                        contract.getId(), reminderTarget.getMonthValue(), reminderTarget.getYear())) {
+                    continue;
+                }
                 String roomName = contract.getRoom().getRoomName();
-                log.info("[Nhắc nhở] Phòng {} sắp đến hạn thu tiền", roomName);
+                String roomLabel = roomName != null && roomName.toLowerCase().startsWith("phòng")
+                        ? roomName : "Phòng " + roomName;
+                log.info("[Nhắc nhở] {} sắp đến hạn thu tiền kỳ {}/{}", roomLabel,
+                        reminderTarget.getMonthValue(), reminderTarget.getYear());
 
                 notificationService.sendNotification(
                         contract.getLandlord(),
-                        "Sắp đến hạn thu tiền phòng " + roomName,
-                        "Phòng " + roomName + " sắp đến hạn thu tiền (còn 2 ngày). Vui lòng chốt chỉ số điện nước và tạo hóa đơn.",
+                        "Sắp đến hạn thu tiền " + roomLabel,
+                        roomLabel + " sắp đến hạn thu tiền kỳ " + reminderTarget.getMonthValue() + "/" + reminderTarget.getYear()
+                                + " (còn 2 ngày). Vui lòng chốt chỉ số điện nước và tạo hóa đơn.",
                         "/landlord/invoices"
                 );
             }

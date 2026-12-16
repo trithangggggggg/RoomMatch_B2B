@@ -1,10 +1,11 @@
 import { roomTypeLabels } from '../types/roomType';
+import { TrustBadge } from '../components/Reputation';
 import { roomMediaUrl, isRoomVideo, roomPoster } from '../apis/roomMedia';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
 import { useChat } from '../store/ChatContext';
-import { MapPin, Calendar, ShieldAlert, Star, Phone, User, Send, BadgeCheck, MessageSquare } from 'lucide-react';
+import { MapPin, Calendar, ShieldAlert, Star, Phone, User, Send, BadgeCheck, MessageSquare, X } from 'lucide-react';
 import { AmenityIcon as DynamicIcon } from '../utils/amenityIcons';
 import api from '../apis/axiosClient';
 import { lazy, Suspense } from 'react';
@@ -15,6 +16,7 @@ import { RoomDetailsSkeleton } from '../components/skeleton/RoomDetailsSkeleton'
 import { SkeletonBox } from '../components/skeleton/SkeletonBox';
 import { useIntersectionObserver } from '../hooks/useIntersectionObserver';
 import type { LocationProps } from '../components/RoomLocationMap';
+import { TenantCostEstimator } from '../components/room/TenantCostEstimator';
 
 const RoomLocationMap = lazy(() => import('../components/RoomLocationMap'));
 
@@ -49,7 +51,7 @@ export const RoomDetails: React.FC = () => {
   const { startConversationWith } = useChat();
   const navigate = useNavigate();
 
-  const roomQuery = useQuery(roomDetailOptions(id));
+  const roomQuery = useQuery(roomDetailOptions(id, user?.id));
   const room = roomQuery.data;
   const reviewsQuery = useQuery({
     queryKey: queryKeys.roomReviews(id),
@@ -212,8 +214,24 @@ export const RoomDetails: React.FC = () => {
           <div className="detail-header">
             <div className="detail-price-row">
               <small>Mã phòng: {room.id}</small>
-              <span className={`detail-badge-status ${room.status === 'DISPLAYING' ? 'badge-displaying' : 'badge-rented'}`}>
-                {room.status === 'DISPLAYING' ? 'Đang trống' : 'Đã cho thuê'}
+              <span className={`detail-badge-status ${
+                room.status === 'DISPLAYING'
+                  ? 'badge-displaying'
+                  : room.status === 'RENTED'
+                    ? 'badge-rented'
+                    : room.status === 'DRAFT'
+                      ? 'badge-draft'
+                      : 'badge-hidden'
+              }`}>
+                {room.status === 'DISPLAYING'
+                  ? 'Đang trống'
+                  : room.status === 'TEMPORARILY_HIDDEN'
+                    ? 'Đang tạm ẩn'
+                    : room.status === 'DRAFT'
+                      ? 'Chờ duyệt'
+                      : room.status === 'INACTIVE'
+                        ? 'Ngừng hoạt động'
+                        : 'Đã cho thuê'}
               </span>
             </div>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800, textAlign: 'left', margin: '0.375rem 0' }}>{room.roomName}</h1>
@@ -269,6 +287,17 @@ export const RoomDetails: React.FC = () => {
             </div>
           </section>
 
+          <TenantCostEstimator
+            price={room.price}
+            depositAmount={room.depositAmount}
+            electricityPrice={room.electricityPrice}
+            waterPrice={room.waterPrice}
+            internetPrice={room.internetPrice}
+            cleaningFee={room.cleaningFee}
+            parkingFee={room.parkingFee}
+            maxCapacity={room.maxCapacity}
+          />
+
           {/* Description */}
           <div>
             <h3 style={{ marginBottom: '0.625rem' }}>Mô tả chi tiết</h3>
@@ -280,10 +309,10 @@ export const RoomDetails: React.FC = () => {
           {/* Location Map */}
           {room.latitude && room.longitude && (
             <div>
-              <h3 style={{ marginBottom: '0.625rem' }}>Vị trí trên bản đồ</h3>
+              <h3 style={{ marginBottom: '0.625rem' }}>{room.landlordContactUnlocked ? 'Vị trí trên bản đồ' : 'Khu vực phòng trọ (bán kính 800 m)'}</h3>
               <div style={{ height: '350px', width: '100%', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', marginBottom: '1.5rem' }}>
                 <DeferredMap key={id} latitude={room.latitude} longitude={room.longitude}
-                  roomName={room.roomName} address={room.address} />
+                  roomName={room.roomName} address={room.address} approximate={!room.landlordContactUnlocked} />
               </div>
             </div>
           )}
@@ -442,7 +471,12 @@ export const RoomDetails: React.FC = () => {
                   <button
                     onClick={() => {
                       if (room.status !== 'DISPLAYING') {
-                        showToast('Phòng này đã được thuê', 'warning');
+                        const msg = room.status === 'TEMPORARILY_HIDDEN'
+                          ? 'Phòng này hiện đang tạm ẩn'
+                          : room.status === 'DRAFT'
+                            ? 'Phòng này đang chờ duyệt'
+                            : 'Phòng này đã được thuê';
+                        showToast(msg, 'warning');
                         return;
                       }
                       setBookingModalOpen(true);
@@ -487,13 +521,21 @@ export const RoomDetails: React.FC = () => {
                         </span>
                       )}
                     </span>
+                    <TrustBadge score={room.landlordReputationScore} />
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-                  <a href={`tel:${room.landlordPhone}`} className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }}>
-                    <Phone size={16} /> Gọi
-                  </a>
+                {!room.landlordContactUnlocked && (
+                  <small style={{ display: 'block', marginTop: 12, color: 'var(--text-muted)' }}>
+                    Đặt cọc xem phòng 50.000 đ để mở khóa SĐT &amp; địa chỉ chi tiết
+                  </small>
+                )}
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem' }}>
+                  {room.landlordContactUnlocked && room.landlordPhone && (
+                    <a href={`tel:${room.landlordPhone}`} className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }}>
+                      <Phone size={16} /> {room.landlordPhone}
+                    </a>
+                  )}
                   {user && (
                     <button
                       onClick={() => startConversationWith(room.landlordId, room.id)}
@@ -521,11 +563,11 @@ export const RoomDetails: React.FC = () => {
 
       {/* RENT REQUEST MODAL */}
       {bookingModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content">
+        <div className="modal-overlay" onClick={() => setBookingModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Gửi Yêu Cầu Xem / Thuê Phòng</h3>
-              <button onClick={() => setBookingModalOpen(false)} className="modal-close-btn">✕</button>
+              <button type="button" onClick={() => setBookingModalOpen(false)} className="close-btn" aria-label="Đóng"><X size={16} /></button>
             </div>
 
             <form onSubmit={handleBookingSubmit}>
@@ -572,11 +614,11 @@ export const RoomDetails: React.FC = () => {
 
       {/* REPORT MODAL */}
       {reportModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content">
+        <div className="modal-overlay" onClick={() => setReportModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Báo Cáo Vi Phạm Tin Đăng</h3>
-              <button onClick={() => setReportModalOpen(false)} className="modal-close-btn">✕</button>
+              <button type="button" onClick={() => setReportModalOpen(false)} className="close-btn" aria-label="Đóng"><X size={16} /></button>
             </div>
 
             <form onSubmit={handleReportSubmit}>

@@ -1,5 +1,7 @@
 package ra.demo.service.impl.common;
 
+import ra.demo.service.common.PlatformBankService;
+
 import org.springframework.stereotype.Service;
 import ra.demo.model.dto.response.RentalRequestResponse;
 import ra.demo.model.entity.RentalRequest;
@@ -9,31 +11,27 @@ import ra.demo.model.enums.UserRole;
 import ra.demo.repository.RentalRequestRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.service.common.CommonRentalRequestService;
+import ra.demo.util.ContactLeakageFilter;
+import ra.demo.util.RoomPrivacy;
+import ra.demo.util.SecurityUtils;
 
 @Service
 public class CommonRentalRequestServiceImpl implements CommonRentalRequestService {
 
     private final RentalRequestRepository rentalRequestRepository;
     private final UserRepository userRepository;
-
-    @org.springframework.beans.factory.annotation.Value("${admin.bank-name:Vietcombank}")
-    private String adminBankName;
-
-    @org.springframework.beans.factory.annotation.Value("${admin.bank-id:vcb}")
-    private String adminBankId;
-
-    @org.springframework.beans.factory.annotation.Value("${admin.bank-account-number:}")
-    private String adminBankAccountNumber;
-
-    @org.springframework.beans.factory.annotation.Value("${admin.bank-account-name:}")
-    private String adminBankAccountName;
+    private final PlatformBankService platformBankService;
 
     @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:50000}")
     private Double adminViewingDeposit;
 
-    public CommonRentalRequestServiceImpl(RentalRequestRepository rentalRequestRepository, UserRepository userRepository) {
+    public CommonRentalRequestServiceImpl(
+            RentalRequestRepository rentalRequestRepository,
+            UserRepository userRepository,
+            PlatformBankService platformBankService) {
         this.rentalRequestRepository = rentalRequestRepository;
         this.userRepository = userRepository;
+        this.platformBankService = platformBankService;
     }
 
     @Override
@@ -56,15 +54,20 @@ public class CommonRentalRequestServiceImpl implements CommonRentalRequestServic
     @Override
     public RentalRequestResponse mapToResponse(RentalRequest request) {
         User landlord = request.getRoom().getLandlord();
-        boolean exposeLandlordContact = request.getStatus() == RequestStatus.ACCEPTED
-                || request.getStatus() == RequestStatus.DEPOSIT_SUBMITTED
+        User viewer = SecurityUtils.currentUserOrNull();
+        boolean admin = viewer != null && viewer.getRole() == UserRole.ADMIN;
+        boolean owner = viewer != null && landlord != null && viewer.getId().equals(landlord.getId());
+        boolean paid = request.getStatus() == RequestStatus.DISBURSED
                 || request.getStatus() == RequestStatus.DEPOSIT_CONFIRMED;
+        boolean exposeLandlordContact = admin || owner || paid;
+        boolean exposeTenantContact = admin || paid || (viewer != null && request.getTenant() != null
+                && viewer.getId().equals(request.getTenant().getId()));
 
         RentalRequestResponse.LandlordInfo landlordInfo = null;
         if (landlord != null) {
             landlordInfo = RentalRequestResponse.LandlordInfo.builder()
                     .id(landlord.getId())
-                    .fullName(landlord.getFullName())
+                    .fullName(ContactLeakageFilter.mask(landlord.getFullName()))
                     .phoneNumber(exposeLandlordContact ? landlord.getPhoneNumber() : null)
                     .email(exposeLandlordContact ? landlord.getEmail() : null)
                     .build();
@@ -75,22 +78,27 @@ public class CommonRentalRequestServiceImpl implements CommonRentalRequestServic
                 .id(request.getId())
                 .room(RentalRequestResponse.RoomInfo.builder()
                         .id(request.getRoom().getId())
-                        .roomName(request.getRoom().getRoomName())
+                        .roomName(exposeLandlordContact ? request.getRoom().getRoomName()
+                                : RoomPrivacy.publicText(request.getRoom().getRoomName(), request.getRoom().getAddress()))
                         .coverImageUrl(request.getRoom().getImages().stream()
                                 .sorted(java.util.Comparator.comparing(image -> !Boolean.TRUE.equals(image.getIsCover())))
                                 .map(ra.demo.model.entity.RoomImage::getImageUrl)
                                 .findFirst().orElse(null))
                         .price(request.getRoom().getPrice())
-                        .address(request.getRoom().getAddress())
+                        .address(exposeLandlordContact ? request.getRoom().getAddress()
+                                : RoomPrivacy.approximateAddress(request.getRoom().getAddress()))
                         .area(request.getRoom().getArea())
                         .floorNumber(request.getRoom().getFloorNumber())
-                        .roomNumber(request.getRoom().getRoomNumber())
+                        .roomNumber(exposeLandlordContact ? request.getRoom().getRoomNumber() : null)
                         .landlord(landlordInfo)
                         .build())
-                .message(request.getMessage())
-                .preferredViewingTime(request.getPreferredViewingTime())
+                .message(exposeTenantContact ? request.getMessage() : ContactLeakageFilter.mask(request.getMessage()))
+                .preferredViewingTime(exposeTenantContact ? request.getPreferredViewingTime()
+                        : ContactLeakageFilter.mask(request.getPreferredViewingTime()))
                 .status(request.getStatus())
-                .rejectReason(request.getRejectReason())
+                .landlordCancelledAt(request.getLandlordCancelledAt())
+                .postViewingFeedback(owner && !admin ? null : request.getPostViewingFeedback())
+                .rejectReason(exposeLandlordContact ? request.getRejectReason() : ContactLeakageFilter.mask(request.getRejectReason()))
                 .createdAt(request.getCreatedAt());
 
         if (exposeLandlordContact && landlord != null) {
@@ -102,17 +110,19 @@ public class CommonRentalRequestServiceImpl implements CommonRentalRequestServic
         if (request.getTenant() != null) {
             builder.tenant(RentalRequestResponse.TenantInfo.builder()
                     .id(request.getTenant().getId())
-                    .fullName(request.getTenant().getFullName())
-                    .phoneNumber(request.getTenant().getPhoneNumber())
-                    .email(request.getTenant().getEmail())
+                    .fullName(exposeTenantContact ? request.getTenant().getFullName()
+                            : ContactLeakageFilter.mask(request.getTenant().getFullName()))
+                    .phoneNumber(exposeTenantContact ? request.getTenant().getPhoneNumber() : null)
+                    .email(exposeTenantContact ? request.getTenant().getEmail() : null)
                     .avatar(request.getTenant().getAvatar())
                     .build());
         }
 
-        builder.adminBankName(adminBankName)
-               .adminBankId(adminBankId)
-               .adminBankAccountNumber(adminBankAccountNumber)
-               .adminBankAccountName(adminBankAccountName)
+        PlatformBankService.BankInfo bank = platformBankService.getBankInfo();
+        builder.adminBankName(bank.bankName())
+               .adminBankId(bank.bankId())
+               .adminBankAccountNumber(bank.accountNumber())
+               .adminBankAccountName(bank.accountName())
                .viewingDeposit(request.getDepositAmount() == null ? adminViewingDeposit : request.getDepositAmount());
 
         return builder.build();

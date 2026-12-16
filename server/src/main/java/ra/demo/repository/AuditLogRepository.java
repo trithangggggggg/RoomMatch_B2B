@@ -8,5 +8,8 @@ import ra.demo.model.entity.AuditLog;
 
 @Repository
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
+    java.util.List<AuditLog> findTop20ByActionOrderByIdDesc(String action);
+    java.util.Optional<AuditLog> findFirstByEntityTypeAndEntityIdAndActionOrderByIdDesc(
+            String entityType, Long entityId, String action);
     Page<AuditLog> findAllByOrderByCreatedAtDesc(Pageable pageable);
 }

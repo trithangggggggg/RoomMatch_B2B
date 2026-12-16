@@ -14,7 +14,7 @@ export function isInVietnam(lat: number, lng: number) {
 export const MAP_ZOOM_CONFIG = {
   search: { default: 13, min: 11, max: 17 },
   detail: { default: 15, min: 13, max: 17 },
-  picker: { default: 15, min: 6, max: 18 },
+  picker: { default: 15, min: 10, max: 18 },
 } as const;
 
 export function mapOptions(mode: keyof typeof MAP_ZOOM_CONFIG) {
@@ -25,12 +25,13 @@ export function mapOptions(mode: keyof typeof MAP_ZOOM_CONFIG) {
     maxZoom: zoom.max,
     maxBounds: VIETNAM_BOUNDS,
     maxBoundsViscosity: 0.9,
-    scrollWheelZoom: mode !== 'detail',
+    scrollWheelZoom: mode === 'search',
   };
 }
 
-const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+// CartoDB Voyager (free, no API key, no HTTP->HTTPS Referer blocking, crisp Retina tiles)
+const TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 
 function observeTheme(notify: () => void) {
   const observer = new MutationObserver(notify);
@@ -43,7 +44,7 @@ export function useIsDarkTheme() {
 }
 
 export function CartoTiles() {
-  return createElement(TileLayer, { url: OSM_TILE_URL, attribution, maxZoom: 19 });
+  return createElement(TileLayer, { url: TILE_URL, attribution, subdomains: 'abcd', maxZoom: 19 });
 }
 
 export function MapResizeHandler() {

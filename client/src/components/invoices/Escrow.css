@@ -1,0 +1,42 @@
+.escrow-note, .escrow-actions, .escrow-form {
+  display: grid;
+  gap: .45rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.escrow-note {
+  margin-top: .5rem;
+  padding: .65rem .8rem;
+  min-width: 165px;
+  border-radius: 10px;
+  font-size: .82rem;
+  line-height: 1.45;
+  color: var(--text-heading);
+  background: var(--primary-light);
+}
+.escrow-warning {
+  color: #854409;
+  background: #fff4da;
+  border: 1px solid #f4d69b;
+}
+.escrow-actions .btn { white-space: normal; justify-content: center; }
+.escrow-queue {
+  margin: .3rem 0 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+  flex-wrap: wrap;
+  padding: .95rem 1.15rem;
+  border-radius: 12px;
+  line-height: 1.5;
+}
+.escrow-queue a { color: inherit; font-weight: 700; text-decoration: underline; }
+.escrow-overdue { color: #9b1c1c; background: #fff0f0; border-color: #fecaca; }
+.escrow-form { gap: .9rem; padding: 1.2rem; text-align: left; }
+.escrow-form label { display: grid; gap: .35rem; font-weight: 600; }
+.escrow-form :is(textarea, input, select) { width: 100%; font-weight: 400; }
+.escrow-form textarea { resize: vertical; min-height: 5rem; }
+.escrow-form p { margin: 0; white-space: pre-wrap; }
+.escrow-form .escrow-split { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; }
+.escrow-split strong { display: block; font-size: 1rem; }

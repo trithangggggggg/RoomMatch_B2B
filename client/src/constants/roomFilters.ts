@@ -29,6 +29,7 @@ export const FLOOR_OPTIONS = [
 export const RATING_OPTIONS = [all, { label: 'Từ 4★', value: '4' }, { label: 'Từ 4.5★', value: '4.5' }];
 
 export const SORT_OPTIONS = [
+  { label: 'Đề xuất', sortBy: 'ranked', direction: 'DESC' },
   { label: 'Mới nhất', sortBy: 'createdAt', direction: 'DESC' },
   { label: 'Giá thấp → cao', sortBy: 'price', direction: 'ASC' },
   { label: 'Giá cao → thấp', sortBy: 'price', direction: 'DESC' },

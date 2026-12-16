@@ -16,6 +16,8 @@ import ra.demo.model.enums.AuthProvider;
 
 
 @Entity
+@EntityListeners(ra.demo.security.IdentityCardConverter.class)
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "users")
 @Getter
 @Setter
@@ -95,8 +97,19 @@ public class User {
     @Column(name = "hktt", length = 255)
     private String hktt;
 
-    @Column(name = "id_card_number", length = 20)
+    @Convert(converter = ra.demo.security.IdentityCardConverter.class)
+    @Column(name = "id_card_number", length = 255)
     private String idCardNumber;
+
+    @JsonIgnore
+    @Column(name = "id_card_hash", length = 128)
+    private String idCardHash;
+
+    private LocalDateTime ekycVerifiedAt;
+
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "integer default 80")
+    private int reputationScore = 80;
 
     @Column(name = "id_card_date")
     private String idCardDate;

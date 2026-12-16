@@ -7,6 +7,8 @@ import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import api from '../../apis/axiosClient';
 import './AdminDashboard.css';
+import { DisputeSummary } from './EscrowReview';
+import type { FirstInvoice } from './SettlementTable';
 
 interface Report {
   id: number;
@@ -28,6 +30,7 @@ const listingStatus: Record<string, string> = {
 };
 
 interface Wallet {
+  firstInvoices: FirstInvoice[];
   confirmedAmount: number;
   pendingAmount: number;
   confirmedCount: number;
@@ -36,7 +39,8 @@ interface Wallet {
 
 function useDashboardData<T>(path: string) {
   const query = useQuery({
-    refetchOnMount: true,
+    refetchOnMount: 'always',
+    refetchInterval: path.startsWith('/admin/wallet') ? 60_000 : false,
     queryKey: [...queryKeys.adminDashboard, path],
     queryFn: ({ signal }) => api.get<T>(path, { signal }).then(r => r.data),
   });
@@ -73,6 +77,7 @@ export function AdminDashboard() {
       <div><Link to="/admin/amenities">Thêm tiện ích</Link>
         <Link className="btn btn-outline btn-sm" to="/admin/users" state={{ create: true }}>Tạo tài khoản</Link></div>
     </header>
+    <DisputeSummary items={wallet.data?.firstInvoices} />
     <div className="admin-overview-grid">
       <section>
         <header style={{ marginBottom: '6px' }}>

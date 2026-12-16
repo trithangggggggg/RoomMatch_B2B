@@ -14,9 +14,15 @@ import ra.demo.model.enums.RoomStatus;
 import ra.demo.repository.ReviewRepository;
 import ra.demo.repository.RoomRepository;
 import ra.demo.service.common.CommonRoomService;
+import ra.demo.service.common.ContactAccessService;
+import ra.demo.util.ContactLeakageFilter;
+import ra.demo.util.RoomPrivacy;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -27,6 +33,9 @@ public class CommonRoomServiceImpl implements CommonRoomService {
 
     @Autowired
     private ReviewRepository reviewRepository;
+
+    @Autowired
+    private ContactAccessService contactAccess;
 
     @Override
     public RoomResponse getRoomDetails(Long id) {
@@ -44,38 +53,80 @@ public class CommonRoomServiceImpl implements CommonRoomService {
     public Page<RoomResponse> searchRooms(String search, RoomType roomType, Double priceMin, Double priceMax, Double areaMin, Double areaMax,
             Integer minCapacity, Boolean verifiedOnly, Integer floorMin, Integer floorMax, Double minRating,
             Set<Long> amenityIds, Double lat, Double lng, Double radius, Pageable pageable) {
-        if (search != null && search.trim().isEmpty()) {
-            search = null;
-        }
+        search = normalizeSearchTerm(search);
 
         boolean verified = Boolean.TRUE.equals(verifiedOnly);
+        boolean ranked = pageable.getSort().isUnsorted();
+        if (ranked) pageable = org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(),
+                pageable.getPageSize(), org.springframework.data.domain.Sort.by("createdAt", "id").descending());
         if (minCapacity != null && minCapacity <= 0) minCapacity = null;
         if (minRating != null && minRating <= 0) minRating = null;
 
         boolean hasAmenities = amenityIds != null && !amenityIds.isEmpty();
         boolean hasLocation = lat != null && lng != null && radius != null;
 
+        Page<Room> page;
         if (!hasAmenities && !hasLocation) {
-            return roomRepository.searchRoomsForTenantSimple(search, roomType, priceMin, priceMax, areaMin, areaMax,
-                    minCapacity, verified, floorMin, floorMax, minRating, pageable)
-                    .map(this::mapToRoomResponse);
+            page = roomRepository.searchRoomsForTenantSimple(search, roomType, priceMin, priceMax, areaMin, areaMax,
+                    minCapacity, verified, floorMin, floorMax, minRating, ranked, pageable);
+        } else {
+            Long amenityCount = hasAmenities ? (long) amenityIds.size() : 0L;
+            if (!hasAmenities) {
+                amenityIds = Set.of();
+            }
+            page = roomRepository.searchRoomsForTenant(search, roomType, priceMin, priceMax, areaMin, areaMax,
+                    minCapacity, verified, floorMin, floorMax, minRating, amenityIds, amenityCount, lat, lng, radius, ranked, pageable);
         }
 
-        Long amenityCount = hasAmenities ? (long) amenityIds.size() : 0L;
-        if (!hasAmenities) {
-            amenityIds = Set.of();
-        }
+        return mapRoomPage(page);
+    }
 
-        return roomRepository.searchRoomsForTenant(search, roomType, priceMin, priceMax, areaMin, areaMax,
-                minCapacity, verified, floorMin, floorMax, minRating, amenityIds, amenityCount, lat, lng, radius, pageable)
-                .map(this::mapToRoomResponse);
+    private String normalizeSearchTerm(String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim().replaceAll("\\s+", " ");
+        if (trimmed.isEmpty()) return null;
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        return switch (lower) {
+            case "tp hcm", "tp.hcm", "tp. hcm", "tphcm", "hcm", "sài gòn", "sai gon", "sg",
+                 "ho chi minh", "tp ho chi minh", "tp. ho chi minh", "thành phố hồ chí minh", "tp hồ chí minh" -> "Hồ Chí Minh";
+            case "ha noi", "tp ha noi", "tp. ha noi", "tp hà nội", "tp. hà nội", "thành phố hà nội", "hn" -> "Hà Nội";
+            case "da nang", "tp da nang", "tp. da nang", "tp đà nẵng", "tp. đà nẵng", "thành phố đà nẵng", "dn" -> "Đà Nẵng";
+            case "thu duc", "tp thu duc", "tp. thu duc", "thành phố thủ đức" -> "Thủ Đức";
+            default -> trimmed;
+        };
+    }
+
+    private Page<RoomResponse> mapRoomPage(Page<Room> page) {
+        List<Long> ids = page.getContent().stream().map(Room::getId).toList();
+        Map<Long, long[]> counts = new HashMap<>();
+        Map<Long, Double> avgs = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (Object[] row : reviewRepository.findReviewStatsByRoomIds(ids)) {
+                Long roomId = (Long) row[0];
+                long cnt = ((Number) row[1]).longValue();
+                double avg = row[2] != null ? ((Number) row[2]).doubleValue() : 0.0;
+                counts.put(roomId, new long[]{cnt});
+                avgs.put(roomId, avg);
+            }
+        }
+        return page.map(room -> mapRoom(room, false,
+                counts.containsKey(room.getId()) ? (int) counts.get(room.getId())[0] : 0,
+                avgs.getOrDefault(room.getId(), 0.0)));
     }
 
     @Override
     public RoomResponse mapToRoomResponse(Room room) {
+        return mapRoom(room, contactAccess.canViewRoom(room));
+    }
+
+    private RoomResponse mapRoom(Room room, boolean unlocked) {
         long countLong = reviewRepository.countByRoomId(room.getId());
         int count = (int) countLong;
         double avg = count > 0 ? reviewRepository.findAverageRatingByRoomId(room.getId()) : 0.0;
+        return mapRoom(room, unlocked, count, avg);
+    }
+
+    private RoomResponse mapRoom(Room room, boolean unlocked, int count, double avg) {
 
         List<Amenity> amenitiesList = new ArrayList<>(room.getAmenities());
         List<RoomImage> imagesList = new ArrayList<>(room.getImages());
@@ -83,21 +134,23 @@ public class CommonRoomServiceImpl implements CommonRoomService {
         return RoomResponse.builder()
                 .id(room.getId())
                 .landlordId(room.getLandlord().getId())
-                .landlordName(room.getLandlord().getFullName())
+                .landlordName(ContactLeakageFilter.mask(room.getLandlord().getFullName()))
                 .landlordAvatar(room.getLandlord().getAvatar())
-                .landlordPhone(room.getLandlord().getPhoneNumber())
+                .landlordContactUnlocked(unlocked)
+                .landlordPhone(unlocked ? room.getLandlord().getPhoneNumber() : null)
                 .landlordVerified(room.getLandlord().getEkycStatus() == EkycStatus.VERIFIED)
-                .roomName(room.getRoomName())
-                .address(room.getAddress())
-                .latitude(room.getLatitude())
-                .longitude(room.getLongitude())
+                .landlordReputationScore(room.getLandlord().getReputationScore())
+                .roomName(unlocked ? room.getRoomName() : RoomPrivacy.publicText(room.getRoomName(), room.getAddress()))
+                .address(unlocked ? room.getAddress() : RoomPrivacy.approximateAddress(room.getAddress()))
+                .latitude(unlocked ? room.getLatitude() : RoomPrivacy.approximateCoordinate(room.getLatitude()))
+                .longitude(unlocked ? room.getLongitude() : RoomPrivacy.approximateCoordinate(room.getLongitude()))
                 .area(room.getArea())
                 .price(room.getPrice())
-                .description(room.getDescription())
+                .description(unlocked ? room.getDescription() : RoomPrivacy.publicText(room.getDescription(), room.getAddress()))
                 .roomType(room.getRoomType() != null ? room.getRoomType().name() : null)
                 .maxCapacity(room.getMaxCapacity())
                 .floorNumber(room.getFloorNumber())
-                .roomNumber(room.getRoomNumber())
+                .roomNumber(unlocked ? room.getRoomNumber() : null)
                 .depositAmount(room.getDepositAmount())
                 .electricityPrice(room.getElectricityPrice())
                 .waterPrice(room.getWaterPrice())

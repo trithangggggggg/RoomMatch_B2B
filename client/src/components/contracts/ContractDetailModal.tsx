@@ -1,5 +1,7 @@
 import React, { useRef } from 'react';
 import { printElement } from '../../utils/printElement';
+import { maskedIdentityCard } from '../../utils/identityCard';
+import { useAuth } from '../../store/AuthContext';
 import { Printer, X } from 'lucide-react';
 
 interface ContractDetailModalProps {
@@ -27,8 +29,10 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
   onTerminate,
 }) => {
   const detailPrintRef = useRef<HTMLDivElement>(null);
+  const { user } = useAuth();
 
   if (!open || !contract) return null;
+  const ownCard = user?.role === 'ADMIN' || (user?.id != null && user.id === contract.tenantId);
 
   const handlePrintDetail = () => {
     printElement(detailPrintRef.current, `Hợp đồng #${contract.id}`);
@@ -100,7 +104,10 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
               <p style={{ fontWeight: 'bold' }}>2. Bên thuê phòng trọ (Bên B):</p>
               <p>Ông/bà: {contract.tenantName} Sinh ngày: {contract.tenantDob}</p>
               <p>Nơi đăng ký HK thường trú: {contract.tenantHktt}</p>
-              <p>Số CMND/CCCD: {contract.tenantCmnd} cấp ngày {contract.tenantCmndDate} tại: {contract.tenantCmndPlace}</p>
+              <p>Số CMND/CCCD: {(ownCard ? contract.tenantCmnd : maskedIdentityCard(contract.tenantCmnd)) || 'Chưa cập nhật'}
+                {ownCard && contract.tenantCmndDate && <> cấp ngày {contract.tenantCmndDate}</>}
+                {ownCard && contract.tenantCmndPlace && <> tại {contract.tenantCmndPlace}</>}
+              </p>
               <p>Số điện thoại: {contract.tenantPhone}</p>
             </div>
 

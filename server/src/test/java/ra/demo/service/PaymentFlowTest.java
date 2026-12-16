@@ -27,8 +27,11 @@ class PaymentFlowTest {
     @Mock RentalRequestRepository requests;
     @Mock ContractRepository contracts;
     @Mock RoomRepository rooms;
+    @Mock UserRepository users;
     @Mock NotificationService notifications;
     @Mock AuditLogService audit;
+    @Mock ReputationService reputation;
+    @Mock IdentityService identities;
     @InjectMocks AdminRentalRequestServiceImpl deposits;
     @InjectMocks LandlordInvoiceServiceImpl landlord;
     @InjectMocks SettlementService settlement;
@@ -47,7 +50,7 @@ class PaymentFlowTest {
             assertEquals(5000011-amount,invoice.getTotalAmount());
             assertEquals((double)Math.round(rate*3000011),invoice.getPlatformCommissionAmount());
             assertEquals(invoice.getTotalAmount()+invoice.getViewingDepositCredit(),
-                    invoice.getPlatformCommissionAmount()+invoice.getLandlordPayoutAmount());
+                    invoice.getPlatformCommissionAmount()+invoice.getLandlordPayoutAmount()+contract.getDepositAmount());
         }
     }
 
@@ -84,12 +87,14 @@ class PaymentFlowTest {
         assertEquals(401,hook.receive("Apikey wrong",transfer).getStatusCode().value());
         var room = Room.builder().id(9L).build();
         var tenant = User.builder().id(5L).build();
-        var contract = Contract.builder().room(room).tenant(tenant).build();
+        var contract = Contract.builder().id(10L).room(room).tenant(tenant).status(ContractStatus.ACTIVE)
+                .depositAmount(50d).startDate(LocalDate.now(PaymentTerms.ZONE)).build();
         var req = RentalRequest.builder().tenant(tenant).room(room).status(RequestStatus.DEPOSIT_CONFIRMED).build();
-        var inv = Invoice.builder().contract(contract).isFirstInvoice(true).paymentRecipient("PLATFORM")
-                .status(InvoiceStatus.UNPAID).viewingRequestId(1L).totalAmount(100d).payoutStatus("PENDING").build();
+        var inv = Invoice.builder().id(4L).contract(contract).isFirstInvoice(true).paymentRecipient("PLATFORM")
+                .status(InvoiceStatus.UNPAID).viewingRequestId(1L).totalAmount(100d).payoutStatus(PayoutStatus.PENDING).build();
         when(invoices.findLockedById(4L)).thenReturn(Optional.of(inv));
         when(requests.findLockedById(1L)).thenReturn(Optional.of(req));
+        when(contracts.findLockedById(10L)).thenReturn(Optional.of(contract));
         settlement.confirm("SEPAY",4L,99d);
         assertEquals(InvoiceStatus.UNPAID,inv.getStatus());
         assertThrows(CustomException.class,()->settlement.disburse("admin",4L));
@@ -97,8 +102,11 @@ class PaymentFlowTest {
         hook.receive("Apikey test",transfer);
         assertEquals(InvoiceStatus.PAID,inv.getStatus());
         assertEquals(RequestStatus.DISBURSED,req.getStatus());
+        assertEquals(PayoutStatus.WAITING_CHECKIN,inv.getPayoutStatus());
+        assertThrows(CustomException.class,()->settlement.disburse("admin",4L));
+        settlement.checkIn(5L,4L);
         settlement.disburse("admin",4L);
-        assertEquals("DISBURSED",inv.getPayoutStatus());
+        assertEquals(PayoutStatus.DISBURSED,inv.getPayoutStatus());
         assertThrows(CustomException.class,()->settlement.disburse("admin",4L));
     }
 }

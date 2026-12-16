@@ -117,6 +117,8 @@ public class AdminRoomServiceImpl implements AdminRoomService {
             throw new RuntimeException("Trạng thái phòng không hợp lệ");
         }
 
+        if (newStatus == RoomStatus.DISPLAYING && room.getLandlord().getStatus() != UserStatus.ACTIVE)
+            throw new ra.demo.exception.CustomException("Tài khoản chủ trọ không hoạt động.", 409);
         room.setStatus(newStatus);
         Room savedRoom = roomRepository.save(room);
 

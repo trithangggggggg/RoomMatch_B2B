@@ -1,0 +1,22 @@
+.viewing-feedback.contract-modal-shell { max-width: 560px; }
+.modal-overlay:has(.viewing-feedback) { z-index: 10000; }
+.viewing-feedback h3 { margin: 0; }
+.viewing-feedback fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.viewing-feedback label { font-size: .93rem; line-height: 1.5; }
+.viewing-feedback .feedback-choice {
+  display: flex;
+  align-items: baseline;
+  gap: .75rem;
+  padding: .8rem;
+  margin-top: .6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.viewing-feedback .feedback-choice:has(:checked) {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--bg-card));
+}
+.viewing-feedback input[type=radio] { width: auto; accent-color: var(--primary); }
+.viewing-feedback .input-control { display: block; width: 100%; margin-top: .4rem; }
+.viewing-feedback small { display: block; color: var(--text-muted); margin-top: .5rem; }

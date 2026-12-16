@@ -35,13 +35,7 @@ public class UserController {
 
     @PutMapping("/profile")
     public ResponseEntity<?> updateProfile(Principal principal, @Valid @RequestBody ProfileUpdateRequest request) {
-        try {
-            User updatedUser = userService.updateProfile(principal.getName(), request);
-            updatedUser.setPassword(null);
-            return ResponseEntity.ok(updatedUser);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
-        }
+        return ResponseEntity.ok(userService.updateProfile(principal.getName(), request));
     }
 
     @PostMapping("/avatar")
@@ -91,32 +85,19 @@ public class UserController {
     @PutMapping("/profile/bank")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('LANDLORD')")
     public ResponseEntity<?> updateBankInfo(Principal principal, @Valid @RequestBody ra.demo.model.dto.request.BankInfoRequest request) {
-        try {
-            User user = userService.getProfile(principal.getName());
-            user.setBankName(request.getBankName());
-            user.setBankAccountNumber(request.getBankAccountNumber());
-            user.setBankAccountName(request.getBankAccountName());
-            userService.saveUser(user);
-            user.setPassword(null);
-            return ResponseEntity.ok(user);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
-        }
+        return ResponseEntity.ok(userService.updateBank(principal.getName(), request));
     }
 
     @PostMapping("/ekyc/submit")
     public ResponseEntity<?> submitEkyc(
             Principal principal,
+            @RequestParam(value = "idCardNumber", required = false) String cardNumber,
             @RequestParam("idCardFront") MultipartFile front,
             @RequestParam("idCardBack") MultipartFile back) {
-        try {
-            FileValidationUtils.validateImageFile(front);
-            FileValidationUtils.validateImageFile(back);
-            userService.submitEkyc(principal.getName(), front, back);
-            return ResponseEntity.ok(new ApiResponse(true, "Đã gửi yêu cầu xác minh danh tính. Vui lòng chờ phê duyệt."));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
-        }
+        FileValidationUtils.validateImageFile(front);
+        FileValidationUtils.validateImageFile(back);
+        userService.submitEkyc(principal.getName(), front, back, cardNumber);
+        return ResponseEntity.ok(new ApiResponse(true, "Đã gửi yêu cầu xác minh danh tính. Vui lòng chờ phê duyệt."));
     }
 
     @GetMapping("/search-tenant")

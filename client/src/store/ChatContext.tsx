@@ -3,6 +3,7 @@ import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { useAuth } from './AuthContext';
 import api, { API_URL } from '../apis/axiosClient';
+import { queryClient } from '../apis/queryClient';
 
 export interface ChatMessage {
   id: number;
@@ -11,6 +12,7 @@ export interface ChatMessage {
   senderName: string;
   senderAvatar: string;
   content: string;
+  contactFiltered?: boolean;
   type: 'TEXT' | 'INVOICE';
   attachmentId: number | null;
   isRead: boolean;
@@ -134,6 +136,10 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
         client.subscribe('/user/queue/notifications', (msg) => {
           try {
             const notif = JSON.parse(msg.body);
+            if (notif.link === '/tenant/requests' || notif.link === '/landlord/requests') {
+              void queryClient.invalidateQueries({ queryKey: ['portal', 'requests'] });
+              void queryClient.invalidateQueries({ queryKey: ['rooms', 'detail'] });
+            }
             window.dispatchEvent(new CustomEvent('roommatch:notification', { detail: notif }));
           } catch (e) {
             console.error('Failed to parse real-time notification', e);

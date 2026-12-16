@@ -1,7 +1,7 @@
 import React from 'react';
 import { RoomSummaryCard } from '../common/RoomSummaryCard';
 import { StatusBadge } from '../common/StatusBadge';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, X } from 'lucide-react';
 
 interface ViewingRequestDetailModalProps {
   isOpen: boolean;
@@ -32,11 +32,11 @@ export const ViewingRequestDetailModal: React.FC<ViewingRequestDetailModalProps>
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-content" style={{ maxWidth: '720px' }}>
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content" style={{ maxWidth: '720px' }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3 style={{ margin: 0 }}>Chi tiết lịch hẹn</h3>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.25rem' }}>✕</button>
+          <button type="button" className="close-btn" aria-label="Đóng" onClick={onClose}><X size={16} /></button>
         </div>
 
         <div className="modal-body">
@@ -83,8 +83,8 @@ export const ViewingRequestDetailModal: React.FC<ViewingRequestDetailModalProps>
                     <strong>Khách thuê: </strong>
                     <div style={{ marginTop: '0.5rem', padding: '0.75rem', backgroundColor: 'var(--bg-body)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
                       <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>{requestDetail.tenant.fullName}</div>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--text-main)', marginTop: '0.25rem' }}>📞 {requestDetail.tenant.phoneNumber}</div>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>✉️ {requestDetail.tenant.email}</div>
+                      {requestDetail.tenant.phoneNumber && <div style={{ fontSize: '0.85rem', color: 'var(--text-main)', marginTop: '0.25rem' }}>📞 {requestDetail.tenant.phoneNumber}</div>}
+                      {requestDetail.tenant.email && <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>✉️ {requestDetail.tenant.email}</div>}
                       {onStartChat && requestDetail.tenant.id && (
                         <button
                           className="btn btn-primary btn-sm"

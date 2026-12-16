@@ -15,8 +15,19 @@ import java.util.Optional;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<User> findLockedById(Long id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<User> findLockedByEmail(String email);
+
+    boolean existsByIdCardHashAndStatusAndEkycStatusAndIdNot(String hash,
+            ra.demo.model.enums.UserStatus status, EkycStatus verification, Long id);
 
     List<User> findByRole(UserRole role);
+    @Query("select u.id from User u where u.role = ra.demo.model.enums.UserRole.LANDLORD " +
+            "and u.status = ra.demo.model.enums.UserStatus.ACTIVE and u.reputationScore < 80")
+    List<Long> recoveryCandidates();
 
     Optional<User> findByEmail(String email);
 

@@ -22,6 +22,13 @@ import jakarta.validation.Valid;
 public class LandlordContractController {
 
     private final LandlordContractService landlordContractService;
+    private final ra.demo.service.common.PlatformSettingsService settings;
+
+    @GetMapping("/landlord/fees")
+    @PreAuthorize("hasRole('LANDLORD')")
+    public java.util.Map<String, Boolean> fees() {
+        return java.util.Map.of("commercialFeesEnabled", settings.current().isCommercialFeesEnabled());
+    }
 
     @PostMapping("/landlord")
     @PreAuthorize("hasRole('LANDLORD')")

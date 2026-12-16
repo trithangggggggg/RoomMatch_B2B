@@ -4,7 +4,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
 import { Save, ArrowLeft, MapPin, Trash2 } from 'lucide-react';
 import api from '../../apis/axiosClient';
-import { roomMediaUrl, isRoomVideo } from '../../apis/roomMedia';
+import { roomMediaUrl, isRoomVideo, uploadRoomFile } from '../../apis/roomMedia';
+import { RoomMediaPicker } from '../../components/RoomMediaPicker';
 import { MapPicker } from '../../components/MapPicker';
 
 interface Amenity {
@@ -49,6 +50,7 @@ export const LandlordEditRoom: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [existingImages, setExistingImages] = useState<Array<{ id: number; imageUrl: string; isCover?: boolean }>>([]);
   const [deletingImageId, setDeletingImageId] = useState<number | null>(null);
+  const [newFiles, setNewFiles] = useState<File[]>([]);
 
   // Auto-geocode state
   const [isGeocodingAddress, setIsGeocodingAddress] = useState(false);
@@ -190,6 +192,24 @@ export const LandlordEditRoom: React.FC = () => {
       };
 
       await api.put(`/rooms/${id}`, payload);
+
+      if (newFiles.length > 0 && id) {
+        const hasExistingCover = existingImages.some(img => img.isCover && !isRoomVideo(img.imageUrl));
+        const firstNewPhoto = hasExistingCover ? null : newFiles.find(file => !file.type.startsWith('video/')) ?? null;
+        for (const [index, file] of newFiles.entries()) {
+          try {
+            await uploadRoomFile(Number(id), file, file === firstNewPhoto);
+          } catch (uploadErr: any) {
+            showToast(
+              `Đã lưu thông tin phòng và tải ${index}/${newFiles.length} tệp mới. ${uploadErr.response?.data?.message || 'Tải tệp thất bại.'}`,
+              'warning'
+            );
+            navigate('/landlord/rooms');
+            return;
+          }
+        }
+      }
+
       showToast('Cập nhật thông tin phòng thành công!', 'success');
       navigate('/landlord/rooms');
     } catch (err: any) {
@@ -449,6 +469,7 @@ export const LandlordEditRoom: React.FC = () => {
 
           <div className="form-group">
             <label htmlFor="description">Mô tả thêm</label>
+            <small>Không ghi số điện thoại, liên kết Zalo, Facebook hoặc lời mời giao dịch ngoài RoomMatch.</small>
             <textarea
               id="description"
               rows={5}
@@ -460,17 +481,18 @@ export const LandlordEditRoom: React.FC = () => {
             />
           </div>
 
-          {/* Section 5: Existing Room Images */}
-          {existingImages.length > 0 && (
-            <div style={{ marginTop: '2rem' }}>
-              <h3 style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', marginBottom: '1rem', color: 'var(--text-heading)' }}>
-                5. Ảnh / Video hiện có ({existingImages.length}/10)
-              </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '0.75rem' }}>
+          {/* Section 5: Existing & New Room Media */}
+          <div style={{ marginTop: '2rem' }}>
+            <h3 style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', marginBottom: '1rem', color: 'var(--text-heading)' }}>
+              5. Ảnh &amp; Video phòng ({existingImages.length + newFiles.length}/10)
+            </h3>
+
+            {existingImages.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
                 {existingImages.map((img) => (
                   <div key={img.id} style={{ position: 'relative', borderRadius: '8px', overflow: 'hidden', border: img.isCover ? '2px solid var(--primary)' : '1px solid var(--border-color)', aspectRatio: '4 / 3', backgroundColor: '#111' }}>
                     {isRoomVideo(img.imageUrl) ? (
-                      <video src={roomMediaUrl(img.imageUrl)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} muted />
+                      <video src={roomMediaUrl(img.imageUrl)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} muted controls />
                     ) : (
                       <img src={roomMediaUrl(img.imageUrl)} alt="Ảnh phòng" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     )}
@@ -491,8 +513,21 @@ export const LandlordEditRoom: React.FC = () => {
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            )}
+
+            {existingImages.length < 10 ? (
+              <RoomMediaPicker
+                files={newFiles}
+                onChange={setNewFiles}
+                disabled={saving}
+                slots={Math.max(0, 10 - existingImages.length)}
+              />
+            ) : (
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                Đã đạt tối đa 10 ảnh/video. Hãy xóa bớt tệp cũ nếu muốn tải lên tệp mới.
+              </p>
+            )}
+          </div>
 
           <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '2rem', padding: '1rem', fontSize: '1.1rem' }} disabled={saving}>
             <Save size={20} /> {saving ? 'Đang lưu...' : 'Cập nhật thông tin'}

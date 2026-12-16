@@ -1,4 +1,6 @@
 import { RowActions } from './RowActions';
+import { ShieldBan } from 'lucide-react';
+import { ReputationPanel } from '../../components/Reputation';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState } from 'react';
@@ -14,6 +16,7 @@ interface User {
   email: string;
   phoneNumber: string;
   role: string;
+  reputationScore: number;
   status: string;
 }
 
@@ -95,6 +98,24 @@ export const AdminUsers: React.FC = () => {
   const openEditModal = (u: User) => {
     setFormData({ id: u.id, fullName: u.fullName, email: u.email, phoneNumber: u.phoneNumber, password: '', role: u.role });
     setShowEditModal(true);
+  };
+
+  const banIdentity = async (u: User) => {
+    const result = await Swal.fire({
+      title: 'Khóa định danh vĩnh viễn?',
+      text: 'Tài khoản #' + u.id + ' của ' + u.fullName + ' sẽ bị khóa, toàn bộ phòng bị ẩn. CCCD và tài khoản ngân hàng đã lưu sẽ bị chặn dùng lại.',
+      icon: 'warning', input: 'textarea', inputLabel: 'Lý do đã xác minh (không nhập số giấy tờ hay tài khoản)',
+      inputAttributes: { maxlength: '1000' }, inputValidator: v => !v.trim() ? 'Vui lòng nhập lý do khóa' : undefined,
+      showCancelButton: true, cancelButtonText: 'Quay lại', confirmButtonText: 'Khóa định danh',
+      confirmButtonColor: '#b92332', focusCancel: true,
+    });
+    if (!result.isConfirmed) return;
+    try {
+      await api.post('/admin/users/' + u.id + '/ban-identity', {reason:result.value.trim()});
+      showToast('Đã khóa định danh và ẩn các phòng.', 'success');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Không thể khóa định danh.', 'error');
+    }
   };
 
   const handleToggleLockUser = async (user: User) => {
@@ -228,7 +249,7 @@ export const AdminUsers: React.FC = () => {
                       <span style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{u.fullName}</span>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{u.email}</div>
                     </td>
-                    <td>{u.phoneNumber}</td>
+                    <td>{u.phoneNumber}{u.role === 'LANDLORD' && <div style={{color:u.reputationScore < 40 ? 'var(--danger)' : 'var(--text-muted)'}}>Uy tín {u.reputationScore}/100</div>}</td>
                     <td>
                       <span style={{
                         fontSize: '11px',
@@ -275,6 +296,11 @@ export const AdminUsers: React.FC = () => {
                           <Eye size={14} />
                         </button>
                         {u.status !== 'SOFT_DELETED' && <RowActions>
+                        {u.role !== 'ADMIN' && currentUser?.id !== u.id && <button className="btn btn-outline btn-sm"
+                          title="Khóa định danh vĩnh viễn" aria-label="Khóa định danh vĩnh viễn"
+                          style={{color:'var(--danger)'}} onClick={() => banIdentity(u)}>
+                          <ShieldBan size={14} />
+                        </button>}
                         
                         {u.status !== 'SOFT_DELETED' && (
                           <button 
@@ -333,10 +359,10 @@ export const AdminUsers: React.FC = () => {
       {/* View Details Modal */}
       {viewUser && (
         <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '420px' }}>
+          <div className="modal-content contract-modal-shell" style={{ maxWidth: '540px' }}>
             <div className="modal-header">
               <h3>Chi tiết Tài khoản</h3>
-              <button onClick={() => setViewUser(null)} className="modal-close-btn"><X size={20} /></button>
+              <button onClick={() => setViewUser(null)} className="close-btn" aria-label="Đóng"><X size={20} /></button>
             </div>
             <div className="modal-body">
               <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: '1rem', marginBottom: '1rem' }}>
@@ -358,6 +384,9 @@ export const AdminUsers: React.FC = () => {
                 <span style={{ color: 'var(--text-muted)' }}>Trạng thái:</span>
                 <span style={{ fontWeight: 600 }}>{viewUser.status}</span>
               </div>
+              {viewUser.role === 'LANDLORD' && <ReputationPanel ownerId={viewUser.id} />}
+              {viewUser.role !== 'ADMIN' && <button className="btn btn-outline" style={{color:'var(--danger)'}}
+                onClick={() => { setViewUser(null); void banIdentity(viewUser); }}>Khóa định danh vĩnh viễn</button>}
             </div>
           </div>
         </div>

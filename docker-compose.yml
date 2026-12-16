@@ -19,6 +19,9 @@ services:
     restart: unless-stopped
     environment:
       SERVER_PORT: "8080"
+      # The nginx service overwrites X-Real-IP with the connection address.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_TOMCAT_REMOTEIP_REMOTEIPHEADER: X-Real-IP
       DB_URL: ${DB_URL}
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
@@ -27,6 +30,7 @@ services:
       JPA_SHOW_SQL: ${JPA_SHOW_SQL:-false}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       JWT_SECRET: ${JWT_SECRET:-RoomMatchDefaultCISecretKeyMinimum32BytesLong2026!}
+      APP_IDENTITY_PEPPER: ${APP_IDENTITY_PEPPER:-}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-3600000}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-dummy}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-dummy}

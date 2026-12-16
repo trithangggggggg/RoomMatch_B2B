@@ -26,7 +26,7 @@
 .admin-portal :is(.admin-overview section,.admin-wallet-metrics > div) { padding:16px; border-radius:var(--corner) }
 .admin-portal .admin-metric a { min-height:40px }
 .admin-portal .admin-metric strong { font-size:16px }
-.admin-portal .portal-main :is(.btn,select,input:not([type=checkbox],[type=radio],[type=file]),textarea,.admin-content button:not(.modal-close-btn)) {
+.admin-portal .portal-main :where(.btn,select,input:not([type=checkbox],[type=radio],[type=file]),textarea,.admin-content button:not(.modal-close-btn):not(.close-btn)) {
   min-height:var(--control); font:inherit; font-size:14px; border-radius:var(--corner); box-shadow:none; max-width:100%;
 }
 .admin-portal .portal-main :is(select,.input-control,textarea) { background:var(--bg-card); color:var(--text-heading); border:1px solid var(--border-color); padding:8px 12px }

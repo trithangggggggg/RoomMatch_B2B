@@ -6,6 +6,20 @@ import org.springframework.beans.factory.annotation.Value;
 
 @org.springframework.stereotype.Component
 public class InvoiceMapper {
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PlatformBankService platformBankService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private IdentityService identities;
+
+    public org.springframework.data.domain.Page<InvoiceResponse> mapPage(org.springframework.data.domain.Page<Invoice> page) {
+        var blocked = identities.blockedRecipients(page.getContent().stream().map(i -> i.getContract().getLandlord()).toList());
+        return page.map(invoice -> {
+            var result = map(invoice);
+            if (blocked.contains(invoice.getContract().getLandlord().getId())) result.blockRecipient();
+            return result;
+        });
+    }
+
     @Value("${admin.bank-id:vcb}") private String bank;
     @Value("${admin.bank-account-number:}") private String account;
     @Value("${admin.bank-account-name:}") private String holder;
@@ -14,18 +28,38 @@ public class InvoiceMapper {
         User landlord = invoice.getContract().getLandlord();
 
         boolean platform = "PLATFORM".equals(invoice.getPaymentRecipient());
+        var start = invoice.getContract().getStartDate();
+        var today = java.time.LocalDate.now(PaymentTerms.ZONE);
+        PlatformBankService.BankInfo info = (platform && platformBankService != null)
+                ? platformBankService.getBankInfo()
+                : new PlatformBankService.BankInfo("", bank, account, holder);
         return InvoiceResponse.builder()
-                .adminBankId(platform ? bank : null)
-                .adminBankAccountNumber(platform ? account : null)
-                .adminBankAccountName(platform ? holder : null)
+                .adminBankId(platform ? info.bankId() : null)
+                .adminBankAccountNumber(platform ? info.accountNumber() : null)
+                .adminBankAccountName(platform ? info.accountName() : null)
                 .landlordName(landlord.getFullName())
                 .isFirstInvoice(Boolean.TRUE.equals(invoice.getIsFirstInvoice()))
                 .paymentRecipient(platform ? "PLATFORM" : "LANDLORD")
                 .viewingDepositCredit(invoice.getViewingDepositCredit() == null ? 0 : invoice.getViewingDepositCredit())
                 .platformCommissionRate(invoice.getPlatformCommissionRate() == null ? 0 : invoice.getPlatformCommissionRate())
                 .platformCommissionAmount(invoice.getPlatformCommissionAmount() == null ? 0 : invoice.getPlatformCommissionAmount())
+                .tenantCashbackAmount(invoice.getTenantCashbackAmount())
+                .netPlatformRevenue(invoice.getNetPlatformRevenue())
                 .landlordPayoutAmount(invoice.getLandlordPayoutAmount() == null ? 0 : invoice.getLandlordPayoutAmount())
-                .payoutStatus(platform ? invoice.getPayoutStatus() : "NOT_APPLICABLE")
+                .payoutStatus(platform && invoice.getPayoutStatus() != null ? invoice.getPayoutStatus().name() : "NOT_APPLICABLE")
+                .version(invoice.getVersion())
+                .contractStartDate(start)
+                .disbursementUnlockAt(invoice.getDisbursementUnlockAt())
+                .checkedInAt(invoice.getCheckedInAt())
+                .disputedAt(invoice.getDisputedAt())
+                .slaDeadlineAt(invoice.getSlaDeadlineAt())
+                .disputeReason(invoice.getDisputeReason())
+                .settlementNote(invoice.getSettlementNote())
+                .refundAmount(invoice.getRefundAmount())
+                .cancelledBeforeStart(Boolean.TRUE.equals(invoice.getCancelledBeforeStart()))
+                .canRefundBeforeStart(platform && start != null && start.isAfter(today)
+                        && invoice.getPayoutStatus() != null && invoice.getPayoutStatus().held())
+                .earlyPaymentWarning(platform && start != null && start.isAfter(today.plusDays(14)))
                 .payoutAt(invoice.getPayoutAt())
                 .viewingRequestId(invoice.getViewingRequestId())
                 .id(invoice.getId())

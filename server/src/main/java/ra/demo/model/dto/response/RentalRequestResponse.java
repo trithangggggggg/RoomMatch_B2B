@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import ra.demo.model.enums.RequestStatus;
+import ra.demo.model.enums.ViewingFeedback;
 
 import java.time.LocalDateTime;
 
@@ -24,10 +25,12 @@ public class RentalRequestResponse {
     private String message;
     private String preferredViewingTime;
     private RequestStatus status;
+    private ViewingFeedback postViewingFeedback;
+    private LocalDateTime landlordCancelledAt;
     private String rejectReason;
     private LocalDateTime createdAt;
     
-    // Landlord info (only populated if status is ACCEPTED)
+    // Contact information is restricted until the viewing deposit is confirmed.
     private String landlordName;
     private String landlordPhone;
     private String landlordEmail;

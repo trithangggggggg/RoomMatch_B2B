@@ -1,0 +1,17 @@
+.cashback-settings { font-size: .85rem; color: var(--text-main); }
+.cashback-settings summary { cursor: pointer; }
+.cashback-settings summary svg { vertical-align: middle; margin: 0 4px; color: var(--primary); }
+.cashback-settings summary span { display: inline-block; margin-inline-start: 12px; font-size: .8rem; color: var(--text-muted); }
+.cashback-settings form { display: grid; gap: 12px; margin-block: 16px; }
+.cashback-settings fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; padding: 0; border: 0; min-width: 0; }
+.cashback-settings fieldset label { display: grid; gap: 6px; min-width: 0; font-weight: 600; }
+.cashback-settings .cashback-switch { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.cashback-settings .cashback-switch input { width: 18px; height: 18px; accent-color: var(--primary); }
+.cashback-settings p { margin: 0; color: var(--text-muted); }
+.cashback-settings p[role="alert"] { color: var(--danger); }
+.cashback-settings .cashback-example, .cashback-settings .cashback-buttons { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.cashback-settings .cashback-buttons { justify-content: flex-end; }
+.cashback-settings .cashback-example { padding: 12px; background: var(--primary-light); border-radius: 8px; }
+.cashback-settings .cashback-example b { color: var(--primary); white-space: nowrap; }
+.cashback-settings details { border-top: 1px solid var(--border-color); padding-top: 12px; }
+.cashback-settings details p { margin-top: 8px; }

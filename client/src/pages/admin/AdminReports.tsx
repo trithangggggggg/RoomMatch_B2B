@@ -282,13 +282,13 @@ export const AdminReports: React.FC = () => {
 
       {/* Resolve Modal */}
       {resolveModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content">
+        <div className="modal-overlay" onClick={() => setResolveModalOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 style={{ margin: 0 }}>
                 {resolveStatus === 'RESOLVED' ? 'Xác nhận xử phạt vi phạm' : 'Bác bỏ báo cáo vi phạm'}
               </h3>
-              <button onClick={() => setResolveModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.25rem' }}>✕</button>
+              <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setResolveModalOpen(false)}><X size={16} /></button>
             </div>
             
             <form onSubmit={handleResolveSubmit}>

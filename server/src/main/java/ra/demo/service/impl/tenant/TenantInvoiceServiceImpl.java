@@ -23,11 +23,12 @@ public class TenantInvoiceServiceImpl implements TenantInvoiceService {
     private final InvoiceRepository invoiceRepository;
     private final ra.demo.repository.UserRepository users;
     private final NotificationService notificationService;
+    private final ra.demo.service.common.IdentityService identities;
 
     @Override
     @Transactional(readOnly = true)
     public Page<InvoiceResponse> getTenantInvoices(Long tenantId, Pageable pageable) {
-        return invoiceRepository.findByContractTenantId(tenantId, pageable).map(this::mapToResponse);
+        return mapper.mapPage(invoiceRepository.findByContractTenantId(tenantId, pageable));
     }
 
     @Override
@@ -40,6 +41,9 @@ public class TenantInvoiceServiceImpl implements TenantInvoiceService {
             throw new CustomException("Bạn không có quyền thao tác trên hóa đơn này", 403);
         }
 
+        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
+            throw new CustomException("Hóa đơn đã hủy", 409);
+        }
         if (invoice.getStatus() == InvoiceStatus.PAID) {
             throw new CustomException("Hóa đơn này đã được thanh toán", 400);
         }
@@ -48,6 +52,7 @@ public class TenantInvoiceServiceImpl implements TenantInvoiceService {
             throw new CustomException("Bạn đã báo chuyển khoản rồi, vui lòng chờ bên nhận xác nhận", 400);
         }
 
+        if (!"PLATFORM".equals(invoice.getPaymentRecipient())) identities.requireRecipient(invoice.getContract().getLandlord());
         invoice.setStatus(InvoiceStatus.PENDING_CONFIRM);
         invoice.setTenantConfirmedAt(LocalDateTime.now());
         invoiceRepository.save(invoice);
@@ -71,7 +76,4 @@ public class TenantInvoiceServiceImpl implements TenantInvoiceService {
 
     private final ra.demo.service.common.InvoiceMapper mapper;
 
-    private InvoiceResponse mapToResponse(Invoice invoice) {
-        return mapper.map(invoice);
-    }
 }

@@ -29,7 +29,8 @@ export interface Room {
   id: number;
   landlordId: number;
   landlordName: string;
-  landlordPhone: string;
+  landlordPhone: string | null;
+  landlordContactUnlocked: boolean;
   roomName: string;
   address: string;
   area: number;

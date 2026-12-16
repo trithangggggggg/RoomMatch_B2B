@@ -3,8 +3,11 @@ import { roomDetailOptions } from '../apis/roomDetail';
 import { Heart, MapPin, Maximize2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { RoomImageSlider } from './RoomImageSlider';
+import { useAuth } from '../store/AuthContext';
+import { TrustBadge } from './Reputation';
 
 export interface Listing {
+  landlordReputationScore?: number;
   id: number;
   roomName: string;
   address: string;
@@ -20,8 +23,9 @@ interface Props {
 }
 
 export function ListingCard({ room, saved, onSave }: Props) {
+  const { user } = useAuth();
   const prefetch = () => {
-    void queryClient.prefetchQuery(roomDetailOptions(room.id));
+    void queryClient.prefetchQuery(roomDetailOptions(room.id, user?.id));
     void import('../pages/RoomDetails');
   };
 
@@ -31,6 +35,7 @@ export function ListingCard({ room, saved, onSave }: Props) {
         <Heart size={16} fill={saved ? 'currentColor' : 'none'} />
       </button>
       <Link to={`/rooms/${room.id}`} className="listing-link" onMouseEnter={prefetch} onFocus={prefetch}>
+        <TrustBadge score={room.landlordReputationScore} />
         <div className="listing-photo"><RoomImageSlider images={room.images} /></div>
         <div className="listing-copy">
           <strong>{room.price.toLocaleString('vi-VN')} đ/tháng</strong>

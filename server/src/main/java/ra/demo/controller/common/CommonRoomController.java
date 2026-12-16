@@ -43,7 +43,7 @@ public class CommonRoomController {
             @RequestParam(value = "radius", required = false) Double radius,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
-            @RequestParam(value = "sortBy", defaultValue = "createdAt") String sortBy,
+            @RequestParam(value = "sortBy", defaultValue = "ranked") String sortBy,
             @RequestParam(value = "direction", defaultValue = "DESC") String direction) {
 
         String safeSortBy = ALLOWED_SORT_FIELDS.contains(sortBy) ? sortBy : "createdAt";
@@ -52,7 +52,7 @@ public class CommonRoomController {
 
         Sort sort = direction.equalsIgnoreCase("ASC") ? Sort.by(safeSortBy).ascending() : Sort.by(safeSortBy).descending();
         sort = sort.and(Sort.by("id").descending());
-        Pageable pageable = PageRequest.of(safePage, safeSize, sort);
+        Pageable pageable = PageRequest.of(safePage, safeSize, ALLOWED_SORT_FIELDS.contains(sortBy) ? sort : Sort.unsorted());
 
         Page<RoomResponse> result = commonRoomService.searchRooms(search, roomType, priceMin, priceMax, areaMin, areaMax,
                 minCapacity, verifiedOnly, floorMin, floorMax, minRating, amenityIds, lat, lng, radius, pageable);

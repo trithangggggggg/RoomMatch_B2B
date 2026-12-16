@@ -1,4 +1,5 @@
 import { DashboardSkeleton } from '../../components/skeleton/DashboardSkeleton';
+import { ReputationPanel } from '../../components/Reputation';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { LandlordVerificationNotice } from '../../components/LandlordVerificationNotice';
 import React, { useMemo, useState } from 'react';
@@ -34,12 +35,22 @@ interface Request {
 }
 
 interface Invoice {
+  paymentRecipient?: string;
+  payoutStatus?: string;
+  landlordPayoutAmount?: number;
   id: number;
   month: number;
   year: number;
   totalAmount: number;
   status: string;
 }
+
+const received = (i: Invoice) => i.status === 'PAID' && (i.paymentRecipient !== 'PLATFORM'
+  || i.payoutStatus === 'DISBURSED' || i.payoutStatus === 'PARTIALLY_REFUNDED');
+const pendingPayment = (i: Invoice) => i.status === 'UNPAID' || i.status === 'PENDING_CONFIRM'
+  || (i.status === 'PAID' && !received(i) && i.payoutStatus !== 'REFUNDED');
+const addPayout = (sum: number, i: Invoice) =>
+  sum + (i.paymentRecipient === 'PLATFORM' ? i.landlordPayoutAmount ?? 0 : i.totalAmount ?? 0);
 
 export const LandlordDashboard: React.FC = () => {
   const { user, showToast } = useAuth();
@@ -177,15 +188,9 @@ export const LandlordDashboard: React.FC = () => {
     .reduce((sum, r) => sum + (r.price || 0), 0);
 
   // Tính doanh thu thực tế theo bộ lọc thời gian
-  const totalPaidRevenue = filteredInvoices
-    .filter(inv => inv.status === 'PAID')
-    .reduce((sum, inv) => sum + (inv.totalAmount || 0), 0);
-  const totalPendingRevenue = filteredInvoices
-    .filter(inv => inv.status === 'UNPAID' || inv.status === 'PENDING_CONFIRM')
-    .reduce((sum, inv) => sum + (inv.totalAmount || 0), 0);
-  const totalOverdueRevenue = filteredInvoices
-    .filter(inv => inv.status === 'OVERDUE')
-    .reduce((sum, inv) => sum + (inv.totalAmount || 0), 0);
+  const totalPaidRevenue = filteredInvoices.filter(received).reduce(addPayout, 0);
+  const totalPendingRevenue = filteredInvoices.filter(pendingPayment).reduce(addPayout, 0);
+  const totalOverdueRevenue = filteredInvoices.filter(inv => inv.status === 'OVERDUE').reduce(addPayout, 0);
 
   // Dữ liệu biểu đồ tỉ lệ lấp đầy
   const pieData = [
@@ -205,11 +210,9 @@ export const LandlordDashboard: React.FC = () => {
     }
     return chartMonths.map(m => {
       const monthItems = filteredInvoices.filter(inv => inv.month === m.monthNumber && inv.year === m.yearNumber);
-      const paid = monthItems.filter(inv => inv.status === 'PAID').reduce((sum, inv) => sum + (inv.totalAmount || 0), 0);
-      const unpaid = monthItems
-        .filter(inv => inv.status === 'UNPAID' || inv.status === 'PENDING_CONFIRM')
-        .reduce((sum, inv) => sum + (inv.totalAmount || 0), 0);
-      const overdue = monthItems.filter(inv => inv.status === 'OVERDUE').reduce((sum, inv) => sum + (inv.totalAmount || 0), 0);
+      const paid = monthItems.filter(received).reduce(addPayout, 0);
+      const unpaid = monthItems.filter(pendingPayment).reduce(addPayout, 0);
+      const overdue = monthItems.filter(inv => inv.status === 'OVERDUE').reduce(addPayout, 0);
       return {
         name: m.name,
         DoanhThu: paid,
@@ -219,7 +222,7 @@ export const LandlordDashboard: React.FC = () => {
     });
   }, [timeRange, safeInvoices.length, safeRevenueStats, chartMonths, filteredInvoices]);
 
-  const paidInPeriod = filteredInvoices.filter(inv => inv.status === 'PAID').length;
+  const paidInPeriod = filteredInvoices.filter(received).length;
   const reviewCount = safeRooms.reduce((n, room) => n + (room.ratingCount || 0), 0);
   const averageRating = reviewCount ? safeRooms.reduce((n, room) => n + (room.ratingAverage || 0) * (room.ratingCount || 0), 0) / reviewCount : 0;
 
@@ -228,6 +231,7 @@ export const LandlordDashboard: React.FC = () => {
   return (
     <div className="landlord-dashboard animate-fadeIn">
       <LandlordVerificationNotice status={user?.ekycStatus} />
+      <ReputationPanel />
 
       <div className="portal-title-row">
         <h2>Tổng quan</h2>

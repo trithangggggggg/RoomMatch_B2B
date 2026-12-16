@@ -7,6 +7,7 @@ import Swal from "sweetalert2";
 import api from "../../apis/axiosClient";
 import { useAuth } from "../../store/AuthContext";
 import { ContractDetailModal } from "../../components/contracts/ContractDetailModal";
+import { contractDeviceHeaders } from "../../utils/contractDevice";
 import { ReviewModal } from "../../components/review/ReviewModal";
 import { RoommateManagerModal } from "../../components/contracts/RoommateManagerModal";
 
@@ -47,10 +48,11 @@ export const TenantContracts: React.FC = () => {
     }
   };
 
-  const handleConfirmContract = async (contractId: number) => {
+  const handleConfirmContract = async (contractId: number, commercial: boolean) => {
     const result = await Swal.fire({
       title: "Xác nhận ký hợp đồng?",
-      text: "Sau khi xác nhận, hợp đồng sẽ có hiệu lực và hóa đơn kỳ đầu tiên sẽ được tạo.",
+      text: "Sau khi xác nhận, hợp đồng sẽ có hiệu lực và hóa đơn kỳ đầu tiên sẽ được tạo."
+        + (commercial ? " Quà dọn phòng nếu đủ điều kiện sẽ được trừ trực tiếp trên hóa đơn này." : ""),
       icon: "question",
       showCancelButton: true,
       confirmButtonText: "Đồng ý ký hợp đồng",
@@ -59,7 +61,7 @@ export const TenantContracts: React.FC = () => {
     });
     if (!result.isConfirmed) return;
     try {
-      await api.put(`/v1/contracts/tenant/${contractId}/confirm`);
+      await api.put(`/v1/contracts/tenant/${contractId}/confirm`, undefined, { headers: commercial ? contractDeviceHeaders() : {} });
       showToast("Ký xác nhận hợp đồng thành công!", "success");
     } catch (err: any) {
       showToast(err.response?.data?.message || "Không thể xác nhận hợp đồng", "error");
@@ -82,6 +84,46 @@ export const TenantContracts: React.FC = () => {
       showToast("Đã từ chối dự thảo hợp đồng", "info");
     } catch (err: any) {
       showToast(err.response?.data?.message || "Không thể từ chối hợp đồng", "error");
+    }
+  };
+
+  const handleConfirmDepositSettlement = async (contract: any) => {
+    const res = await Swal.fire({
+      title: `Đồng ý thanh lý cọc HĐ #${contract.id}?`,
+      text: `Chủ trọ đề xuất khấu trừ ${(contract.settlementDeductionAmount || 0).toLocaleString('vi-VN')} đ (${contract.settlementReason || 'không ghi chú'}). Sàn sẽ hoàn ${(contract.settlementRefundAmount || 0).toLocaleString('vi-VN')} đ về cho bạn.`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Đồng ý hoàn cọc',
+      cancelButtonText: 'Xem lại',
+      confirmButtonColor: '#087c28',
+    });
+    if (!res.isConfirmed) return;
+    try {
+      await api.put(`/v1/contracts/${contract.id}/deposit/tenant-confirm`);
+      showToast('Đã đồng ý thanh lý! Sàn sẽ chuyển khoản hoàn cọc cho bạn.', 'success');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Không thể xác nhận thanh lý', 'error');
+    }
+  };
+
+  const handleDisputeDepositSettlement = async (contract: any) => {
+    const { value: reason, isConfirmed } = await Swal.fire({
+      title: `Khiếu nại khấu trừ cọc HĐ #${contract.id}`,
+      text: `Chủ trọ đề xuất khấu trừ ${(contract.settlementDeductionAmount || 0).toLocaleString('vi-VN')} đ. Hãy nêu rõ lý do không đồng ý để Admin phân xử.`,
+      input: 'textarea',
+      inputPlaceholder: 'Nhập lý do khiếu nại...',
+      showCancelButton: true,
+      confirmButtonText: 'Gửi khiếu nại',
+      cancelButtonText: 'Hủy',
+      confirmButtonColor: '#ef4444',
+      inputValidator: (v) => !v?.trim() ? 'Vui lòng nhập lý do khiếu nại' : null,
+    });
+    if (!isConfirmed || !reason?.trim()) return;
+    try {
+      await api.put(`/v1/contracts/${contract.id}/deposit/tenant-dispute`, { reason: reason.trim() });
+      showToast('Đã gửi khiếu nại thanh lý cọc tới Admin RoomMatch.', 'info');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Không thể gửi khiếu nại', 'error');
     }
   };
 
@@ -146,52 +188,70 @@ export const TenantContracts: React.FC = () => {
           <table className="portal-table">
             <thead>
               <tr>
-                <th>Phòng</th>
-                <th style={{ width: '180px' }}>Thời hạn</th>
-                <th style={{ width: '120px' }}>Tiền cọc</th>
-                <th style={{ width: '140px' }}>Trạng thái</th>
-                <th style={{ width: '220px' }}>Thao tác</th>
+                <th>Hợp đồng & Phòng trọ</th>
+                <th>Chủ trọ</th>
+                <th>Thời hạn</th>
+                <th>Giá thuê & Cọc</th>
+                <th>Trạng thái</th>
+                <th style={{ textAlign: 'right' }}>Thao tác</th>
               </tr>
             </thead>
 
             <tbody>
-              {displayedContracts.map((contract) => (
+              {displayedContracts.map((contract) => {
+                const fmtDate = (d?: string) => {
+                  if (!d) return '—';
+                  const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                  return m ? `${m[3]}/${m[2]}/${m[1]}` : d;
+                };
+                return (
                 <tr key={contract.id}>
                   <td>
-                    <strong>Phòng {contract.roomNumber || '—'}</strong>
-                    <div style={{ fontSize: '0.85rem', color: 'var(--text-heading)', marginTop: '2px' }}>{contract.roomName}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{contract.roomAddress}</div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: "#666",
-                        marginTop: '4px'
-                      }}
-                    >
-                      Chủ trọ: {contract.landlordName}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary)', background: 'var(--primary-light)', padding: '1px 6px', borderRadius: '6px', flexShrink: 0 }}>
+                        #{contract.id}
+                      </span>
+                      <strong style={{ color: 'var(--text-heading)' }}>Phòng {contract.roomNumber || '—'} · {contract.roomName}</strong>
                     </div>
+                    <div className="table-subtext">{contract.roomAddress}</div>
                   </td>
 
-                  <td>
-                    {contract.startDate} đến {contract.endDate}
+                  <td className="table-cell-nowrap">
+                    <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{contract.landlordName || '—'}</div>
+                    {contract.landlordPhone && <div className="table-subtext">📞 {contract.landlordPhone}</div>}
                   </td>
 
-                  <td>{contract.depositAmount?.toLocaleString("vi-VN")} đ</td>
+                  <td className="table-cell-nowrap">
+                    <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>
+                      {fmtDate(contract.startDate)} → {fmtDate(contract.endDate)}
+                    </div>
+                    <div className="table-subtext">{contract.paymentMethod || 'Chuyển khoản'}</div>
+                  </td>
 
-                  <td>
+                  <td className="table-cell-nowrap">
+                    <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                      {contract.monthlyRent ? `${contract.monthlyRent.toLocaleString("vi-VN")} đ/tháng` : '—'}
+                    </div>
+                    <div className="table-subtext">Cọc: {contract.depositAmount?.toLocaleString("vi-VN") || '0'} đ</div>
+                    {contract.depositCustodyStatus && contract.depositCustodyStatus !== 'NOT_HELD' && (
+                      <div className="table-subtext" style={{ color: contract.depositCustodyStatus === 'DISPUTED' ? 'var(--danger)' : 'var(--primary)', fontWeight: 600 }}>
+                        {contract.depositCustodyStatus === 'HELD_BY_PLATFORM' && `🛡️ Sàn giữ hộ ${(contract.heldDepositAmount || 0).toLocaleString('vi-VN')} đ`}
+                        {contract.depositCustodyStatus === 'SETTLEMENT_PROPOSED' && `Chủ đề xuất trừ ${(contract.settlementDeductionAmount || 0).toLocaleString('vi-VN')} đ · Hoàn ${(contract.settlementRefundAmount || 0).toLocaleString('vi-VN')} đ`}
+                        {contract.depositCustodyStatus === 'DISPUTED' && '⚠️ Đang chờ Admin phân xử cọc'}
+                        {contract.depositCustodyStatus === 'READY_TO_RELEASE' && `✅ Chờ Sàn hoàn ${(contract.settlementRefundAmount || 0).toLocaleString('vi-VN')} đ`}
+                        {contract.depositCustodyStatus === 'RELEASED' && `✓ Đã hoàn ${(contract.settlementRefundAmount || 0).toLocaleString('vi-VN')} đ`}
+                      </div>
+                    )}
+                  </td>
+
+                  <td className="table-cell-nowrap">
                     <span className={`card-badge ${getContractStatusBadge(contract.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
                       {statusMap[contract.status] || contract.status}
                     </span>
                   </td>
 
-                  <td>
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: 8,
-                        flexWrap: "wrap",
-                      }}
-                    >
+                  <td style={{ textAlign: 'right' }}>
+                    <div className="table-action-group" style={{ justifyContent: 'flex-end' }}>
                       <button
                         className="btn btn-outline btn-sm"
                         onClick={() => {
@@ -199,27 +259,41 @@ export const TenantContracts: React.FC = () => {
                           setShowDetailPreview(true);
                         }}
                       >
-                        <Eye size={16} />
-                        Xem chi tiết
+                        <Eye size={14} /> Chi tiết
                       </button>
 
                       {contract.status === 'PENDING_CONFIRM' && (
                         <>
                           <button
                             className="btn btn-primary btn-sm"
-                            style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}
-                            onClick={() => handleConfirmContract(contract.id)}
+                            onClick={() => handleConfirmContract(contract.id, contract.commercialFeesEnabled)}
                           >
-                            <CheckCircle size={15} />
-                            Ký xác nhận
+                            <CheckCircle size={14} /> Ký xác nhận
                           </button>
                           <button
                             className="btn btn-outline btn-sm"
                             style={{ color: '#ef4444', borderColor: '#ef4444' }}
                             onClick={() => handleRejectContract(contract.id)}
                           >
-                            <XCircle size={15} />
-                            Từ chối
+                            <XCircle size={14} /> Từ chối
+                          </button>
+                        </>
+                      )}
+
+                      {contract.depositCustodyStatus === 'SETTLEMENT_PROPOSED' && (
+                        <>
+                          <button
+                            className="btn btn-primary btn-sm"
+                            onClick={() => handleConfirmDepositSettlement(contract)}
+                          >
+                            <CheckCircle size={14} /> Đồng ý hoàn cọc
+                          </button>
+                          <button
+                            className="btn btn-outline btn-sm"
+                            style={{ color: '#ef4444', borderColor: '#ef4444' }}
+                            onClick={() => handleDisputeDepositSettlement(contract)}
+                          >
+                            <XCircle size={14} /> Khiếu nại
                           </button>
                         </>
                       )}
@@ -229,8 +303,7 @@ export const TenantContracts: React.FC = () => {
                           className="btn btn-outline btn-sm"
                           onClick={() => setRoommateContractId(contract.id)}
                         >
-                          <Users size={16} />
-                          Nhân khẩu
+                          <Users size={14} /> Nhân khẩu
                         </button>
                       )}
 
@@ -255,7 +328,8 @@ export const TenantContracts: React.FC = () => {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -1,0 +1,32 @@
+.trust-badge {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #eac267;
+  background: #fff3c9;
+  color: #805012;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.listing-card .trust-badge { position: absolute; top: 14px; left: 12px; z-index: 2; pointer-events: none; }
+.trust-panel {
+  padding: 1rem 1.2rem;
+  margin: .6rem 0 1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  font-size: .88rem;
+  line-height: 1.5;
+}
+.trust-panel p { color: var(--text-muted); margin: .45rem 0; }
+.trust-summary { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.trust-summary meter { width: min(13rem, 100%); height: 1.1rem; }
+.trust-panel summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+.trust-event { display: flex; gap: .75rem; flex-wrap: wrap; border-top: 1px solid var(--border-color); padding: .55rem 0; }
+.trust-event time { color: var(--text-muted); }
+.trust-event strong { margin-left: auto; }

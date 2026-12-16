@@ -3,6 +3,7 @@ package ra.demo.model.dto.response;
 import lombok.Builder;
 import lombok.Data;
 import ra.demo.model.enums.ContractStatus;
+import ra.demo.model.enums.DepositCustodyStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -27,7 +28,16 @@ public class ContractResponse {
     private LocalDate startDate;
     private LocalDate endDate;
     private Double depositAmount;
+    private Double heldDepositAmount;
+    private DepositCustodyStatus depositCustodyStatus;
+    private Double settlementDeductionAmount;
+    private Double settlementRefundAmount;
+    private String settlementReason;
+    private String settlementTenantNote;
+    private LocalDateTime settlementProposedAt;
+    private LocalDateTime depositReleasedAt;
     private Double monthlyRent;
+    private boolean commercialFeesEnabled;
     private ContractStatus status;
     private String notes;
 

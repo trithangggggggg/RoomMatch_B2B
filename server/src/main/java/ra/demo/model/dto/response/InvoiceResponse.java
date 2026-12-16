@@ -16,8 +16,30 @@ public class InvoiceResponse {
     private Double viewingDepositCredit;
     private Double platformCommissionRate;
     private Double platformCommissionAmount;
+    private long tenantCashbackAmount;
+    private double netPlatformRevenue;
     private Double landlordPayoutAmount;
     private String payoutStatus;
+    private boolean payoutBlocked;
+
+    public void blockRecipient() {
+        payoutBlocked = true;
+        landlordBankName = null;
+        landlordBankAccount = null;
+        landlordBankAccountName = null;
+    }
+    private long version;
+    private java.time.LocalDate contractStartDate;
+    private java.time.Instant disbursementUnlockAt;
+    private java.time.Instant checkedInAt;
+    private java.time.Instant disputedAt;
+    private java.time.Instant slaDeadlineAt;
+    private String disputeReason;
+    private String settlementNote;
+    private boolean earlyPaymentWarning;
+    private boolean canRefundBeforeStart;
+    private boolean cancelledBeforeStart;
+    private Double refundAmount;
     private LocalDateTime payoutAt;
     private Long viewingRequestId;
     private String adminBankId, adminBankAccountNumber, adminBankAccountName, landlordName;

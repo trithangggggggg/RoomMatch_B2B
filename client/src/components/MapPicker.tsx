@@ -333,7 +333,7 @@ export const MapPicker: React.FC<MapPickerProps> = ({
 
         {/* Crosshair hint overlay */}
         <div className="map-picker-crosshair-hint">
-          Click vào bản đồ để ghim vị trí
+          Click để ghim vị trí · Dùng nút +/− để thu phóng
         </div>
       </div>
 

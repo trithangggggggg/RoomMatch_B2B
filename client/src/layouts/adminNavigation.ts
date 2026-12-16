@@ -12,6 +12,8 @@ export const adminGroups = [
   { label: 'Kiểm duyệt', items: [
     { path: 'ekyc', icon: BadgeCheck, label: 'Xác minh eKYC' },
     { path: 'reports', icon: ShieldAlert, label: 'Báo cáo vi phạm' },
+    { path: 'leakage-alerts', icon: ShieldAlert, label: 'Cảnh báo né sàn' },
+    { path: 'blacklist', icon: ShieldAlert, label: 'Định danh bị khóa' },
     { path: 'reviews', icon: Star, label: 'Đánh giá phòng' },
   ] },
   { label: 'Giám sát', items: [

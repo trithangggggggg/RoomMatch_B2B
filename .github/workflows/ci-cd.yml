@@ -85,7 +85,10 @@ jobs:
           ADMIN_INITIAL_EMAIL: ${{ secrets.ADMIN_INITIAL_EMAIL || 'admin@roommatch.vn' }}
           ADMIN_INITIAL_PASSWORD: ${{ secrets.ADMIN_INITIAL_PASSWORD || 'admin@123456' }}
         run: |
+          export APP_IDENTITY_PEPPER="$(openssl rand -hex 32)"
           docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build --wait --wait-timeout 300
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T postgres-ci \
+            psql -U postgres -d postgres -v ON_ERROR_STOP=1 < server/src/test/resources/identity_index_postgresql.sql
 
       - name: Smoke test kiểm tra dịch vụ
         run: |
@@ -164,7 +167,7 @@ jobs:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
-          DEPLOY_DIR: ${{ github.event.repository.name }}
+          DEPLOY_DIR: roommatch
           BRANCH_NAME: ${{ github.ref_name }}
           APP_PORT: ${{ secrets.APP_PORT || '80' }}
           DB_URL: ${{ secrets.DB_URL || 'jdbc:postgresql://aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0' }}
@@ -172,6 +175,7 @@ jobs:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           DB_POOL_MAX: ${{ secrets.DB_POOL_MAX || '5' }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          APP_IDENTITY_PEPPER: ${{ secrets.APP_IDENTITY_PEPPER }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
@@ -189,13 +193,13 @@ jobs:
           ADMIN_BANK_ID: ${{ secrets.ADMIN_BANK_ID || 'vcb' }}
           ADMIN_BANK_ACCOUNT_NUMBER: ${{ secrets.ADMIN_BANK_ACCOUNT_NUMBER }}
           ADMIN_BANK_ACCOUNT_NAME: ${{ secrets.ADMIN_BANK_ACCOUNT_NAME }}
-          ADMIN_VIEWING_DEPOSIT: ${{ secrets.ADMIN_VIEWING_DEPOSIT || '500000' }}
+          ADMIN_VIEWING_DEPOSIT: ${{ secrets.ADMIN_VIEWING_DEPOSIT || '50000' }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           password: ${{ secrets.SERVER_PASSWORD }}
-          envs: APP_IMAGE,FRONTEND_IMAGE,APP_TAG,GHCR_USER,GHCR_TOKEN,REPO_URL,DEPLOY_DIR,BRANCH_NAME,APP_PORT,DB_URL,DB_USERNAME,DB_PASSWORD,DB_POOL_MAX,JWT_SECRET,CLOUDINARY_CLOUD_NAME,CLOUDINARY_API_KEY,CLOUDINARY_API_SECRET,MAIL_USERNAME,MAIL_PASSWORD,CORS_ALLOWED_ORIGINS,OAUTH2_REDIRECT_URI,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET,ADMIN_INITIAL_EMAIL,ADMIN_INITIAL_PASSWORD,ADMIN_BANK_NAME,ADMIN_BANK_ID,ADMIN_BANK_ACCOUNT_NUMBER,ADMIN_BANK_ACCOUNT_NAME,ADMIN_VIEWING_DEPOSIT
+          envs: APP_IMAGE,FRONTEND_IMAGE,APP_TAG,GHCR_USER,GHCR_TOKEN,REPO_URL,DEPLOY_DIR,BRANCH_NAME,APP_PORT,DB_URL,DB_USERNAME,DB_PASSWORD,DB_POOL_MAX,JWT_SECRET,APP_IDENTITY_PEPPER,CLOUDINARY_CLOUD_NAME,CLOUDINARY_API_KEY,CLOUDINARY_API_SECRET,MAIL_USERNAME,MAIL_PASSWORD,CORS_ALLOWED_ORIGINS,OAUTH2_REDIRECT_URI,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET,ADMIN_INITIAL_EMAIL,ADMIN_INITIAL_PASSWORD,ADMIN_BANK_NAME,ADMIN_BANK_ID,ADMIN_BANK_ACCOUNT_NUMBER,ADMIN_BANK_ACCOUNT_NAME,ADMIN_VIEWING_DEPOSIT
           script: |
             set -e
             echo ">>> [Cleanup] Giải phóng dung lượng ổ đĩa VPS trước khi deploy..."
@@ -204,18 +208,29 @@ jobs:
             docker builder prune -af || true
             df -h /
 
+            AUTH_REPO_URL="https://x-access-token:${GHCR_TOKEN}@github.com/${{ github.repository }}.git"
             if [ ! -d "$HOME/$DEPLOY_DIR/.git" ]; then
-              git clone --depth 1 -b "$BRANCH_NAME" "$REPO_URL" "$HOME/$DEPLOY_DIR"
+              if [ -f "$HOME/$DEPLOY_DIR/.env" ]; then
+                cp "$HOME/$DEPLOY_DIR/.env" /tmp/roommatch_keep.env
+              fi
+              rm -rf "$HOME/$DEPLOY_DIR"
+              git clone --depth 1 -b "$BRANCH_NAME" "$AUTH_REPO_URL" "$HOME/$DEPLOY_DIR"
+              if [ -f /tmp/roommatch_keep.env ]; then
+                mv /tmp/roommatch_keep.env "$HOME/$DEPLOY_DIR/.env"
+                chmod 600 "$HOME/$DEPLOY_DIR/.env"
+              fi
             fi
             cd "$HOME/$DEPLOY_DIR"
+            git remote set-url origin "$AUTH_REPO_URL"
             git fetch --depth 1 origin "$BRANCH_NAME"
             git reset --hard "origin/$BRANCH_NAME"
+            git remote set-url origin "$REPO_URL"
 
             if [ ! -f .env ]; then
               cp .env.example .env 2>/dev/null || touch .env
             fi
 
-            for KEY in APP_PORT DB_URL DB_USERNAME DB_PASSWORD DB_POOL_MAX JWT_SECRET \
+            for KEY in APP_PORT DB_URL DB_USERNAME DB_PASSWORD DB_POOL_MAX JWT_SECRET APP_IDENTITY_PEPPER \
                        CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET \
                        MAIL_USERNAME MAIL_PASSWORD CORS_ALLOWED_ORIGINS OAUTH2_REDIRECT_URI \
                        SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID \
@@ -233,6 +248,7 @@ jobs:
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             export APP_IMAGE FRONTEND_IMAGE APP_TAG
+            if [ -z "${APP_IDENTITY_PEPPER:-}" ]; then unset APP_IDENTITY_PEPPER; fi
             docker compose --env-file .env pull app nginx
             docker compose --env-file .env up -d --no-build --wait --wait-timeout 300
             docker logout ghcr.io

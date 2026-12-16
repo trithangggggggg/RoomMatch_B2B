@@ -44,6 +44,7 @@ const budgetOptions = [{ value: '', text: 'Khoảng giá' }, ...[2, 3, 4, 5, 10]
 
 const regionSuggestions = [
   { name: 'Hà Nội', city: 'Toàn thành phố' },
+  { name: 'TP. Hồ Chí Minh', city: 'Toàn thành phố' },
   { name: 'Cầu Giấy', city: 'Hà Nội' },
   { name: 'Đống Đa', city: 'Hà Nội' },
   { name: 'Thanh Xuân', city: 'Hà Nội' },

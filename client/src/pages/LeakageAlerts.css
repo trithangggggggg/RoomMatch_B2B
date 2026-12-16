@@ -1,0 +1,26 @@
+.leakage-page { display: grid; gap: 1rem; min-width: 0; }
+.leakage-page .portal-title-row { flex-wrap: wrap; gap: 1rem; }
+.leakage-page select.input-control { width: auto; max-width: 100%; }
+.leakage-card {
+  display: grid;
+  gap: .75rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border-radius: 16px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  overflow-wrap: anywhere;
+}
+.leakage-row, .leakage-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.leakage-row { justify-content: space-between; }
+.leakage-card small { color: var(--text-muted); }
+.leakage-card svg { vertical-align: middle; }
+.leakage-card p { margin: 0; white-space: pre-wrap; line-height: 1.6; }
+.leakage-card b { display: block; font-size: .86rem; }
+.leakage-state { color: var(--primary); font-size: .9rem; font-weight: 600; }
+.leakage-actions:empty { display: none; }
+.leakage-card > button { justify-self: start; }

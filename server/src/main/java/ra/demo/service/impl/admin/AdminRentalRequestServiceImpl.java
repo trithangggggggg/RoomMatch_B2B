@@ -69,6 +69,7 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
     @Autowired private ra.demo.repository.ContractRepository contracts;
     @Autowired private ra.demo.repository.InvoiceRepository invoices;
     @Autowired private ra.demo.service.common.AuditLogService audit;
+    @Autowired private ra.demo.service.common.ReputationService reputation;
     @org.springframework.beans.factory.annotation.Value("${admin.viewing-deposit:50000}") private double fallback;
 
     @Override
@@ -80,6 +81,12 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
     @Override
     @Transactional
     public void adminRefundDeposit(String email, Long id, String reason) {
+        adminRefundDeposit(email, id, reason, false);
+    }
+
+    @Override
+    @Transactional
+    public void adminRefundDeposit(String email, Long id, String reason, boolean verifiedMismatch) {
         RentalRequest request = rentalRequestRepository.findLockedById(id)
                 .orElseThrow(() -> new ra.demo.exception.CustomException("Không tìm thấy cọc",404));
         if (request.getStatus() != RequestStatus.DEPOSIT_CONFIRMED && request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED)
@@ -87,6 +94,14 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
         if (invoices.existsByViewingRequestId(id))
             throw new ra.demo.exception.CustomException("Cọc đã khấu trừ trên hóa đơn kỳ đầu. Không thể hoàn lần hai.",409);
         Room room = roomRepository.findForMediaUpdate(request.getRoom().getId()).orElseThrow();
+        if (verifiedMismatch) {
+            if (request.getStatus() != RequestStatus.DEPOSIT_CONFIRMED
+                    || request.getPostViewingFeedback() != ra.demo.model.enums.ViewingFeedback.MISMATCH_OR_UNAVAILABLE
+                    || reason == null || reason.isBlank())
+                throw new ra.demo.exception.CustomException("Cần phản hồi sai mô tả và lý do xác minh.", 409);
+            reputation.viewingPenalty(request, ra.demo.model.enums.ReputationEvent.VERIFIED_MISMATCH);
+            audit.record(email, "VERIFIED_MISMATCH", "RentalRequest", id, reason);
+        }
         request.setStatus(RequestStatus.REFUNDED);
         request.setRejectReason(reason);
         if (request.getDepositAmount() == null) request.setDepositAmount(fallback);
@@ -122,6 +137,7 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
         request.setDepositAmount(expected);
         audit.record(email, "CONFIRM_DEPOSIT", "RentalRequest", id, "LH" + id);
         request.setStatus(RequestStatus.DEPOSIT_CONFIRMED);
+        request.setDepositConfirmedAt(java.time.LocalDateTime.now());
         RentalRequest saved = rentalRequestRepository.save(request);
 
         room.setStatus(RoomStatus.TEMPORARILY_HIDDEN);
