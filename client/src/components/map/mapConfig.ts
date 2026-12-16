@@ -29,9 +29,9 @@ export function mapOptions(mode: keyof typeof MAP_ZOOM_CONFIG) {
   };
 }
 
-// CartoDB Voyager (free, no API key, no HTTP->HTTPS Referer blocking, crisp Retina tiles)
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// Esri World Street Map (free public tiles, no API key, no Referer blocking, works reliably across Vietnam ISPs)
+const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+const attribution = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors';
 
 function observeTheme(notify: () => void) {
   const observer = new MutationObserver(notify);
@@ -44,7 +44,7 @@ export function useIsDarkTheme() {
 }
 
 export function CartoTiles() {
-  return createElement(TileLayer, { url: TILE_URL, attribution, subdomains: 'abcd', maxZoom: 19 });
+  return createElement(TileLayer, { url: TILE_URL, attribution, maxZoom: 19 });
 }
 
 export function MapResizeHandler() {
