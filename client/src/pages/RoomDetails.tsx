@@ -309,10 +309,10 @@ export const RoomDetails: React.FC = () => {
           {/* Location Map */}
           {room.latitude && room.longitude && (
             <div>
-              <h3 style={{ marginBottom: '0.625rem' }}>{room.landlordContactUnlocked ? 'Vị trí trên bản đồ' : 'Khu vực phòng trọ (bán kính 800 m)'}</h3>
+              <h3 style={{ marginBottom: '0.625rem' }}>Vị trí trên bản đồ</h3>
               <div style={{ height: '350px', width: '100%', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', marginBottom: '1.5rem' }}>
                 <DeferredMap key={id} latitude={room.latitude} longitude={room.longitude}
-                  roomName={room.roomName} address={room.address} approximate={!room.landlordContactUnlocked} />
+                  roomName={room.roomName} address={room.address} approximate={false} />
               </div>
             </div>
           )}

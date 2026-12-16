@@ -173,7 +173,7 @@ class LeakageIntegrationTest {
                 .andExpect(jsonPath("$.landlordPhone").doesNotExist()).andExpect(jsonPath("$.roomNumber").doesNotExist())
                 .andExpect(jsonPath("$.address").value("Đường Láng, Hà Nội"))
                 .andExpect(jsonPath("$.description").value("Liên hệ ***"))
-                .andExpect(jsonPath("$.latitude").value(21.025)).andExpect(jsonPath("$.longitude").value(105.845));
+                .andExpect(jsonPath("$.latitude").value(room.getLatitude())).andExpect(jsonPath("$.longitude").value(room.getLongitude()));
         detail(user(UserRole.TENANT, "0987654324")).andExpect(jsonPath("$.landlordPhone").doesNotExist());
         detail(user(UserRole.LANDLORD, "0987654325")).andExpect(jsonPath("$.landlordPhone").doesNotExist());
         for (User authorized : new User[]{owner, admin, tenant}) {
