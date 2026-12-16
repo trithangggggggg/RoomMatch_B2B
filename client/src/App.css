@@ -1200,4 +1200,105 @@ input[type="time"].input-control {
   .modal-body .input-control {
     font-size: 16px !important;
   }
+
+  /* Global mobile overflow guard (clip preserves sticky positioning) */
+  html, body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  /* Prevent Notification & User dropdowns from clipping off left screen edge */
+  .navbar .user-dropdown {
+    position: fixed !important;
+    top: 60px !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px) !important;
+    z-index: 1200;
+  }
+
+  /* Ensure tall modals scroll cleanly inside viewport without hiding footer buttons */
+  .modal-overlay {
+    padding: 12px !important;
+    align-items: center;
+  }
+  .modal-content {
+    max-height: calc(100dvh - 24px);
+    display: flex;
+    flex-direction: column;
+  }
+  .modal-content > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+  .modal-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .modal-footer {
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Smooth natural scroll for Tenant / Landlord / Admin portals on mobile */
+  #root:has(.portal-layout) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  #root > .portal-layout {
+    height: auto;
+    min-height: calc(100dvh - 56px);
+    overflow: visible;
+  }
+  #root .portal-layout .portal-main {
+    overflow: visible;
+    padding: 14px 12px 28px;
+  }
+  #root .portal-layout :is(.table-container, .table-responsive, .landlord-invoices-table-wrap) {
+    max-height: none !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-title-row,
+  .table-controls {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .portal-title-row h1,
+  .portal-title-row h2 {
+    font-size: 1.25rem;
+  }
+
+  /* Room Details mobile polish */
+  .detail-layout,
+  .room-detail-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 16px;
+  }
+  .detail-layout > *,
+  .room-detail-layout > * {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 440px) {
+  .context-mobile-header {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .trozi-mobile-slogan {
+    display: none;
+  }
+  .navbar .nav-actions .btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
 }

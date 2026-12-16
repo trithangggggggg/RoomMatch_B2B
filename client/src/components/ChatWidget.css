@@ -807,3 +807,24 @@
   line-height: 1.45;
 }
 
+@media (max-width: 600px) {
+  .chat-widget-container {
+    right: 12px;
+    bottom: 16px;
+  }
+  .chat-float-btn {
+    width: 50px;
+    height: 50px;
+  }
+  .chat-window {
+    width: min(calc(100vw - 24px), 360px);
+    height: min(74dvh, 520px);
+    max-height: calc(100dvh - 100px);
+    border-radius: 14px;
+  }
+  .chat-window input,
+  .chat-window textarea {
+    font-size: 16px;
+  }
+}
+
