@@ -60,7 +60,12 @@
 .rm-map-shell .leaflet-control-attribution {
   border-top-left-radius: 8px;
   font-size: 10px;
-  line-height: 14px;
+  line-height: 15px;
+  padding: 1px 6px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-heading);
   background: var(--rm-glass);
 }
@@ -243,9 +248,9 @@
 .rm-map-floating-actions {
   position: absolute;
   z-index: 400;
-  right: 14px;
-  bottom: 20px;
-  left: 14px;
+  right: 12px;
+  bottom: 26px;
+  left: 12px;
   justify-content: flex-end;
   pointer-events: none;
 }
@@ -320,10 +325,11 @@
 .map-picker-coords a { font-family: var(--font-sans); font-weight: 700; }
 
 @container (max-width: 430px) {
-  .rm-map-floating-actions { left: 8px; right: 8px; gap: 5px; }
-  .rm-map-floating-actions > * { padding: 8px; font-size: 11px; }
+  .rm-map-floating-actions { left: 8px; right: 8px; bottom: 26px; gap: 6px; justify-content: space-between; }
+  .rm-map-floating-actions > * { padding: 7px 9px; font-size: 11px; white-space: nowrap; flex: 1 1 auto; }
   .rm-map-zoom-badge { font-size: 11px; padding-inline: 8px; }
   .map-picker-crosshair-hint { right: 8px; left: auto; transform: none; }
+  .rm-map-shell .leaflet-control-attribution { font-size: 9px; line-height: 14px; }
 }
 
 @container (max-height: 310px) {

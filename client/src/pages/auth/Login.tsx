@@ -40,11 +40,11 @@ export const Login: React.FC = () => {
 
   return (
     <div className="auth-page" style={{ background: 'radial-gradient(circle at bottom, var(--primary-glow) 0%, transparent 60%)' }}>
-      <div className="auth-card" style={{ maxWidth: '750px', padding: '2.5rem', textAlign: 'left' }}>
-        <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.5rem', textDecoration: 'none', transition: 'color 0.2s' }} className="hover-text-primary">
+      <div className="auth-card auth-card-wide" style={{ maxWidth: '750px', padding: '2.5rem', textAlign: 'left' }}>
+        <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.25rem', textDecoration: 'none', transition: 'color 0.2s' }} className="hover-text-primary">
           <ArrowLeft size={14} /> Quay lại trang chủ
         </Link>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', gap: '1rem' }}>
+        <div className="auth-card-head">
           <div>
             <h2 style={{ fontSize: '1.4rem', marginBottom: '0.25rem' }}>Chào Mừng Trở Lại</h2>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Đăng nhập vào tài khoản Trozi</p>
@@ -52,9 +52,9 @@ export const Login: React.FC = () => {
           <img src="/trozi-logo-bg.jpg" alt="Trozi" className="trozi-brand-logo-bg" />
         </div>
 
-        <div style={{ display: 'flex', gap: '2rem', alignItems: 'stretch' }}>
+        <div className="auth-split-grid">
           {/* Cột trái: Form nhập liệu */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div className="auth-split-col">
             <form onSubmit={handleSubmit}>
               <div className="form-group" style={{ marginBottom: '0.75rem' }}>
                 <div className="input-with-icon">
@@ -107,11 +107,11 @@ export const Login: React.FC = () => {
             </form>
           </div>
 
-          {/* Đường kẻ dọc phân cách */}
-          <div style={{ width: '1px', backgroundColor: 'var(--border-color)' }}></div>
+          {/* Đường kẻ phân cách */}
+          <div className="auth-split-divider"></div>
 
           {/* Cột phải: OAuth & Links */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div className="auth-split-col">
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1rem', textAlign: 'center' }}>
               Hoặc đăng nhập bằng
             </p>

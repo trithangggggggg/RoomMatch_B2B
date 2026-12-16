@@ -84,11 +84,13 @@
   .sticky-toolbar { flex-wrap: wrap; gap: 8px; position: static; }
   .gallery-container { height: auto; aspect-ratio: 4 / 3; }
   .mobile-viewing-bar {
-    position: sticky; bottom: 0; z-index: 10; display: flex;
-    align-items: center; justify-content: space-between; gap: 8px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 95; display: flex;
+    align-items: center; justify-content: space-between; gap: 10px;
     padding: 12px 16px max(12px, env(safe-area-inset-bottom));
     background: var(--bg-card); border-top: 1px solid var(--border-color);
+    box-shadow: 0 -4px 16px rgb(15 23 42 / 10%);
   }
+  body:has(.mobile-viewing-bar) { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
   .container:has(.mobile-viewing-bar) { display: flex; flex-direction: column; }
   .tenant-requests .portal-table, .tenant-requests .portal-table tbody { display: block; }
   .tenant-requests .portal-table thead { position: absolute; clip-path: inset(50%); }
@@ -135,7 +137,7 @@
 }
 .listing-card:hover { border-color: var(--primary); }
 .listing-link { height: 100%; display: flex; flex-direction: column; color: var(--text-heading); }
-.listing-photo { aspect-ratio: 4/3; overflow: hidden; background-color: var(--bg-hover); }
+.listing-photo { width: 100%; display: block; aspect-ratio: 4/3; overflow: hidden; background-color: var(--bg-hover); }
 .listing-save {
   position: absolute; z-index: 2; right: 12px; top: 12px; display: grid; place-items: center;
   width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-color);
@@ -506,7 +508,7 @@
 .search-page .sticky-toolbar { margin-bottom: 8px; }
 .search-page .sticky-toolbar h1 { font-size: clamp(20px, 1.6vw, 26px); }
 .search-page .active-search-filters:not(:empty) { margin-bottom: 8px; }
-.search-page .listing-photo { aspect-ratio: 16/9; max-height: 165px; }
+.search-page .listing-photo { width: 100%; aspect-ratio: 16/9; max-height: 165px; }
 .search-page .listing-copy { padding: 9px 11px; gap: 3px; }
 .search-page .listing-copy strong { font-size: 16px; }
 .search-page .listing-copy h3 { font-size: 14px; line-height: 1.35; margin: 0; }
@@ -1088,5 +1090,114 @@ html:has(.portal-layout), body:has(.portal-layout) { overflow: hidden; }
     padding-top: 1rem;
     border-left: none;
     border-top: 1px solid var(--border-color);
+  }
+}
+
+/* =========================================================================
+   Auth split layout (Login / TenantRegister / LandlordRegister) & Mobile UI
+   ========================================================================= */
+.auth-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  gap: 1rem;
+}
+
+.auth-split-grid {
+  display: flex;
+  gap: 2rem;
+  align-items: stretch;
+}
+
+.auth-split-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.auth-split-divider {
+  width: 1px;
+  background-color: var(--border-color);
+  flex-shrink: 0;
+}
+
+/* Prevent iOS Safari datetime-local / date / select inputs from overflowing modals */
+.modal-content {
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.modal-body {
+  overflow-x: hidden;
+}
+
+.modal-body .form-group {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.modal-body input.input-control,
+.modal-body select.input-control,
+.modal-body textarea.input-control,
+input[type="date"].input-control,
+input[type="datetime-local"].input-control,
+input[type="time"].input-control {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+@media (max-width: 768px) {
+  /* Full-bleed room card photo on mobile /rooms */
+  .search-page .listing-photo {
+    width: 100%;
+    max-height: none;
+    aspect-ratio: 16 / 10;
+  }
+
+  /* Responsive single-column Auth pages on mobile */
+  #root:has(.auth-page) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  #root > .auth-page {
+    overflow: visible;
+    align-items: flex-start;
+    padding: 16px 12px 32px;
+  }
+  #root > .auth-page > .auth-card {
+    max-height: none;
+    overflow: visible;
+  }
+  .auth-card.auth-card-wide {
+    padding: 1.4rem 1.15rem !important;
+  }
+  .auth-card-head {
+    margin-bottom: 1.15rem;
+    gap: 0.75rem;
+  }
+  .auth-card-head .trozi-brand-logo-bg {
+    height: 36px;
+  }
+  .auth-split-grid {
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .auth-split-divider {
+    width: 100%;
+    height: 1px;
+  }
+  .auth-card .input-control,
+  .modal-body .input-control {
+    font-size: 16px !important;
   }
 }

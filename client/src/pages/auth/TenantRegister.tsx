@@ -94,20 +94,21 @@ export const TenantRegister: React.FC = () => {
 
   return (
     <div className="auth-page" style={{ background: 'radial-gradient(circle at bottom, var(--primary-glow) 0%, transparent 60%)' }}>
-      <div className="auth-card" style={{ maxWidth: '750px', padding: '2.5rem', textAlign: 'left' }}>
-        <Link to="/register" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem', textDecoration: 'none', transition: 'color 0.2s' }} className="hover-text-primary">
+      <div className="auth-card auth-card-wide" style={{ maxWidth: '750px', padding: '2.5rem', textAlign: 'left' }}>
+        <Link to="/register" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.25rem', textDecoration: 'none', transition: 'color 0.2s' }} className="hover-text-primary">
           <ArrowLeft size={16} /> Quay lại chọn tài khoản
         </Link>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+        <div className="auth-card-head">
           <div>
             <h2 style={{ fontSize: '1.3rem', marginBottom: '0.25rem' }}>Đăng Ký Người Tìm Thuê</h2>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Tạo tài khoản để tìm phòng trọ</p>
           </div>
+          <img src="/trozi-logo-bg.jpg" alt="Trozi" className="trozi-brand-logo-bg" />
         </div>
 
-        <div style={{ display: 'flex', gap: '2rem', alignItems: 'stretch' }}>
+        <div className="auth-split-grid">
           {/* Cột trái: Form nhập liệu */}
-          <div style={{ flex: 1 }}>
+          <div className="auth-split-col">
             {!isOtpSent ? (
               <form onSubmit={handleSubmit}>
                 <div className="form-group" style={{ marginBottom: '0.65rem' }}>
@@ -215,11 +216,11 @@ export const TenantRegister: React.FC = () => {
             )}
           </div>
 
-          {/* Đường kẻ dọc phân cách */}
-          <div style={{ width: '1px', backgroundColor: 'var(--border-color)' }}></div>
+          {/* Đường kẻ phân cách */}
+          <div className="auth-split-divider"></div>
 
           {/* Cột phải: OAuth & Links */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div className="auth-split-col">
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1rem', textAlign: 'center' }}>
               Hoặc đăng nhập nhanh bằng
             </p>
