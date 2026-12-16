@@ -267,8 +267,8 @@
   .home-listings .container { padding-block: 24px; }
   .home-listings .section-header-row > a { white-space: nowrap; padding-inline: 0; }
   .search-page .search-layout:not(.with-map) { grid-template-columns: minmax(0,1fr); }
-  .container:has(.room-gallery) { padding-top: 0; }
-  .container:has(.room-gallery) > .breadcrumb { display: none; }
+  .container:has(.room-gallery), .container:has(.rm-gallery) { padding-top: 0; }
+  .container:has(.room-gallery) > .breadcrumb, .container:has(.rm-gallery) > .breadcrumb { display: none; }
   .room-gallery { margin: 0 -16px 16px; }
   .room-gallery .gallery-container { border: 0; border-radius: 0; }
   .dashboard-kpis article:nth-child(n+3), .dashboard-kpis small, .dashboard-kpis a { display: none; }

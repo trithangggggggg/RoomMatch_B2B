@@ -1,6 +1,6 @@
 import { roomTypeLabels } from '../types/roomType';
 import { TrustBadge } from '../components/Reputation';
-import { roomMediaUrl, isRoomVideo, roomPoster } from '../apis/roomMedia';
+import { roomMediaUrl } from '../apis/roomMedia';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
@@ -17,6 +17,7 @@ import { SkeletonBox } from '../components/skeleton/SkeletonBox';
 import { useIntersectionObserver } from '../hooks/useIntersectionObserver';
 import type { LocationProps } from '../components/RoomLocationMap';
 import { TenantCostEstimator } from '../components/room/TenantCostEstimator';
+import { RoomMediaGallery } from '../components/room/RoomMediaGallery';
 
 const RoomLocationMap = lazy(() => import('../components/RoomLocationMap'));
 
@@ -69,9 +70,6 @@ export const RoomDetails: React.FC = () => {
   const eligibleContractId = user?.role === 'TENANT' && contracts?.find(c =>
     c.roomId === Number(id) && ['TERMINATED', 'EXPIRED'].includes(c.status) && !c.reviewed
   )?.id;
-  const [selection, setSelection] = useState<{ id: string; url: string }>();
-  const cover = room?.images?.find(img => img.isCover) ?? room?.images?.[0];
-  const activeImage = selection?.id === id ? selection.url : cover ? roomMediaUrl(cover.imageUrl) : '';
 
   // Modal Đặt phòng
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
@@ -180,33 +178,7 @@ export const RoomDetails: React.FC = () => {
         <span className="current">{room.roomName}</span>
       </div>
 
-      <section className="room-gallery" aria-label="Hình ảnh phòng">
-          <div className="gallery-container">
-            {isRoomVideo(activeImage) ? <video key={activeImage} src={activeImage} className="detail-gallery-main" controls playsInline preload="metadata" /> : activeImage ? (
-              <img src={activeImage} className="detail-gallery-main" alt={room.roomName} />
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-muted)', fontWeight: 600, fontSize: '0.9rem' }}>
-                Không có hình ảnh phòng trọ
-              </div>
-            )}
-          </div>
-          {room.images.length > 1 && (
-            <div className="detail-gallery-thumb-container">
-              {room.images.map(img => {
-                const imgUrl = roomMediaUrl(img.imageUrl);
-                return (
-                  <button key={img.id} type="button" className={`gallery-thumb media-thumb ${activeImage === imgUrl ? 'active' : ''}`}
-                    aria-label={`Xem ${isRoomVideo(imgUrl) ? 'video' : 'ảnh'} ${img.id}`} aria-pressed={activeImage === imgUrl}
-                    onClick={() => setSelection({ id, url: imgUrl })}>
-                    <img src={roomPoster(imgUrl)} alt="" />
-                    {isRoomVideo(imgUrl) && <span aria-hidden="true">▶ Video</span>}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-      </section>
+      <RoomMediaGallery images={room.images ?? []} roomName={room.roomName} />
       <div className="detail-layout">
         {/* Main detail content */}
         <main className="detail-main">

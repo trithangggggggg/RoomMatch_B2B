@@ -1,4 +1,4 @@
-import { roomMediaUrl, roomPoster } from '../apis/roomMedia';
+import { roomImageSrc, roomMediaUrl, isRoomVideo, roomPoster } from '../apis/roomMedia';
 import React, { useState, useEffect, useRef } from 'react';
 import './RoomImageSlider.css';
 
@@ -60,7 +60,8 @@ export const RoomImageSlider: React.FC<RoomImageSliderProps> = ({ images }) => {
 
 
   if (images.length === 1) {
-    const src = roomMediaUrl(roomPoster(images[0].imageUrl));
+    const raw = images[0].imageUrl;
+    const src = isRoomVideo(raw) ? roomMediaUrl(roomPoster(raw)) : roomImageSrc(raw, 'card');
     return <Slide key={src} src={src} alt="Ảnh phòng" width="100%" />;
   }
 
@@ -81,7 +82,7 @@ export const RoomImageSlider: React.FC<RoomImageSliderProps> = ({ images }) => {
       >
         {displayImages.map((img, idx) => (
           <Slide key={img.imageUrl + idx}
-            src={roomMediaUrl(roomPoster(img.imageUrl))} 
+            src={isRoomVideo(img.imageUrl) ? roomMediaUrl(roomPoster(img.imageUrl)) : roomImageSrc(img.imageUrl, 'card')} 
             alt={idx === images.length ? '' : `Ảnh phòng ${idx + 1}`} 
             width={`${imgWidth}%`}
           />

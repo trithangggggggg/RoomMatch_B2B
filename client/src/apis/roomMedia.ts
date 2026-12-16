@@ -12,12 +12,41 @@ export function roomMediaUrl(path: string) {
   }
 }
 
+export type RoomImagePreset = 'thumb' | 'card' | 'gallery' | 'zoom';
+
+const CLOUDINARY_PRESETS: Record<RoomImagePreset, string> = {
+  thumb: 'f_auto,q_auto:good,w_320,c_limit',
+  card: 'f_auto,q_auto:good,w_800,c_limit',
+  gallery: 'f_auto,q_auto:best,w_1440,c_limit',
+  zoom: 'f_auto,q_auto:best,w_2200,c_limit',
+};
+
+export function roomImageSrc(path: string, preset: RoomImagePreset = 'gallery') {
+  const full = roomMediaUrl(path);
+  if (!full || isRoomVideo(full)) return full;
+  // Inject Cloudinary auto-format & quality transforms when serving from res.cloudinary.com
+  const marker = '/image/upload/';
+  const idx = full.indexOf(marker);
+  if (idx !== -1 && full.includes('res.cloudinary.com')) {
+    const after = full.slice(idx + marker.length);
+    // Avoid double-transform if URL already starts with transform flags (e.g. f_auto, w_, q_, c_)
+    if (!/^(?:f_|q_|w_|h_|c_|dpr_)/.test(after)) {
+      return `${full.slice(0, idx + marker.length)}${CLOUDINARY_PRESETS[preset]}/${after}`;
+    }
+  }
+  return full;
+}
+
 export function isRoomVideo(url: string) {
   return url.includes('/video/upload/') || /\.(mp4|webm)(?:[?#]|$)/i.test(url);
 }
 
 export function roomPoster(url: string) {
-  return url.includes('/video/upload/') ? url.replace(/\.[^./?#]+(?=[?#]|$)/, '.jpg') : url;
+  if (!url) return '';
+  if (url.includes('/video/upload/')) {
+    return url.replace(/\.[^./?#]+(?=[?#]|$)/, '.jpg');
+  }
+  return roomImageSrc(url, 'thumb');
 }
 
 export async function uploadRoomFile(roomId: number, file: File, cover: boolean) {
