@@ -2,7 +2,7 @@ import { adminGroups } from '../../layouts/adminNavigation';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
-import { House, ArrowLeft, LogOut, User, LayoutDashboard, Menu as MenuIcon, X as XIcon, Heart, ChevronDown, Bell, Sun, Moon } from 'lucide-react';
+import { ArrowLeft, LogOut, User, LayoutDashboard, Menu as MenuIcon, X as XIcon, Heart, ChevronDown, Bell, Sun, Moon } from 'lucide-react';
 import api, { BACKEND_ORIGIN } from '../../apis/axiosClient';
 
 export const Header: React.FC = () => {
@@ -109,7 +109,7 @@ export const Header: React.FC = () => {
       {contextualHeader && (
         <header className="context-mobile-header">
           {path === '/' ? (
-            <><Link className="navbar-brand" to="/"><span className="brand-mark"><House size={16}/></span><span className="brand-wordmark">Room<b>Match</b>{path === '/' && <small>Tìm trọ dễ dàng</small>}</span></Link>
+            <><Link className="navbar-brand" to="/"><img src="/trozi-logo.png" alt="Trozi" className="trozi-mobile-logo" /><span className="trozi-mobile-slogan">Tìm trọ khó, có Trozi</span></Link>
               <nav><Link to={user?.role === 'LANDLORD' ? '/landlord/dashboard' : '/register/landlord'}>Đăng tin</Link><Link to={user ? getPortalLink() : '/login'}>{user ? 'Tài khoản' : 'Đăng nhập'}</Link></nav></>
           ) : isDetail || path === '/rooms' ? (
             <><Link aria-label="Quay lại" to={isDetail ? '/rooms' + location.search : '/'}><ArrowLeft size={20}/></Link>
@@ -120,10 +120,15 @@ export const Header: React.FC = () => {
           )}
         </header>
       )}
-      <nav className={`navbar${adminHeader ? ' admin-header' : ''}${scrolled && !isPortal ? ' scrolled' : ''}${isPortal ? ' transparent' : ''}`}>
+      <nav className={`navbar${adminHeader ? ' admin-header' : ''}${!isPortal ? ' navbar-public' : ''}${scrolled && !isPortal ? ' scrolled' : ''}${isPortal ? ' transparent' : ''}`}>
         <div className={adminHeader ? 'admin-header-left' : undefined} style={!adminHeader ? { display: 'contents' } : undefined}>
-          <Link to={adminHeader ? '/admin/dashboard' : '/'} className="navbar-brand" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span className="brand-mark"><House size={16} /></span><span className="brand-wordmark">Room<b>Match</b>{path === '/' && <small>Tìm trọ dễ dàng</small>}</span>
+          <Link to={adminHeader ? '/admin/dashboard' : '/'} className="navbar-brand trozi-navbar-brand" aria-label="Trozi - Tìm trọ khó, có Trozi">
+            <img src="/trozi-logo.png" alt="Trozi" className="trozi-header-logo" />
+            {!isPortal && (
+              <span className="trozi-brand-slogan">
+                Tìm trọ khó, có <strong>Trozi</strong>
+              </span>
+            )}
           </Link>
           {adminHeader && <span className="admin-crumb" aria-label="Đường dẫn"><span>{group?.label}</span><span aria-hidden="true">/</span><strong aria-current="page">{current?.label}</strong></span>}
         </div>

@@ -3,7 +3,7 @@
  * React root, event listeners, WebSocket connections, and unsaved form state
  * are never destroyed or reloaded.
  */
-export function printElement(element: HTMLElement | null, title = 'Hợp đồng thuê phòng RoomMatch'): void {
+export function printElement(element: HTMLElement | null, title = 'Hợp đồng thuê phòng Trozi'): void {
   if (!element) return;
 
   const iframe = document.createElement('iframe');

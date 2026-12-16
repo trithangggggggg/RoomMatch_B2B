@@ -8,6 +8,9 @@
 .footer-contact a, .footer-contact span { display: flex; align-items: center; gap: .5rem; color: var(--text-main); overflow-wrap: anywhere; }
 .footer-contact svg { flex: 0 0 16px; height: 16px; color: var(--primary); }
 .footer-credit { border-top: 1px solid var(--border-color); background: var(--bg-app); padding: 1rem; text-align: center; font-size: .8rem; color: var(--text-muted); }
+.trozi-footer-logo { height: 44px; width: auto; display: block; object-fit: contain; }
+[data-theme="dark"] .trozi-footer-logo,
+.dark .trozi-footer-logo { filter: brightness(0) invert(1); }
 @media (max-width: 600px) {
   .footer-service { align-items: flex-start; gap: .5rem; }
   .footer-service i { flex-basis: 32px; height: 32px; border-radius: 8px; }

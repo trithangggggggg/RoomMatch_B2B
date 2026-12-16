@@ -133,7 +133,7 @@ export function CashbackSettings() {
           Bật quà dọn phòng cho hóa đơn kỳ 1
         </label>
         {!commercial && <p>Chỉ có thể bật quà khi áp dụng biểu phí thương mại.</p>}
-        <p>Mỗi khách nhận tối đa một lần trong 6 tháng. Phí sau ưu đãi uy tín phải đủ mức sàn. Quà do RoomMatch chi trả.</p>
+        <p>Mỗi khách nhận tối đa một lần trong 6 tháng. Phí sau ưu đãi uy tín phải đủ mức sàn. Quà do Trozi chi trả.</p>
         {!valid ? <p role="alert">Kiểm tra tỷ lệ và hai mức tiền. Mức trần phải bằng hoặc cao hơn mức sàn.</p>
           : enabled && <div className="cashback-example">
             <span>Phí Sàn ví dụ <b>{money(exampleFee)}</b></span>

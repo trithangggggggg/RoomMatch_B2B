@@ -247,7 +247,7 @@ export const ChatWidget: React.FC = () => {
             <div className="chat-footer">
               {messages.at(-1)?.contactFiltered && messages.at(-1)?.conversationId === activeConversation.id && (
                 <div role="status" className="chat-protection">
-                  Để được bảo vệ tiền cọc 50k và hợp đồng, vui lòng giữ liên lạc trên RoomMatch.
+                  Để được bảo vệ tiền cọc 50k và hợp đồng, vui lòng giữ liên lạc trên Trozi.
                 </div>
               )}
               <form onSubmit={handleSend} className="chat-input-form">

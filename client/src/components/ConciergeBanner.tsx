@@ -40,7 +40,7 @@ export const RoomsNotFoundBanner: React.FC<{ currentSearch?: string }> = ({ curr
       budget: budget.trim(),
       note: note.trim(),
     }, { onSuccess: () => {
-    showToast('Đã ghi nhận nhu cầu! Đội ngũ RoomMatch sẽ nhắn gửi phòng phù hợp cho bạn sớm nhất.', 'success');
+    showToast('Đã ghi nhận nhu cầu! Đội ngũ Trozi sẽ nhắn gửi phòng phù hợp cho bạn sớm nhất.', 'success');
     setOpen(false);
     setNote('');
     }});
@@ -56,7 +56,7 @@ export const RoomsNotFoundBanner: React.FC<{ currentSearch?: string }> = ({ curr
           <div>
             <h3>Bạn vẫn chưa tìm được phòng ưng ý?</h3>
             <p>
-              Hãy nhắn cho chúng tôi khu vực, tầm giá và tiêu chí mong muốn — đội ngũ RoomMatch sẽ
+              Hãy nhắn cho chúng tôi khu vực, tầm giá và tiêu chí mong muốn — đội ngũ Trozi sẽ
               tìm & gửi riêng danh sách phòng phù hợp nhất cho bạn hoàn toàn miễn phí.
             </p>
           </div>
@@ -145,7 +145,7 @@ export const RoomVerificationSection: React.FC = () => {
       note: note.trim(),
     }, { onSuccess: () => {
     setSubmitted(true);
-    showToast('Đã tiếp nhận yêu cầu kiểm chứng phòng! RoomMatch sẽ liên hệ xác nhận lịch kiểm tra.', 'success');
+    showToast('Đã tiếp nhận yêu cầu kiểm chứng phòng! Trozi sẽ liên hệ xác nhận lịch kiểm tra.', 'success');
     }});
   };
 
@@ -169,7 +169,7 @@ export const RoomVerificationSection: React.FC = () => {
             <CheckCircle2 size={40} />
             <strong>Đã nhận yêu cầu kiểm chứng!</strong>
             <p>
-              Đội ngũ RoomMatch sẽ liên hệ qua <b>{contact}</b> để xác nhận địa chỉ và tiến hành kiểm tra giúp bạn.
+              Đội ngũ Trozi sẽ liên hệ qua <b>{contact}</b> để xác nhận địa chỉ và tiến hành kiểm tra giúp bạn.
             </p>
             <button
               type="button"
@@ -198,7 +198,7 @@ export const RoomVerificationSection: React.FC = () => {
                 <input
                   type="text"
                   required
-                  placeholder="VD: Số 18 ngõ 27 Tạ Quang Bửu hoặc link Facebook/RoomMatch..."
+                  placeholder="VD: Số 18 ngõ 27 Tạ Quang Bửu hoặc link Facebook/Trozi..."
                   maxLength={2048} value={roomInfo}
                   onChange={e => setRoomInfo(e.target.value)}
                 />

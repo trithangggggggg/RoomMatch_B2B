@@ -95,7 +95,7 @@ jobs:
           BASE="http://localhost:8088"
 
           echo "1. Kiểm tra trang chủ Frontend..."
-          curl -fsS --retry 15 --retry-delay 5 --retry-all-errors "$BASE/" | grep -qiE 'RoomMatch|<div id="root">'
+          curl -fsS --retry 15 --retry-delay 5 --retry-all-errors "$BASE/" | grep -qiE 'Trozi|RoomMatch|<div id="root">'
           echo "Frontend OK!"
 
           echo "2. Kiểm tra API Amenities Backend..."

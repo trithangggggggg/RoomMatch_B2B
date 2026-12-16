@@ -55,7 +55,7 @@ export function ViewingFeedbackModal({ id, roomName, appeal, onClose, onSent }: 
       const config = { headers: { 'Content-Type': 'multipart/form-data' } };
       if (appeal) await api.put(`/v1/landlord/leakage-alerts/${id}/appeal`, data, config);
       else await api.post(`/v1/rental-requests/${id}/post-viewing-feedback`, data, config);
-      showToast(appeal ? 'Đã gửi kháng nghị để Admin xem xét.' : 'RoomMatch đã nhận phản hồi của bạn.', 'success');
+      showToast(appeal ? 'Đã gửi kháng nghị để Admin xem xét.' : 'Trozi đã nhận phản hồi của bạn.', 'success');
       onSent();
     } catch (error) {
       showToast((isAxiosError(error) && error.response?.data?.message) || 'Gửi không thành công. Vui lòng thử lại.', 'error');

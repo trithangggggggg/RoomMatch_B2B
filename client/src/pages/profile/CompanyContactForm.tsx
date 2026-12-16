@@ -154,7 +154,7 @@ export function CompanyContactForm() {
                 <input
                   className="input-control"
                   type="text"
-                  placeholder="VD: CONG TY TNHH ROOMMATCH"
+                  placeholder="VD: CONG TY TNHH TROZI"
                   maxLength={120}
                   value={contact.bankAccountName || ''}
                   onChange={e => setContact({ ...contact, bankAccountName: e.target.value })}

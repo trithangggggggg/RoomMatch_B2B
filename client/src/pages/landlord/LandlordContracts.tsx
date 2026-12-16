@@ -196,7 +196,7 @@ export const LandlordContracts: React.FC = () => {
   };
 
   const handlePrint = () => {
-    printElement(printRef.current, 'Hợp đồng thuê phòng RoomMatch');
+    printElement(printRef.current, 'Hợp đồng thuê phòng Trozi');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -492,7 +492,7 @@ export const LandlordContracts: React.FC = () => {
                     <input type="text" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="tenantHktt" required value={formData.tenantHktt} onChange={handleChange} />
                   </div>
                   <small style={{ gridColumn: '1 / -1', color: 'var(--text-muted)' }}>
-                    RoomMatch lấy CMND/CCCD từ hồ sơ khách thuê. Chủ trọ chỉ xem được 4 số cuối, kể cả trên bản in.
+                    Trozi lấy CMND/CCCD từ hồ sơ khách thuê. Chủ trọ chỉ xem được 4 số cuối, kể cả trên bản in.
                   </small>
                 </div>
               </div>
@@ -633,7 +633,7 @@ export const LandlordContracts: React.FC = () => {
                       <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                         • Sàn giữ hộ <strong>tiền cọc hợp đồng</strong> đến khi thanh lý (bảo chứng cho cả 2 bên). Kỳ 1 Sàn giải ngân <strong>Tiền phòng tháng 1 − Phí Sàn</strong> sau khi khách nhận phòng. <strong>Từ tháng thứ 2 miễn phí 0%</strong>.<br />
                         • Biểu phí {commercial ? 'thương mại' : 'Beta'} · Dưới 6 tháng {tiers[0]}% · 6–8 tháng {tiers[1]}% · 9–11 tháng {tiers[2]}% · 12–23 tháng {tiers[3]}% · Từ 24 tháng {tiers[4]}%.
-                        {commercial && <div>RoomMatch chi trả quà dọn phòng nếu có. Số tiền chủ trọ nhận giữ nguyên.</div>}
+                        {commercial && <div>Trozi chi trả quà dọn phòng nếu có. Số tiền chủ trọ nhận giữ nguyên.</div>}
                       </div>
                     </div>
                   );

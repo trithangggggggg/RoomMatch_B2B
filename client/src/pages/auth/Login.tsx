@@ -44,11 +44,12 @@ export const Login: React.FC = () => {
         <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.5rem', textDecoration: 'none', transition: 'color 0.2s' }} className="hover-text-primary">
           <ArrowLeft size={14} /> Quay lại trang chủ
         </Link>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', gap: '1rem' }}>
           <div>
             <h2 style={{ fontSize: '1.4rem', marginBottom: '0.25rem' }}>Chào Mừng Trở Lại</h2>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Đăng nhập vào tài khoản RoomMatch</p>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Đăng nhập vào tài khoản Trozi</p>
           </div>
+          <img src="/trozi-logo-bg.jpg" alt="Trozi" className="trozi-brand-logo-bg" />
         </div>
 
         <div style={{ display: 'flex', gap: '2rem', alignItems: 'stretch' }}>

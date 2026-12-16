@@ -44,12 +44,12 @@ export const DEFAULT_HOMEPAGE_CONFIG = {
     {title:'Dành cho người thuê',image:'/home/tenant.jpg',to:'/rooms',items:['Tìm phòng nhanh theo nhu cầu','Thông tin rõ ràng, hình ảnh thực tế','Liên hệ trực tiếp với chủ trọ','Lưu và so sánh phòng yêu thích']},
           {title:'Dành cho chủ trọ',image:'/home/landlord.jpg',to:'post',items:['Đăng tin cho thuê dễ dàng','Tiếp nhận lịch xem phòng','Quản lý hợp đồng và hóa đơn','Theo dõi tình trạng phòng']},
   ] },
-  mobile: { enabled: true, title: 'Trải nghiệm RoomMatch\nmọi lúc, mọi nơi', image: '/home/mobile.jpg', cta: 'Sao chép liên kết' },
+  mobile: { enabled: true, title: 'Trải nghiệm Trozi\nmọi lúc, mọi nơi', image: '/home/mobile.jpg', cta: 'Sao chép liên kết' },
   verifyService: {
-    enabled: true, badge: 'Dịch vụ độc quyền RoomMatch', title: 'Bạn có phòng cần kiểm chứng trước khi thuê?',
+    enabled: true, badge: 'Dịch vụ độc quyền Trozi', title: 'Bạn có phòng cần kiểm chứng trước khi thuê?',
     detail: 'Ngại ảnh mạng khác xa thực tế, lo mất cọc oan hoặc không có thời gian đi xem trực tiếp? Hãy để lại thông tin — chúng tôi sẽ thay bạn đi kiểm chứng tận nơi và gửi báo cáo trung thực.',
     items: ['Đến tận phòng quay video thực tế, kiểm tra điện nước & nội thất', 'Xác minh thông tin chủ trọ, an ninh khu vực và điều khoản cọc', 'Phản hồi nhanh trong ngày qua Zalo / SĐT trước khi bạn chuyển cọc'],
-    formTitle: 'Để lại thông tin phòng cần kiểm chứng', cta: 'Nhờ RoomMatch đi kiểm chứng',
+    formTitle: 'Để lại thông tin phòng cần kiểm chứng', cta: 'Nhờ Trozi đi kiểm chứng',
   },
   faqs: { enabled: true, title: 'Cẩm nang thuê phòng', items: [
     { question: 'Tiền thuê mỗi tháng gồm những khoản nào?', answer: 'Kiểm tra giá thuê, tiền điện, nước, internet, vệ sinh và gửi xe trong chi tiết phòng.' },

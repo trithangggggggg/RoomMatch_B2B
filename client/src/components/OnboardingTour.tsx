@@ -24,7 +24,7 @@ function getSteps(role: 'TENANT' | 'LANDLORD', isVerified: boolean): TourStep[] 
   if (role === 'LANDLORD') {
     return [
       {
-        title: 'Chào mừng Chủ trọ mới đến với RoomMatch!',
+        title: 'Chào mừng Chủ trọ mới đến với Trozi!',
         description:
           'Hãy dành 30 giây xem nhanh chức năng của từng mục trên bảng điều khiển để bạn đăng phòng và quản lý khách thuê thuận tiện nhất.',
         warning: isVerified
@@ -77,7 +77,7 @@ function getSteps(role: 'TENANT' | 'LANDLORD', isVerified: boolean): TourStep[] 
 
   return [
     {
-      title: 'Chào mừng Khách thuê mới đến với RoomMatch!',
+      title: 'Chào mừng Khách thuê mới đến với Trozi!',
       description:
         'Cùng xem nhanh từng mục trên không gian cá nhân để bạn tìm phòng, đặt lịch xem và ký hợp đồng dễ dàng hơn nhé.',
     },

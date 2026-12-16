@@ -167,7 +167,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                   {platform && (
                     <div className="payment-info" style={{ margin: 0, padding: '8px 10px', fontSize: '0.78rem', lineHeight: 1.38 }}>
-                      <strong>Thanh toán qua Sàn RoomMatch</strong>
+                      <strong>Thanh toán qua Sàn Trozi</strong>
                       <p style={{ margin: '2px 0 0' }}>
                         Kỳ đầu Sàn thu hộ tiền thuê và tiền cọc. Từ tháng thứ hai, bạn chuyển trực tiếp cho chủ trọ.
                       </p>
@@ -234,7 +234,7 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({ open, in
                         </>
                       ) : (
                         <p style={{ margin: 0, color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '0.88rem' }}>
-                          Chưa có đủ thông tin ngân hàng. Vui lòng liên hệ {platform ? 'RoomMatch' : 'chủ trọ'}.
+                          Chưa có đủ thông tin ngân hàng. Vui lòng liên hệ {platform ? 'Trozi' : 'chủ trọ'}.
                         </p>
                       )}
                     </div>
@@ -330,7 +330,7 @@ function InvoiceCharges({ invoice }: {
     charges.push({ label: 'Khấu trừ cọc xem phòng', amount: -invoice.viewingDepositCredit, isCredit: true });
   }
   if (invoice.tenantCashbackAmount && invoice.tenantCashbackAmount > 0) {
-    charges.push({ label: '🎁 Quà dọn phòng RoomMatch', amount: -invoice.tenantCashbackAmount, isCredit: true });
+    charges.push({ label: '🎁 Quà dọn phòng Trozi', amount: -invoice.tenantCashbackAmount, isCredit: true });
   }
 
   return (

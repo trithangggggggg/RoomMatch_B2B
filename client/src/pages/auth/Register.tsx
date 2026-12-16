@@ -13,7 +13,7 @@ export const Register: React.FC = () => {
         </Link>
         <div className="auth-header">
           <h2>Đăng Ký Tài Khoản</h2>
-          <p>Chào mừng bạn! Vui lòng chọn loại tài khoản để bắt đầu tham gia RoomMatch</p>
+          <p>Chào mừng bạn! Vui lòng chọn loại tài khoản để bắt đầu tham gia Trozi</p>
         </div>
 
         <div className="role-selection-grid">

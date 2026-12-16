@@ -300,7 +300,7 @@ export const Home: React.FC = () => {
         </div>
         <button className="scene-toggle" onClick={()=>setPaused(!paused)} aria-label={paused ? 'Phát ảnh nền' : 'Tạm dừng ảnh nền'}>{paused ? <Play size={14}/> : <Pause size={14}/>}</button>
       </section>
-      {benefits.enabled && <section className="discovery-wrap benefits" aria-label="Tiện ích RoomMatch">
+      {benefits.enabled && <section className="discovery-wrap benefits" aria-label="Tiện ích Trozi">
         {benefits.items.map(({icon,title,detail},i)=><div key={i}><i><CmsIcon name={icon}/></i><div><b>{title}</b><small>{detail}</small></div></div>)}
       </section>}
       {featured.enabled && <section className="featured-band"><div className="discovery-wrap home-section">

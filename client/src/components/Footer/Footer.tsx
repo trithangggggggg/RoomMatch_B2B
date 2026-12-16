@@ -1,5 +1,5 @@
 import { useHomepageConfig, DEFAULT_HOMEPAGE_CONFIG } from '../../apis/homepageConfig';
-import { CalendarDays, FileText, Heart, House, Mail, MapPin, Phone } from 'lucide-react';
+import { CalendarDays, FileText, Heart, Mail, MapPin, Phone } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import './Footer.css';
 
@@ -29,7 +29,9 @@ export function Footer() {
       </div>
       <div className="overview-shell footer-directory">
         <div>
-          <Link className="footer-wordmark" to="/"><House aria-hidden="true" /><span className="brand-wordmark">Room<b>Match</b></span></Link>
+          <Link className="footer-wordmark" to="/" aria-label="Trozi">
+            <img src="/trozi-logo.png" alt="Trozi" className="trozi-footer-logo" />
+          </Link>
           <p>Kết nối người thuê với chủ trọ, từ buổi xem phòng đầu tiên đến khi nhận nhà.</p>
           <address className="footer-contact">
             <a href={'tel:'+contact.hotline.replace(/\s/g,'')}><Phone />{contact.hotline}</a>
@@ -54,7 +56,7 @@ export function Footer() {
           <Link to="/landlord/rooms">Tin cho thuê</Link>
         </nav>
       </div>
-      <div className="footer-credit">© {new Date().getFullYear()} RoomMatch · Phát triển bởi Nguyễn Trí Thắng</div>
+      <div className="footer-credit">© {new Date().getFullYear()} Trozi · Phát triển bởi Nguyễn Trí Thắng</div>
     </footer>
   );
 }

@@ -121,7 +121,7 @@ export const TenantContracts: React.FC = () => {
     if (!isConfirmed || !reason?.trim()) return;
     try {
       await api.put(`/v1/contracts/${contract.id}/deposit/tenant-dispute`, { reason: reason.trim() });
-      showToast('Đã gửi khiếu nại thanh lý cọc tới Admin RoomMatch.', 'info');
+      showToast('Đã gửi khiếu nại thanh lý cọc tới Admin Trozi.', 'info');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Không thể gửi khiếu nại', 'error');
     }
