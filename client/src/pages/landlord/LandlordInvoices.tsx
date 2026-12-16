@@ -396,7 +396,7 @@ export const LandlordInvoices: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="table-container landlord-invoices-table-wrap">
+          <div className="table-container landlord-invoices-table-wrap desktop-only-table">
             <table className="portal-table landlord-invoices-table">
               <thead>
                 <tr>
@@ -562,6 +562,99 @@ export const LandlordInvoices: React.FC = () => {
                 })}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Stitch Invoice Cards (<= 768px only) */}
+          <div className="mobile-only-cards" aria-label="Danh sách hóa đơn di động">
+            {displayedInvoices.map(inv => {
+              const fmtDate = (d?: string) => {
+                if (!d) return '—';
+                const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                return m ? `${m[3]}/${m[2]}/${m[1]}` : d;
+              };
+              const statusMeta = (() => {
+                switch (inv.status) {
+                  case 'PAID': return { cls: 'inv-status-pill--paid', icon: <CheckCircle size={12} />, label: 'Đã thanh toán' };
+                  case 'PENDING_CONFIRM': return { cls: 'inv-status-pill--pending', icon: <Clock size={12} />, label: 'Chờ xác nhận' };
+                  case 'OVERDUE': return { cls: 'inv-status-pill--overdue', icon: <AlertCircle size={12} />, label: 'Quá hạn' };
+                  case 'CANCELLED': return { cls: 'inv-status-pill--cancelled', icon: <Ban size={12} />, label: 'Đã hủy' };
+                  default: return { cls: 'inv-status-pill--unpaid', icon: <Clock size={12} />, label: 'Chưa thanh toán' };
+                }
+              })();
+              return (
+                <article key={inv.id} className="m-card">
+                  <div className="m-card-head-between">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                      <span className="m-id-circle">#{inv.id}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="m-card-title">{inv.tenantName}</div>
+                        <div style={{ fontSize: '12px', fontWeight: 600, color: inv.isFirstInvoice ? 'var(--primary)' : 'var(--text-muted)' }}>
+                          {inv.isFirstInvoice ? 'Hóa đơn kỳ đầu (Qua Sàn)' : 'Hóa đơn hàng tháng'}
+                        </div>
+                      </div>
+                    </div>
+                    <span className={`inv-status-pill ${statusMeta.cls}`} style={{ fontSize: '11.5px', padding: '4px 9px' }}>
+                      {statusMeta.icon} {statusMeta.label}
+                    </span>
+                  </div>
+
+                  <div className="m-card-divider">
+                    <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-heading)' }}>
+                      Phòng {inv.roomNumber || '—'} - {inv.roomName}
+                    </div>
+                    {inv.roomAddress && (
+                      <div className="m-card-sub">{inv.roomAddress}</div>
+                    )}
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginTop: '4px' }}>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-heading)' }}>Tháng {inv.month}/{inv.year}</div>
+                        <div className="m-card-sub">Hạn nộp: {fmtDate(inv.dueDate)}</div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div className="m-card-price" style={{ fontSize: '16px' }}>{inv.totalAmount?.toLocaleString('vi-VN')} đ</div>
+                        <div className="m-card-sub">
+                          Phòng: {(inv.roomFee || 0).toLocaleString('vi-VN')} đ{inv.depositFee > 0 ? ` · Cọc: ${inv.depositFee.toLocaleString('vi-VN')} đ` : ''}
+                        </div>
+                      </div>
+                    </div>
+
+                    {inv.paymentRecipient === 'PLATFORM' && inv.status !== 'CANCELLED' ? (
+                      <div className="m-mint-box" style={{ marginTop: '4px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '13px', color: 'var(--text-heading)' }}>
+                          <Wallet size={15} style={{ color: 'var(--primary)' }} />
+                          <EscrowInfo invoice={inv} />
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                          <span>Phí Sàn {!inv.refundAmount && !inv.cancelledBeforeStart ? `(${Math.round(inv.platformCommissionRate * 100)}%)` : ''}:</span>
+                          <strong style={{ color: 'var(--text-heading)' }}>{(inv.platformCommissionAmount || 0).toLocaleString('vi-VN')} đ</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: 'var(--text-muted)' }}>
+                          <span>Thực nhận:</span>
+                          <strong style={{ color: 'var(--primary)', fontWeight: 800 }}>{(inv.landlordPayoutAmount || 0).toLocaleString('vi-VN')} đ</strong>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="m-card-sub" style={{ marginTop: '2px' }}>💳 Thu trực tiếp chủ trọ</div>
+                    )}
+                  </div>
+
+                  <div className="m-card-actions">
+                    <button type="button" onClick={() => setSearchParams({ showDetail: inv.id.toString() })} className="btn btn-outline btn-sm">
+                      <Eye size={14} /> Chi tiết
+                    </button>
+                    <button type="button" onClick={() => handleSendViaChat(inv)} className="btn btn-outline btn-sm" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
+                      <Send size={14} /> Nhắn tin
+                    </button>
+                    {inv.paymentRecipient !== 'PLATFORM' && inv.status === 'PENDING_CONFIRM' && (
+                      <button type="button" onClick={() => handleConfirmPaid(inv.id)} className="btn btn-primary btn-sm">
+                        <CheckCircle size={14} /> Xác nhận tiền
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
           
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1rem', marginTop: '1rem' }}>

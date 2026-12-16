@@ -176,7 +176,7 @@ export const LandlordTenants: React.FC = () => {
       </div>
 
       {/* Overview Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+      <div className="m-tenants-kpi" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
         <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1.25rem', boxShadow: 'var(--shadow-sm)' }}>
           <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Khách đang thuê</div>
           <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--primary)' }}>{activePeopleCount} người</div>
@@ -249,7 +249,7 @@ export const LandlordTenants: React.FC = () => {
           </div>
         ) : (
           <>
-          <div className="table-responsive">
+          <div className="table-responsive desktop-only-table">
             <table className="portal-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
@@ -331,6 +331,72 @@ export const LandlordTenants: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Stitch Tenant Cards (<= 768px only) */}
+          <div className="mobile-only-cards" style={{ padding: '12px' }} aria-label="Danh sách khách thuê di động">
+            {pagination.rows.map(item => (
+              <article key={item.contractId} className="m-card">
+                <div className="m-card-head-between">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    {item.avatar ? (
+                      <img src={item.avatar} alt={item.fullName} className="m-card-avatar" />
+                    ) : (
+                      <div className="m-card-avatar">{item.fullName.charAt(0).toUpperCase()}</div>
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <div className="m-card-title">{item.fullName}</div>
+                      <div className="m-card-sub">{item.phoneNumber || '—'}</div>
+                      <div className="m-card-sub">{item.email}</div>
+                    </div>
+                  </div>
+                  <div style={{ flexShrink: 0 }}>{getStatusBadge(item.contractStatus, item.endDate)}</div>
+                </div>
+
+                {item.roommates && item.roommates.length > 0 && (
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary)' }}>
+                    👥 +{item.roommates.length} nhân khẩu ở cùng
+                  </div>
+                )}
+
+                <div className="m-card-divider">
+                  <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--primary)' }}>{item.roomName}</div>
+                  <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--text-heading)' }}>
+                    {item.monthlyRent.toLocaleString('vi-VN')} đ/tháng
+                  </div>
+
+                  <div className="m-mint-grid" style={{ marginTop: '4px' }}>
+                    <div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Thời hạn hợp đồng</div>
+                      <div className="m-card-sub" style={{ color: 'var(--text-heading)', marginTop: '2px' }}>Từ: {new Date(item.startDate).toLocaleDateString('vi-VN')}</div>
+                      <div className="m-card-sub" style={{ color: 'var(--text-heading)' }}>Đến: {new Date(item.endDate).toLocaleDateString('vi-VN')}</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Tiền cọc</div>
+                      <div className="m-card-price" style={{ marginTop: '4px' }}>{item.depositAmount.toLocaleString('vi-VN')} đ</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="m-card-actions">
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}
+                    onClick={() => handleChat(item.tenantId, item.roomId)}
+                  >
+                    <MessageCircle size={14} /> Nhắn tin
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => { setSelectedTenant(item); setDetailModalOpen(true); }}
+                  >
+                    <Eye size={14} /> Chi tiết
+                  </button>
+                </div>
+              </article>
+            ))}
           </div>
           <TablePager page={pagination.page} pages={pagination.pages} onChange={pagination.setPage} />
           </>

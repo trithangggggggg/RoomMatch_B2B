@@ -813,7 +813,8 @@ export const LandlordContracts: React.FC = () => {
           <p>Không có hợp đồng nào phù hợp với từ khóa tìm kiếm.</p>
         </div>
       ) : (
-        <div className="table-container">
+        <>
+        <div className="table-container desktop-only-table">
           <table className="portal-table">
             <thead>
               <tr>
@@ -925,6 +926,94 @@ export const LandlordContracts: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {/* Mobile Stitch Contract Cards (<= 768px only) */}
+        <div className="mobile-only-cards" aria-label="Danh sách hợp đồng di động">
+          {displayedContracts.map(contract => {
+            const fmtDate = (d?: string) => {
+              if (!d) return '—';
+              const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+              return m ? `${m[3]}/${m[2]}/${m[1]}` : d;
+            };
+            return (
+              <article key={contract.id} className="m-card">
+                <div className="m-card-head-between">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                    <span className="m-req-code">#{contract.id}</span>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="m-card-title">{contract.tenantName}</div>
+                      <div className="m-card-sub">{contract.tenantPhone || '—'}</div>
+                    </div>
+                  </div>
+                  <span className={`card-badge ${getContractStatusBadge(contract.status)}`} style={{ position: 'relative', top: 0, left: 0, flexShrink: 0 }}>
+                    {statusMap[contract.status] || contract.status}
+                  </span>
+                </div>
+
+                <div className="m-card-divider">
+                  <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-heading)' }}>
+                    Phòng {contract.roomNumber || '—'} · {contract.roomName}
+                  </div>
+                  {contract.roomAddress && <div className="m-card-sub">{contract.roomAddress}</div>}
+
+                  <div className="m-mint-grid" style={{ marginTop: '4px' }}>
+                    <div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Thời hạn</div>
+                      <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-heading)', marginTop: '2px' }}>
+                        {fmtDate(contract.startDate)} → {fmtDate(contract.endDate)}
+                      </div>
+                      <div className="m-card-sub">{contract.paymentMethod || 'Chuyển khoản'}</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Giá thuê & Cọc</div>
+                      <div className="m-card-price" style={{ fontSize: '13.5px', marginTop: '2px' }}>
+                        {contract.monthlyRent ? `${contract.monthlyRent.toLocaleString('vi-VN')} đ/tháng` : '—'}
+                      </div>
+                      <div className="m-card-sub">Cọc: {contract.depositAmount?.toLocaleString('vi-VN') || '0'} đ</div>
+                    </div>
+                  </div>
+
+                  {contract.depositCustodyStatus && contract.depositCustodyStatus !== 'NOT_HELD' && (
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: contract.depositCustodyStatus === 'DISPUTED' ? 'var(--danger)' : 'var(--primary)', marginTop: '2px' }}>
+                      {contract.depositCustodyStatus === 'HELD_BY_PLATFORM' && `🛡️ Sàn giữ cọc ${(contract.heldDepositAmount || 0).toLocaleString('vi-VN')} đ`}
+                      {contract.depositCustodyStatus === 'SETTLEMENT_PROPOSED' && '⏳ Chờ khách duyệt thanh lý cọc'}
+                      {contract.depositCustodyStatus === 'DISPUTED' && '⚠️ Khách khiếu nại khấu trừ cọc'}
+                      {contract.depositCustodyStatus === 'READY_TO_RELEASE' && '✅ Sàn đang tất toán cọc'}
+                      {contract.depositCustodyStatus === 'RELEASED' && '✓ Đã tất toán tiền cọc'}
+                    </div>
+                  )}
+                </div>
+
+                <div className="m-card-actions">
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => { setSelectedContract(contract); setShowDetailPreview(true); }}>
+                    <Eye size={14} /> Chi tiết
+                  </button>
+                  {contract.status === 'ACTIVE' && (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setRoommateContractId(contract.id)}>
+                      <Users size={14} /> Nhân khẩu
+                    </button>
+                  )}
+                  {(contract.depositCustodyStatus === 'HELD_BY_PLATFORM' || contract.depositCustodyStatus === 'DISPUTED') && (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => handleProposeDepositSettlement(contract)}>
+                      Thanh lý cọc
+                    </button>
+                  )}
+                  {contract.status === 'ACTIVE' && (
+                    <button type="button" className="btn btn-outline btn-sm" style={{ color: '#dc3545', borderColor: '#dc3545', flex: '0 0 auto' }} onClick={() => handleTerminate(contract.id)}>
+                      <X size={14} /> Hủy
+                    </button>
+                  )}
+                  {(contract.status === 'TERMINATED' || contract.status === 'EXPIRED') && (
+                    <button type="button" className="btn btn-outline btn-sm" style={{ color: '#dc3545', borderColor: '#dc3545', flex: '0 0 auto' }} onClick={() => handleDeleteContract(contract.id)}>
+                      <Trash2 size={14} /> Xóa
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        </>
       )}
 
       {totalPages > 1 && (

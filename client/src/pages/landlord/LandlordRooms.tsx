@@ -247,8 +247,8 @@ export const LandlordRooms: React.FC = () => {
               <Search size={18} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             </div>
 
-            {/* Select Filter */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            {/* Select Filter (Desktop) */}
+            <div className="rooms-status-select-wrap" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)', fontWeight: 500 }}>Trạng thái:</span>
               <select 
                 className="input-control" 
@@ -262,6 +262,30 @@ export const LandlordRooms: React.FC = () => {
                 <option value="RENTED">Đã cho thuê ({rooms.filter(r => r.status === 'RENTED').length})</option>
                 <option value="TEMPORARILY_HIDDEN">Tạm ẩn ({rooms.filter(r => r.status === 'TEMPORARILY_HIDDEN').length})</option>
               </select>
+            </div>
+          </div>
+
+          {/* Mobile Stitch Pill Filter Chips (<= 768px only) */}
+          <div className="mobile-only-cards" style={{ gap: 0 }}>
+            <div className="m-filter-chips" role="tablist" aria-label="Lọc trạng thái phòng">
+              {[
+                { key: 'ALL', label: `Tất cả (${rooms.length})` },
+                { key: 'DISPLAYING', label: `Đang hiển thị (${rooms.filter(r => r.status === 'DISPLAYING').length})` },
+                { key: 'RENTED', label: `Đã cho thuê (${rooms.filter(r => r.status === 'RENTED').length})` },
+                { key: 'TEMPORARILY_HIDDEN', label: `Tạm ẩn (${rooms.filter(r => r.status === 'TEMPORARILY_HIDDEN').length})` },
+                { key: 'DRAFT', label: `Bản nháp (${rooms.filter(r => r.status === 'DRAFT').length})` },
+              ].map(tab => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={filterStatus === tab.key}
+                  className={`m-chip${filterStatus === tab.key ? ' is-active' : ''}`}
+                  onClick={() => handleFilterChange(tab.key)}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 

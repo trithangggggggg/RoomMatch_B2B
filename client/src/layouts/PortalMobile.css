@@ -474,4 +474,164 @@
   .table-toolbar > * {
     max-width: 100%;
   }
+
+  /* Stitch Mobile Filter Chips (horizontal scroll, no scrollbar) */
+  .m-filter-chips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    margin-bottom: 12px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .m-filter-chips::-webkit-scrollbar { display: none; }
+
+  .m-chip {
+    flex: 0 0 auto;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.12s ease;
+  }
+
+  .m-chip.is-active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  /* Stitch Soft-Mint Highlight Box inside Cards */
+  .m-mint-box {
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--primary) 6%, var(--bg-app));
+    border: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border-color));
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .m-mint-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--primary) 6%, var(--bg-app));
+    border: 1px solid color-mix(in srgb, var(--primary) 14%, var(--border-color));
+    padding: 10px 12px;
+  }
+
+  .m-id-circle {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .m-card-head-between {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .m-card-divider {
+    border-top: 1px solid var(--border-light);
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* Stitch-style full-width primary CTA & stacked title row on mobile */
+  .rooms-management .portal-title-row,
+  .landlord-portal .portal-title-row {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .rooms-management .portal-title-row > div {
+    display: flex;
+    gap: 8px;
+  }
+  .rooms-management .portal-title-row > div .btn-primary {
+    flex: 1;
+    justify-content: center;
+  }
+  .rooms-management .rooms-toolbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  .rooms-management .rooms-toolbar > div {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100%;
+  }
+  .rooms-management .rooms-status-select-wrap {
+    display: none !important;
+  }
+
+  /* Stitch 2+1 KPI Grid for LandlordTenants */
+  .m-tenants-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .m-tenants-kpi > div:last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Stitch Profile horizontal pill tabs on mobile */
+  .profile-columns {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+  .profile-navigation {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 6px !important;
+    overflow-x: auto;
+    padding: 8px !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .profile-navigation::-webkit-scrollbar { display: none; }
+  .profile-navigation .portal-menu-link {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    white-space: nowrap;
+    border-radius: 999px !important;
+    padding: 7px 13px !important;
+    font-size: 13px !important;
+    border: 1px solid var(--border-color);
+  }
+  .profile-navigation .portal-menu-link.active {
+    background: var(--primary) !important;
+    color: #fff !important;
+    border-color: var(--primary) !important;
+  }
+  .profile-navigation > div:has(button.btn-outline),
+  .profile-navigation > hr {
+    display: none;
+  }
+  .profile-panel {
+    padding: 1.15rem !important;
+  }
 }
