@@ -341,7 +341,7 @@ export const LandlordEditRoom: React.FC = () => {
 
           <div className="form-group">
             <label htmlFor="address">Địa chỉ cụ thể *</label>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <div className="address-lookup-row" style={{ display: 'flex', gap: '0.5rem' }}>
               <input
                 type="text"
                 id="address"

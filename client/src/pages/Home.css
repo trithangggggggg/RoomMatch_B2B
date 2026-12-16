@@ -17,7 +17,7 @@
 .discovery-search label,.filter-trigger { display:flex; align-items:center; gap:10px; min-width:0; padding:0 14px; }
 .discovery-search :is(input,.filter-trigger) { color:var(--text-heading); font:inherit; background:transparent; border:0; min-height:44px; }
 .discovery-search label,.home-filter { border-inline-end:1px solid var(--border-color); }
-.discovery-search input { width:100%; min-width:0; outline:none; font-weight:500; }
+.discovery-search input { width:100%; min-width:0; outline:none; font-weight:500; cursor:pointer; }
 .discovery-search input::placeholder { color:var(--text-heading); font-weight:500; }
 .discovery-search svg { flex:none; width:18px; }
 .discovery-search .home-filter { position:relative; }

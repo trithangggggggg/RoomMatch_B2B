@@ -203,7 +203,7 @@ export const LandlordRequests: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="table-container">
+          <div className="table-container desktop-only-table">
             <table className="portal-table">
               <thead>
                 <tr>
@@ -330,6 +330,64 @@ export const LandlordRequests: React.FC = () => {
                 })}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Compact Request Cards — Tap to open full Detail Modal (<= 768px only) */}
+          <div className="mobile-only-cards" aria-label="Danh sách lịch hẹn di động">
+            {displayedRequests.map(req => {
+              const fmtShort = (t?: string) => {
+                if (!t) return 'Chưa hẹn giờ';
+                const d = new Date(t);
+                return Number.isNaN(d.getTime()) ? t : d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+              };
+              return (
+                <article
+                  key={req.id}
+                  className="m-req-compact"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleViewDetail(req.id)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleViewDetail(req.id); } }}
+                >
+                  {req.tenant.avatar ? (
+                    <img
+                      src={req.tenant.avatar.startsWith('http') ? req.tenant.avatar : `${BACKEND_ORIGIN}${req.tenant.avatar}`}
+                      alt={req.tenant.fullName}
+                      className="m-card-avatar"
+                    />
+                  ) : (
+                    <div className="m-card-avatar">{req.tenant.fullName.charAt(0).toUpperCase()}</div>
+                  )}
+
+                  <div className="m-card-body">
+                    <div className="m-req-row1">
+                      <span className="m-req-code">LH{req.id}</span>
+                      <span className="m-req-name">{req.tenant.fullName}</span>
+                    </div>
+                    <div className="m-req-row2">{req.room.roomName}</div>
+                    <div className="m-req-row3">
+                      <span className="m-req-time">
+                        <Calendar size={12} style={{ color: 'var(--primary)' }} />
+                        {fmtShort(req.preferredViewingTime)}
+                      </span>
+                      <StatusBadge status={req.status} type="request" />
+                    </div>
+                    {req.status === 'PENDING' && (
+                      <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }} onClick={e => e.stopPropagation()}>
+                        <button type="button" onClick={() => handleAccept(req.id)} className="btn btn-primary btn-sm" style={{ padding: '4px 10px', fontSize: '12px' }}>
+                          <Check size={13} /> Duyệt
+                        </button>
+                        <button type="button" onClick={() => handleOpenRejectModal(req.id)} className="btn btn-danger btn-sm" style={{ padding: '4px 10px', fontSize: '12px' }}>
+                          <X size={13} /> Từ chối
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <ChevronRight size={18} style={{ color: 'var(--text-muted)', flexShrink: 0 }} aria-hidden="true" />
+                </article>
+              );
+            })}
           </div>
 
           {/* Pagination */}

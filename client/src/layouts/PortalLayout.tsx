@@ -2,9 +2,33 @@ import { adminGroups } from './adminNavigation';
 import React, { useEffect, useState } from 'react';
 import { Navigate, Outlet, NavLink } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
-import { LayoutDashboard, Heart, Calendar, User, Home, Users, Menu, PanelLeftClose, PanelLeftOpen, ChevronsLeft, ChevronsRight, FileText, Receipt, HelpCircle, ShieldAlert } from 'lucide-react';
+import { LayoutDashboard, Heart, Calendar, User, Home, Users, Menu, PanelLeftClose, PanelLeftOpen, ChevronsLeft, ChevronsRight, FileText, Receipt, HelpCircle, ShieldAlert, LayoutGrid, X } from 'lucide-react';
 import { getTourStorageKey, OnboardingTour } from '../components/OnboardingTour';
 import './AdminLayout.css';
+import './PortalMobile.css';
+
+const tenantLinks = [
+  { to: '/tenant/dashboard', icon: LayoutDashboard, label: 'Tổng quan' },
+  { to: '/tenant/favorites', icon: Heart, label: 'Phòng yêu thích' },
+  { to: '/tenant/requests', icon: Calendar, label: 'Lịch hẹn xem phòng' },
+  { to: '/tenant/contracts', icon: FileText, label: 'Hợp đồng của tôi' },
+  { to: '/tenant/invoices', icon: Receipt, label: 'Hóa đơn / Thanh toán' },
+  { to: '/tenant/profile', icon: User, label: 'Hồ sơ cá nhân' },
+];
+
+const landlordBottomTabs = [
+  { to: '/landlord/dashboard', icon: LayoutDashboard, label: 'Tổng quan' },
+  { to: '/landlord/rooms', icon: Home, label: 'Phòng' },
+  { to: '/landlord/requests', icon: Calendar, label: 'Lịch hẹn' },
+  { to: '/landlord/invoices', icon: Receipt, label: 'Hóa đơn' },
+];
+
+const tenantBottomTabs = [
+  { to: '/tenant/dashboard', icon: LayoutDashboard, label: 'Tổng quan' },
+  { to: '/tenant/favorites', icon: Heart, label: 'Yêu thích' },
+  { to: '/tenant/requests', icon: Calendar, label: 'Lịch hẹn' },
+  { to: '/tenant/invoices', icon: Receipt, label: 'Hóa đơn' },
+];
 
 const landlordLinks = [
   { to: '/landlord/dashboard', icon: LayoutDashboard, label: 'Tổng quan' },
@@ -28,6 +52,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
 
   const [collapsed, setCollapsed] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const isTourRole = user?.role === 'TENANT' || user?.role === 'LANDLORD';
   useEffect(() => {
@@ -153,7 +178,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
   };
 
   return (
-    <div data-collapsed={collapsed} className={user.role === 'LANDLORD' ? 'portal-layout landlord-portal' : user.role === 'ADMIN' ? 'portal-layout admin-portal' : 'portal-layout'}>
+    <div data-collapsed={collapsed} className={user.role === 'LANDLORD' ? 'portal-layout landlord-portal has-mobile-bottom-nav' : user.role === 'ADMIN' ? 'portal-layout admin-portal' : 'portal-layout tenant-portal has-mobile-bottom-nav'}>
       {/* Sidebar wrapper */}
       {sidebarOpen && user.role === 'ADMIN' && <button className="admin-scrim" aria-label="Đóng menu" onClick={()=>setSidebarOpen(false)}/>}
       <aside onKeyDown={e=>{if(e.key==='Escape')setSidebarOpen(false)}} className={`portal-sidebar${sidebarOpen ? ' open' : ''}`}>
@@ -205,13 +230,95 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
       </main>
 
       {isTourRole && (
-        <OnboardingTour
-          role={user.role as 'TENANT' | 'LANDLORD'}
-          userId={user.id}
-          ekycStatus={user.ekycStatus}
-          open={tourOpen}
-          onClose={() => setTourOpen(false)}
-        />
+        <>
+          {/* Mobile Bottom Navigation Bar (<= 768px only) */}
+          <nav className="portal-bottom-nav" aria-label="Điều hướng chính di động">
+            {(user.role === 'LANDLORD' ? landlordBottomTabs : tenantBottomTabs).map(({ to, icon: Icon, label }) => (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={() => setDrawerOpen(false)}
+                className={({ isActive }) => `portal-bottom-tab${isActive ? ' active' : ''}`}
+              >
+                <Icon size={20} aria-hidden="true" />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+            <button
+              type="button"
+              className={`portal-bottom-tab${drawerOpen ? ' active' : ''}`}
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen(v => !v)}
+            >
+              <LayoutGrid size={20} aria-hidden="true" />
+              <span>Thêm</span>
+            </button>
+          </nav>
+
+          {/* Mobile Drawer for full portal menu */}
+          {drawerOpen && (
+            <div className="portal-drawer-backdrop" onClick={() => setDrawerOpen(false)}>
+              <aside
+                className="portal-mobile-drawer"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Menu quản lý"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="portal-drawer-head">
+                  <div>
+                    <div className="portal-drawer-role">
+                      {user.role === 'LANDLORD' ? 'Chủ cho thuê' : 'Người thuê phòng'}
+                    </div>
+                    <div className="portal-drawer-name">{user.fullName}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="close-btn"
+                    aria-label="Đóng menu"
+                    onClick={() => setDrawerOpen(false)}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div className="portal-drawer-links">
+                  {(user.role === 'LANDLORD' ? landlordLinks : tenantLinks).map(({ to, icon: Icon, label }) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      onClick={() => setDrawerOpen(false)}
+                      className={({ isActive }) => `portal-drawer-link${isActive ? ' active' : ''}`}
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                      <span>{label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className="portal-drawer-tour"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setTourOpen(true);
+                  }}
+                >
+                  <HelpCircle size={17} aria-hidden="true" />
+                  <span>Hướng dẫn sử dụng</span>
+                </button>
+              </aside>
+            </div>
+          )}
+
+          <OnboardingTour
+            role={user.role as 'TENANT' | 'LANDLORD'}
+            userId={user.id}
+            ekycStatus={user.ekycStatus}
+            open={tourOpen}
+            onClose={() => setTourOpen(false)}
+          />
+        </>
       )}
     </div>
   );

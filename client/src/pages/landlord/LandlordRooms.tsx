@@ -265,7 +265,7 @@ export const LandlordRooms: React.FC = () => {
             </div>
           </div>
 
-          <div className="table-container" ref={tableRef} role="region" aria-label="Danh sách phòng trọ" tabIndex={0}>
+          <div className="table-container desktop-only-table" ref={tableRef} role="region" aria-label="Danh sách phòng trọ" tabIndex={0}>
             <table className="portal-table">
               <thead>
                 <tr>
@@ -389,6 +389,85 @@ export const LandlordRooms: React.FC = () => {
                 })}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Stitch-style Room Cards (<= 768px only) */}
+          <div className="mobile-only-cards" aria-label="Danh sách phòng trọ di động">
+            {!currentRooms.length && (
+              <div className="m-card" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem 1rem' }}>
+                Không tìm thấy phòng phù hợp.
+              </div>
+            )}
+            {currentRooms.map(room => {
+              const cover = room.images?.find(img => img.isCover) || room.images?.[0];
+              const thumbSrc = cover?.imageUrl ? (isRoomVideo(cover.imageUrl) ? roomPoster(cover.imageUrl) : roomMediaUrl(cover.imageUrl)) : '';
+              return (
+                <article key={room.id} className="m-card" style={{ opacity: room.status === 'INACTIVE' ? 0.65 : 1 }}>
+                  <div className="m-card-top">
+                    {thumbSrc ? (
+                      <img src={thumbSrc} alt={room.roomName} className="m-card-thumb" loading="lazy" />
+                    ) : (
+                      <div className="m-card-thumb" style={{ display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>
+                        <Home size={20} />
+                      </div>
+                    )}
+                    <div className="m-card-body">
+                      <h3 className="m-card-title">{room.roomName}</h3>
+                      <span className="m-card-sub">
+                        Phòng {room.roomNumber || '—'} · Tầng {room.floorNumber ?? '—'} · {room.address}
+                      </span>
+                      <div style={{ marginTop: '4px' }}>
+                        <span className={`card-badge ${getStatusBadgeClass(room.status)}`} style={{ position: 'relative' }}>
+                          {getStatusLabel(room.status)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="m-card-meta-grid">
+                    <div>
+                      <div className="m-card-price">{room.price.toLocaleString('vi-VN')} đ/tháng</div>
+                      <div className="m-card-sub">Cọc: {room.depositAmount != null ? `${room.depositAmount.toLocaleString('vi-VN')} đ` : '—'}</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontWeight: 700, color: 'var(--text-heading)' }}>{room.area} m²</div>
+                      <div className="m-card-sub">{room.maxCapacity ? `Tối đa ${room.maxCapacity} người` : '—'} · {room.images?.length || 0} ảnh</div>
+                    </div>
+                  </div>
+
+                  <div className="m-card-actions">
+                    <Link to={`/rooms/${room.id}`} className="btn btn-outline btn-sm">
+                      <Eye size={14} /> Xem
+                    </Link>
+                    {room.status !== 'INACTIVE' && (
+                      <>
+                        <Link to={`/landlord/rooms/edit/${room.id}`} className="btn btn-outline btn-sm">
+                          <Edit size={14} /> Sửa
+                        </Link>
+                        <button type="button" onClick={() => handleOpenUploadModal(room.id)} className="btn btn-outline btn-sm btn-icon-sq" style={{ color: 'var(--info)' }} title="Ảnh & Video">
+                          <Image size={15} />
+                        </button>
+                        {room.status === 'DISPLAYING' && (
+                          <button type="button" onClick={() => handleChangeStatus(room.id, room.status, 'TEMPORARILY_HIDDEN')} className="btn btn-outline btn-sm btn-icon-sq" style={{ color: 'var(--warning)' }} title="Tạm ẩn">
+                            <ToggleLeft size={15} />
+                          </button>
+                        )}
+                        {room.status === 'TEMPORARILY_HIDDEN' && (
+                          <button type="button" onClick={() => handleChangeStatus(room.id, room.status, 'DISPLAYING')} className="btn btn-outline btn-sm btn-icon-sq" style={{ color: 'var(--success)' }} title="Hiển thị lại">
+                            <ToggleRight size={15} />
+                          </button>
+                        )}
+                        {room.status === 'DRAFT' && (
+                          <button type="button" onClick={() => handleChangeStatus(room.id, room.status, 'DISPLAYING')} className="btn btn-outline btn-sm btn-icon-sq" style={{ color: 'var(--success)' }} title="Đăng công khai">
+                            <Send size={15} />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           {/* Pagination Controls */}
