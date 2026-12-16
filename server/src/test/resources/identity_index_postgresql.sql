@@ -5,12 +5,12 @@ DECLARE
     collision_name text;
     sample_hash text := repeat('e',64);
 BEGIN
-    INSERT INTO users (email, phone_number, full_name, password, role, status, ekyc_status, provider, id_card_hash)
-    VALUES ('idx1@example.invalid','0908888101','one','unused','TENANT','ACTIVE','VERIFIED','LOCAL',sample_hash),
-           ('idx2@example.invalid','0908888102','two','unused','TENANT','LOCKED','VERIFIED','LOCAL',sample_hash),
-           ('idx3@example.invalid','0908888103','three','unused','TENANT','SOFT_DELETED','VERIFIED','LOCAL',sample_hash),
-           ('idx4@example.invalid','0908888104','four','unused','TENANT','ACTIVE','PENDING','LOCAL',sample_hash),
-           ('idx5@example.invalid','0908888105','five','unused','TENANT','ACTIVE','VERIFIED','LOCAL',NULL);
+    INSERT INTO users (email, phone_number, full_name, password, role, status, ekyc_status, provider, id_card_hash, created_at)
+    VALUES ('idx1@example.invalid','0908888101','one','unused','TENANT','ACTIVE','VERIFIED','LOCAL',sample_hash,NOW()),
+           ('idx2@example.invalid','0908888102','two','unused','TENANT','LOCKED','VERIFIED','LOCAL',sample_hash,NOW()),
+           ('idx3@example.invalid','0908888103','three','unused','TENANT','SOFT_DELETED','VERIFIED','LOCAL',sample_hash,NOW()),
+           ('idx4@example.invalid','0908888104','four','unused','TENANT','ACTIVE','PENDING','LOCAL',sample_hash,NOW()),
+           ('idx5@example.invalid','0908888105','five','unused','TENANT','ACTIVE','VERIFIED','LOCAL',NULL,NOW());
     BEGIN
         UPDATE users SET ekyc_status='VERIFIED' WHERE email='idx4@example.invalid';
         RAISE EXCEPTION 'Duplicate active verified card accepted';
