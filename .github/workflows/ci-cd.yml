@@ -21,6 +21,17 @@ jobs:
   build:
     name: Build, Test & Package
     runs-on: ubuntu-latest
+    services:
+      pgtest:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: trozi_disposable
+          POSTGRES_PASSWORD: temporary_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d trozi_disposable"
+          --health-interval 5s --health-timeout 5s --health-retries 15
     permissions:
       contents: read
       packages: write
@@ -52,6 +63,23 @@ jobs:
           path: server/build/reports/jacoco/html
           retention-days: 7
 
+      - name: Kiểm thử giao dịch và xác minh trên PostgreSQL tạm
+        working-directory: ./server
+        env:
+          SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+          SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: temporary_test
+          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:${{ job.services.pgtest.ports[5432] }}/trozi_disposable
+          TROZI_TEST_ESCROW_URL: jdbc:postgresql://127.0.0.1:${{ job.services.pgtest.ports[5432] }}/trozi_escrow
+          TROZI_TEST_CASHBACK_URL: jdbc:postgresql://127.0.0.1:${{ job.services.pgtest.ports[5432] }}/trozi_cashback
+        run: |
+          docker exec "${{ job.services.pgtest.id }}" createdb -U postgres trozi_escrow
+          docker exec "${{ job.services.pgtest.id }}" createdb -U postgres trozi_cashback
+          ./gradlew test --tests '*ViewingConcurrencyTest' --tests '*AccountOtpTest' \
+            --tests '*EscrowIntegrationTest' --tests '*CashbackIntegrationTest' \
+            --rerun-tasks --no-daemon -x jacocoTestReport
+
       - name: Cài đặt Node.js 20
         uses: actions/setup-node@v4
         with:
@@ -66,6 +94,8 @@ jobs:
         run: |
           npm ci
           npm run build
+          npm run lint -- --max-warnings=10
+          npm run test:e2e
 
       - name: Đặt tên Docker Images
         id: meta
@@ -180,6 +210,7 @@ jobs:
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          SEPAY_WEBHOOK_API_KEY: ${{ secrets.SEPAY_WEBHOOK_API_KEY }}
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           CORS_ALLOWED_ORIGINS: ${{ secrets.CORS_ALLOWED_ORIGINS }}
@@ -200,7 +231,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           password: ${{ secrets.SERVER_PASSWORD }}
-          envs: APP_IMAGE,FRONTEND_IMAGE,APP_TAG,GHCR_USER,GHCR_TOKEN,REPO_URL,DEPLOY_DIR,BRANCH_NAME,APP_PORT,DB_URL,DB_USERNAME,DB_PASSWORD,DB_POOL_MAX,JWT_SECRET,APP_IDENTITY_PEPPER,CLOUDINARY_CLOUD_NAME,CLOUDINARY_API_KEY,CLOUDINARY_API_SECRET,MAIL_USERNAME,MAIL_PASSWORD,CORS_ALLOWED_ORIGINS,OAUTH2_REDIRECT_URI,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET,ADMIN_INITIAL_EMAIL,ADMIN_INITIAL_PASSWORD,ADMIN_BANK_NAME,ADMIN_BANK_ID,ADMIN_BANK_ACCOUNT_NUMBER,ADMIN_BANK_ACCOUNT_NAME,ADMIN_VIEWING_DEPOSIT,TROZI_DEMO_LOGIN_ACCOUNTS
+          envs: APP_IMAGE,FRONTEND_IMAGE,APP_TAG,GHCR_USER,GHCR_TOKEN,REPO_URL,DEPLOY_DIR,BRANCH_NAME,APP_PORT,DB_URL,DB_USERNAME,DB_PASSWORD,DB_POOL_MAX,JWT_SECRET,APP_IDENTITY_PEPPER,CLOUDINARY_CLOUD_NAME,CLOUDINARY_API_KEY,CLOUDINARY_API_SECRET,MAIL_USERNAME,MAIL_PASSWORD,SEPAY_WEBHOOK_API_KEY,CORS_ALLOWED_ORIGINS,OAUTH2_REDIRECT_URI,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET,ADMIN_INITIAL_EMAIL,ADMIN_INITIAL_PASSWORD,ADMIN_BANK_NAME,ADMIN_BANK_ID,ADMIN_BANK_ACCOUNT_NUMBER,ADMIN_BANK_ACCOUNT_NAME,ADMIN_VIEWING_DEPOSIT,TROZI_DEMO_LOGIN_ACCOUNTS
           script: |
             set -e
             echo ">>> [Cleanup] Giải phóng dung lượng ổ đĩa VPS trước khi deploy..."
@@ -249,11 +280,24 @@ jobs:
             done
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            # A VPS-managed key in .env remains valid if no Actions override is configured.
+            if [ -n "${SEPAY_WEBHOOK_API_KEY:-}" ]; then
+              export SEPAY_WEBHOOK_API_KEY
+            else
+              unset SEPAY_WEBHOOK_API_KEY
+            fi
             export APP_IMAGE FRONTEND_IMAGE APP_TAG
             # Limit this exception to the deployment. Do not persist it in the VPS .env.
             export TROZI_DEMO_LOGIN_ACCOUNTS="${TROZI_DEMO_LOGIN_ACCOUNTS:-}"
             docker compose --env-file .env pull app nginx
             docker compose --env-file .env up -d --no-build --wait --wait-timeout 300
+            if ! docker compose --env-file .env exec -T app sh -c 'test -n "$SEPAY_WEBHOOK_API_KEY"'; then
+              echo "SePay automatic confirmation is not configured."
+              test -z "${SEPAY_WEBHOOK_API_KEY:-}" || exit 1
+            fi
+            if ! docker compose --env-file .env exec -T app sh -c 'test -n "$MAIL_USERNAME" && test -n "$MAIL_PASSWORD"'; then
+              echo "Warning: SMTP credentials missing. OTP delivery unavailable."
+            fi
             if [ -n "$TROZI_DEMO_LOGIN_ACCOUNTS" ]; then
               docker compose --env-file .env exec -T app sh -c 'test -n "$TROZI_DEMO_LOGIN_ACCOUNTS"'
             fi

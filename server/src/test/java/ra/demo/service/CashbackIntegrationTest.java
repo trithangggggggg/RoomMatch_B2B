@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static ra.demo.service.common.PaymentTerms.ZONE;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:cashback;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;NON_KEYWORDS=MONTH,YEAR;LOCK_TIMEOUT=10000")
+@SpringBootTest(properties = "spring.datasource.url=${TROZI_TEST_CASHBACK_URL:jdbc:h2:mem:cashback;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;NON_KEYWORDS=MONTH,YEAR;LOCK_TIMEOUT=10000}")
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Transactional
@@ -269,7 +269,19 @@ class CashbackIntegrationTest {
         var tenant = tenant();
         var owner = owner();
         switch (signal) {
-            case "card" -> tenant.setIdCardNumber(owner.getIdCardNumber());
+            case "card" -> {
+                tenant.setIdCardNumber(owner.getIdCardNumber());
+                // PostgreSQL enforces verified identities before a lease can ever be drafted.
+                // H2 has no partial unique index and exercises the fallback in the service.
+                String database = em.unwrap(org.hibernate.Session.class)
+                        .doReturningWork(connection -> connection.getMetaData().getDatabaseProductName());
+                if ("PostgreSQL".equals(database)) {
+                    var conflict = assertThrows(org.hibernate.exception.ConstraintViolationException.class, em::flush);
+                    assertEquals("23505", conflict.getSQLState());
+                    assertEquals("uq_users_active_verified_id_card", conflict.getConstraintName());
+                    return;
+                }
+            }
             case "phone" -> tenant.setPhoneNumber("+84"+owner.getPhoneNumber().substring(1));
             case "bank" -> { tenant.setBankName("Vietcombank"); tenant.setBankAccountNumber(owner.getBankAccountNumber()+" "); }
             case "missing" -> tenant.setIdCardNumber(null);

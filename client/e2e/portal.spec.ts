@@ -1,0 +1,244 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const account = { id: 42, role: 'TENANT', fullName: 'Tài khoản thử', email: 'demo@example.com', ekycStatus: 'VERIFIED' };
+
+async function session(page: Page, role = 'TENANT') {
+  const user = { ...account, role };
+  await page.addInitScript(data => {
+    if (sessionStorage.getItem('initialized')) return;
+    sessionStorage.setItem('initialized', '1');
+    localStorage.setItem('accessToken', 'test-session');
+    localStorage.setItem('user', JSON.stringify(data));
+    localStorage.setItem('roommatch_onboarding_v2_' + data.role + '_' + data.id, 'done');
+  }, user);
+  await page.route('**/api/users/profile', route => route.fulfill({ json: user }));
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://127.0.0.1:5196' || url.pathname.startsWith('/ws')) return route.abort();
+    if (!url.pathname.startsWith('/api/')) return route.continue();
+    const room = { id: 8, price: 3000000, address: 'Hà Nội', area: 25, images: [], roomName: 'Phòng thử' };
+    if (url.pathname.endsWith('/reputation')) return route.fulfill({ json: { score: 80, history: [] } });
+    if (url.pathname === '/api/rooms/8') return route.fulfill({ json: {
+      ...room, status: 'DISPLAYING', landlordName: 'Chủ trọ', landlordId: 7, amenities: [], description: 'Test',
+    } });
+    if (url.pathname.includes('/reviews/room/')) return route.fulfill({ json: [] });
+    const content = Array.from({ length: 6 }, (_, i) => ({
+      ...room, room, tenant: account, id: i + 1, createdAt: '2026-12-01', month: 12, year: 2026,
+      totalAmount: 3000000, monthlyRent: 3000000, startDate: '2026-12-01', endDate: '2027-12-01',
+      status: url.pathname.includes('contracts') ? 'PENDING_CONFIRM' : url.pathname.includes('invoices') ? 'UNPAID' : 'PENDING',
+      preferredViewingTime: '2026-12-30T12:00:00',
+    }));
+    const json = /notifications|favorites|amenities|chat/.test(url.pathname) ? [] :
+      { content, totalPages: 1, totalElements: content.length, firstInvoices: [] };
+    return route.fulfill({ json });
+  });
+});
+
+for (const failure of ['offline', '429', '503', 'refresh-503']) {
+  test('preserves session and retries after ' + failure, async ({ page }) => {
+    await session(page);
+    let failed = true;
+    await page.route('**/api/users/profile', route => {
+      if (!failed) return route.fallback();
+      if (failure === 'offline') return route.abort('internetdisconnected');
+      return route.fulfill({ status: failure === 'refresh-503' ? 401 : Number(failure), json: {} });
+    });
+    await page.route('**/api/auth/refresh', route => route.fulfill({ status: 503, json: {} }));
+    await page.goto('/tenant/dashboard');
+    const retry = page.getByRole('button', { name: 'Thử lại' });
+    await expect(retry).toBeVisible();
+    await expect(page.locator('.portal-main')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBe('test-session');
+    failed = false;
+    await retry.click();
+    await expect(page.locator('.portal-main')).toBeVisible();
+  });
+}
+
+test('expired refresh token returns to login', async ({ page }) => {
+  await session(page);
+  await page.route('**/api/users/profile', route => route.fulfill({ status: 401, json: {} }));
+  await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: {} }));
+  await page.goto('/tenant/dashboard');
+  await expect(page).toHaveURL(/login\?expired=true/);
+  await expect(page.locator('#password')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBeNull();
+});
+
+test('password login saves only the access token', async ({ page }) => {
+  await page.route('**/api/auth/login', route => route.fulfill({ json: { ...account, token: 'session-ok' } }));
+  await page.goto('/login');
+  await page.locator('#email').fill(account.email);
+  await page.locator('#password').fill('example-password');
+  await page.locator('form button[type=submit]').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('accessToken'))).toBe('session-ok');
+  expect(await page.evaluate(() => localStorage.getItem('refreshToken'))).toBeNull();
+});
+
+for (const role of ['TENANT', 'LANDLORD', 'ADMIN']) {
+  test(role + ' small screens and desktop navigation', async ({ page }) => {
+    await session(page, role);
+    await page.setViewportSize({ width: 390, height: 740 });
+    await page.goto('/' + role.toLowerCase() + '/dashboard');
+    const nav = page.locator('.portal-bottom-nav');
+    await expect(nav).toBeVisible();
+    await expect(page.locator('.portal-main h1, .portal-main h2, .portal-main h3').first()).toBeVisible();
+    await page.mouse.move(150, 350);
+    await page.mouse.wheel(0, 750);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight ||
+      scrollY > 0 || (document.querySelector('.portal-main')?.scrollTop ?? 0) > 0)).toBe(true);
+    await page.locator('button.portal-bottom-tab').click();
+    await expect(page.locator('.portal-mobile-drawer')).toBeVisible();
+    await page.locator('.portal-drawer-head button').click();
+    await expect(page.locator('.portal-mobile-drawer')).toHaveCount(0);
+    for (const width of [360, 390, 768, 1366, 1920]) {
+      await page.setViewportSize({ width, height: 740 });
+      await expect(page.locator('.portal-main')).toBeVisible();
+      await expect(nav).toBeVisible({ visible: width <= 768 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  });
+}
+
+test('tenant dashboard scrolls after closing the drawer', async ({ page }) => {
+  await session(page);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/tenant/dashboard');
+  await page.locator('button.portal-bottom-tab').click();
+  await page.locator('.portal-drawer-head button').click();
+  await expect(page.locator('.table-container')).toBeVisible();
+  await page.mouse.move(160, 410);
+  await page.mouse.wheel(0, 1800);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+});
+
+test('login requires the email challenge before saving tokens', async ({ page }) => {
+  await page.route('**/api/auth/login', route => {
+    const body = route.request().postDataJSON();
+    return body.otpCode === '123456'
+      ? route.fulfill({ json: { ...account, token: 'verified' } })
+      : route.fulfill({ status: 202, json: { otpRequired: true, message: 'Mã xác minh' } });
+  });
+  await page.goto('/login');
+  await page.locator('#email').fill(account.email);
+  await page.locator('#password').fill('example-password');
+  await page.locator('form button[type=submit]').click();
+  await expect(page.locator('.swal2-input')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBeNull();
+  await page.locator('.swal2-input').fill('123456');
+  await page.locator('.swal2-confirm').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('accessToken'))).toBe('verified');
+});
+
+for (const [path, action, confirm, endpoint] of [
+  ['tenant/requests', 'Hủy', 'Xác nhận hủy', '/rental-requests/1/cancel'],
+  ['landlord/requests', 'Duyệt', '', '/rental-requests/1/status?status=ACCEPTED'],
+  ['tenant/contracts', 'Ký xác nhận', 'Đồng ý ký hợp đồng', '/v1/contracts/tenant/1/confirm'],
+  ['tenant/invoices', 'Tôi đã chuyển khoản', 'Đã chuyển khoản', '/v1/invoices/1/tenant-confirm'],
+]) {
+  test('mobile action ' + path, async ({ page }) => {
+    await session(page, path.split('/')[0].toUpperCase());
+    await page.setViewportSize({ width: 390, height: 844 });
+    const writes: string[] = [];
+    await page.route('**/api/**', route => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      const url = new URL(route.request().url());
+      writes.push(url.pathname + url.search);
+      return route.fulfill({ json: {} });
+    });
+    await page.goto('/' + path);
+    const button = page.getByRole('button', { name: action, exact: true }).first();
+    await expect(button).toBeVisible();
+    await button.click();
+    if (confirm) {
+      expect(writes).toEqual([]);
+      await page.getByRole('button', { name: confirm, exact: true }).click();
+    }
+    await expect.poll(() => writes).toEqual(['/api' + endpoint]);
+  });
+}
+
+test('tenant submits one viewing request for a displayed room', async ({ page }) => {
+  await session(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const writes: unknown[] = [];
+  await page.route('**/api/rental-requests/8', route => {
+    if (route.request().method() === 'POST') writes.push(route.request().postDataJSON());
+    return route.fulfill({ json: {} });
+  });
+  await page.goto('/rooms/8');
+  await expect(page.getByRole('banner').getByText('Chi tiết phòng')).toBeVisible();
+  await page.getByRole('button', { name: 'Hẹn xem phòng' }).click();
+  await page.locator('#viewing-time').fill('2030-08-19T10:00');
+  await page.locator('#booking-msg').fill('Xem phòng buổi sáng');
+  await page.getByRole('button', { name: 'Gửi yêu cầu', exact: true }).click();
+  await expect.poll(() => writes).toEqual([{ message: 'Xem phòng buổi sáng', preferredViewingTime: '2030-08-19T10:00' }]);
+});
+
+test('registration uses field validation and a separate verification step', async ({ page }) => {
+  await page.goto('/register/tenant');
+  await page.locator('form button[type=submit]').click();
+  await expect(page.locator('#tenant-fullName')).toBeFocused();
+  for (const [id, value] of Object.entries({
+    fullName: 'Khách thử', email: 'registration@example.com', phone: '0900000001',
+    password: 'Example1234', confirm: 'Example1234',
+  })) await page.locator('#tenant-' + id).fill(value);
+  await page.locator('form button[type=submit]').click();
+  await expect(page.locator('#tenant-otp')).toBeVisible();
+  await page.locator('#tenant-otp').fill('123456');
+  await page.locator('form button[type=submit]').click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('a renewed session survives profile retry', async ({ page }) => {
+  await session(page);
+  await page.route('**/api/users/profile', route =>
+    route.request().headers().authorization === 'Bearer renewed'
+      ? route.fallback()
+      : route.fulfill({ status: 401, json: {} }));
+  await page.route('**/api/auth/refresh', route => route.fulfill({ json: { accessToken: 'renewed' } }));
+  await page.goto('/tenant/dashboard');
+  await expect(page.locator('.portal-main')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBe('renewed');
+});
+
+test('admin review search only applies after submit', async ({ page }) => {
+  await session(page, 'ADMIN');
+  const searches: string[] = [];
+  await page.route('**/api/admin/reviews?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const search = params.get('search');
+    if (search) searches.push(search);
+    return route.fulfill({ json: { content: [], totalPages: 1 } });
+  });
+  await page.goto('/admin/reviews');
+  const field = page.getByPlaceholder('Tìm kiếm nội dung, người đánh giá...');
+  await field.fill('Phòng sạch');
+  expect(searches).toEqual([]);
+  await field.press('Enter');
+  await expect.poll(() => searches).toEqual(['Phòng sạch']);
+  await expect(field).toHaveValue('Phòng sạch');
+});
+
+test.describe('touch navigation', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 740 } });
+
+  test('swipes reach the end of the tenant dashboard', async ({ page, context }) => {
+    await session(page);
+    await page.goto('/tenant/dashboard');
+    await expect(page.locator('.table-container')).toBeVisible();
+    const cdp = await context.newCDPSession(page);
+    for (let i = 0; i < 3; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 180, y: 600 }] });
+      for (let y = 555; y >= 105; y -= 45) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 180, y }] });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await expect.poll(() => page.evaluate(() =>
+      scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2)).toBe(true);
+  });
+});

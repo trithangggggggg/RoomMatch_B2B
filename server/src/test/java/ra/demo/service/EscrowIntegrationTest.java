@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static ra.demo.model.enums.PayoutStatus.*;
 
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:escrow;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;NON_KEYWORDS=MONTH,YEAR;LOCK_TIMEOUT=10000",
+        "spring.datasource.url=${TROZI_TEST_ESCROW_URL:jdbc:h2:mem:escrow;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;NON_KEYWORDS=MONTH,YEAR;LOCK_TIMEOUT=10000}",
         "app.escrow.unlock-cron=-"
 })
 @AutoConfigureMockMvc
