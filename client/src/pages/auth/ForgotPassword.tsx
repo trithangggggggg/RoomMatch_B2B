@@ -26,7 +26,7 @@ export const ForgotPassword: React.FC = () => {
     try {
       await api.post('/auth/forgot-password', { email });
       setOtpSent(true);
-      showToast('Mã OTP đã được gửi! Vui lòng kiểm tra hộp thư của bạn.', 'success');
+      showToast('Nếu tài khoản hợp lệ, vui lòng kiểm tra email để lấy mã xác minh.', 'success');
     } catch (err: any) {
       const errMsg = err.response?.data?.message || 'Không thể gửi mã xác nhận';
       showToast(errMsg, 'error');
@@ -111,7 +111,7 @@ export const ForgotPassword: React.FC = () => {
               fontWeight: 500,
               marginBottom: '1.25rem'
             }}>
-              Mã OTP đã gửi đến <strong>{email}</strong>. Hãy kiểm tra console/log server.
+              Kiểm tra hộp thư và thư rác của <strong>{email}</strong>. Mã có hiệu lực trong 5 phút.
             </div>
 
             <div className="form-group">

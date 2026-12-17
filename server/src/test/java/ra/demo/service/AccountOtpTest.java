@@ -47,6 +47,63 @@ class AccountOtpTest {
         return matcher.group(1);
     }
 
+    @Test void resetStoresOnlyDigestCountsAttemptsAndConsumesOnce() {
+        User user = account("0910011020");
+        var forgot = new ForgotPasswordRequest();
+        forgot.setEmail(user.getEmail());
+        service.forgotPassword(forgot);
+        String correct = code(user.getEmail());
+        assertThrows(OtpPrompt.class, () -> service.forgotPassword(forgot));
+        verify(mail, times(1)).send(any(SimpleMailMessage.class));
+        String key = user.getId() + ":RESET_PASSWORD";
+        assertEquals(43, challenges.findById(key).orElseThrow().getDigest().length());
+        var reset = new VerifyOtpRequest();
+        reset.setEmail(user.getEmail());
+        reset.setNewPassword("NewPass@123");
+        reset.setOtpCode(correct.equals("000000") ? "000001" : "000000");
+        assertThrows(OtpPrompt.class, () -> service.verifyOtp(reset));
+        assertEquals(1, challenges.findById(key).orElseThrow().getAttempts());
+        reset.setOtpCode(correct);
+        service.verifyOtp(reset);
+        assertTrue(passwords.matches("NewPass@123", users.findById(user.getId()).orElseThrow().getPassword()));
+        reset.setNewPassword("AnotherPass@123");
+        assertThrows(OtpPrompt.class, () -> service.verifyOtp(reset));
+    }
+
+    @Test void registerOtpCannotBeReusedForPasswordReset() {
+        var request = new RegisterRequest();
+        request.setEmail("tenant1021@example.com");
+        request.setPhoneNumber("0910011021");
+        request.setRole("TENANT");
+        request.setFullName("Test Account");
+        request.setPassword("TestPass@123");
+        User pending = service.register(request);
+        String registration = code(request.getEmail());
+        assertThrows(OtpPrompt.class, () -> service.register(request));
+        var verify = new VerifyRegisterOtpRequest();
+        verify.setEmail(request.getEmail());
+        verify.setOtpCode(registration);
+        service.verifyRegisterOtp(verify);
+        assertEquals(UserStatus.ACTIVE, users.findById(pending.getId()).orElseThrow().getStatus());
+        assertThrows(RuntimeException.class, () -> service.verifyRegisterOtp(verify));
+        var reset = new VerifyOtpRequest();
+        reset.setEmail(request.getEmail());
+        reset.setNewPassword("NewPass@123");
+        reset.setOtpCode(registration);
+        assertThrows(OtpPrompt.class, () -> service.verifyOtp(reset));
+    }
+
+    @Test void failedDeliveryRollsBackAndDoesNotExposeMailContent() {
+        User user = account("0910011022");
+        var request = new ForgotPasswordRequest();
+        request.setEmail(user.getEmail());
+        doThrow(new org.springframework.mail.MailAuthenticationException("sensitive details"))
+                .when(mail).send(any(SimpleMailMessage.class));
+        var error = assertThrows(IllegalStateException.class, () -> service.forgotPassword(request));
+        assertFalse(error.getMessage().contains("sensitive details"));
+        assertFalse(challenges.existsById(user.getId() + ":RESET_PASSWORD"));
+    }
+
     @Test void loginRequiresOtpBeforeTokensAndTrustIsAccountBound() {
         User user = account("0910011001");
         var login = new LoginRequest();

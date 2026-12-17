@@ -13,7 +13,6 @@ import ra.demo.model.dto.response.*;
 import ra.demo.model.entity.*;
 import ra.demo.model.enums.*;
 import ra.demo.repository.ContractRepository;
-import ra.demo.repository.OTPVerificationRepository;
 import ra.demo.repository.RoomRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.util.SecurityUtils;
@@ -24,26 +23,22 @@ import ra.demo.security.LocalDemoAccounts;
 import ra.demo.security.IdentityCrypto;
 import ra.demo.service.common.IdentityService;
 import ra.demo.exception.CustomException;
-import ra.demo.service.common.EmailService;
 import ra.demo.service.RefreshTokenService;
 import ra.demo.service.common.UploadService;
 import ra.demo.service.common.UserService;
 import ra.demo.service.common.ActionOtpService;
 import ra.demo.service.common.OtpPrompt;
-import ra.demo.service.common.UploadService;
 import ra.demo.service.common.NotificationService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
 
 @Service
 public class UserServiceImpl implements UserService {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(UserServiceImpl.class);
-    private static final SecureRandom secureRandom = new SecureRandom();
 
     @Autowired
     private UserRepository userRepository;
@@ -61,9 +56,6 @@ public class UserServiceImpl implements UserService {
     private IdentityService identities;
 
     @Autowired
-    private OTPVerificationRepository otpVerificationRepository;
-
-    @Autowired
     private RefreshTokenService refreshTokenService;
 
     @Autowired
@@ -74,9 +66,6 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private JwtTokenProvider tokenProvider;
-
-    @Autowired
-    private EmailService emailService;
 
     @Autowired
     private UploadService uploadService;
@@ -94,20 +83,19 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public User register(RegisterRequest request) {
         validateEmailDomain(request.getEmail());
-        User user = null;
-        if (userRepository.existsByEmail(request.getEmail())) {
-            user = userRepository.findByEmail(request.getEmail()).get();
-            if (user.getStatus() != UserStatus.PENDING) {
-                throw new RuntimeException("Email đã được sử dụng.");
-            }
+        User user = userRepository.findLockedByEmail(request.getEmail()).orElse(null);
+        if (user != null && user.getStatus() != UserStatus.PENDING) {
+            throw new RuntimeException("Email đã được sử dụng.");
         }
         if (userRepository.existsByPhoneNumber(request.getPhoneNumber())) {
-            User userByPhone = userRepository.findByPhoneNumber(request.getPhoneNumber()).get();
+            User userByPhone = userRepository.findLockedByPhoneNumber(request.getPhoneNumber()).orElseThrow();
             if (userByPhone.getStatus() != UserStatus.PENDING) {
                 throw new RuntimeException("Số điện thoại đã được sử dụng.");
             }
             if (user == null) {
                 user = userByPhone;
+            } else if (!user.getId().equals(userByPhone.getId())) {
+                throw new RuntimeException("Số điện thoại đang chờ xác minh cho email khác.");
             }
         }
 
@@ -139,34 +127,8 @@ public class UserServiceImpl implements UserService {
             user.setStatus(UserStatus.PENDING);
         }
 
-        userRepository.save(user);
-
-        // Generate 6 digit OTP with SecureRandom
-        String otpCode = String.format("%06d", secureRandom.nextInt(1000000));
-
-        // Delete existing REGISTER OTP for this email
-        otpVerificationRepository.deleteByEmailAndPurpose(request.getEmail(), OtpPurpose.REGISTER);
-
-        OTPVerification otpVerification = OTPVerification.builder()
-                .email(request.getEmail())
-                .otpCode(otpCode)
-                .purpose(OtpPurpose.REGISTER)
-                .expiredAt(LocalDateTime.now().plusMinutes(5))
-                .attempts(0)
-                .build();
-
-        otpVerificationRepository.save(otpVerification);
-
-        // Send Email
-        try {
-            emailService.sendRegisterOtpEmail(request.getEmail(), otpCode);
-        } catch (Exception e) {
-            log.warn("OTP email delivery failed");
-            throw new IllegalStateException("Không gửi được email xác thực. Vui lòng thử lại sau.");
-        }
-
-        log.info("Register OTP dispatched for email: {}", request.getEmail());
-
+        user = userRepository.saveAndFlush(user);
+        actionOtp.issue(user, OtpPurpose.REGISTER);
         return user;
     }
 
@@ -259,74 +221,18 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void forgotPassword(ForgotPasswordRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("Email không tồn tại trong hệ thống."));
-
-        if (user.getStatus() == UserStatus.LOCKED) {
-            throw new RuntimeException("Tài khoản đã bị khoá.");
-        }
-
-        // Generate 6 digit OTP with SecureRandom
-        String otpCode = String.format("%06d", secureRandom.nextInt(1000000));
-
-        // Delete existing RESET_PASSWORD OTP for this email
-        otpVerificationRepository.deleteByEmailAndPurpose(request.getEmail(), OtpPurpose.RESET_PASSWORD);
-
-        OTPVerification otpVerification = OTPVerification.builder()
-                .email(request.getEmail())
-                .otpCode(otpCode)
-                .purpose(OtpPurpose.RESET_PASSWORD)
-                .expiredAt(LocalDateTime.now().plusMinutes(5)) // 5 minutes expiry
-                .attempts(0)
-                .build();
-
-        otpVerificationRepository.save(otpVerification);
-
-        // Send real email via JavaMailSender
-        try {
-            emailService.sendOtpEmail(request.getEmail(), otpCode);
-        } catch (Exception e) {
-            log.warn("OTP email delivery failed");
-            throw new IllegalStateException("Không gửi được email xác thực. Vui lòng thử lại sau.");
-        }
-
-        log.info("Forgot Password OTP dispatched for email: {}", request.getEmail());
+        userRepository.findLockedByEmail(request.getEmail())
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .ifPresent(user -> actionOtp.issue(user, OtpPurpose.RESET_PASSWORD));
     }
 
     @Override
-    @Transactional(noRollbackFor = {RuntimeException.class})
+    @Transactional(noRollbackFor = OtpPrompt.class)
     public void verifyOtp(VerifyOtpRequest request) {
-        OTPVerification otpVerification = otpVerificationRepository
-                .findByEmailAndPurpose(request.getEmail(), OtpPurpose.RESET_PASSWORD)
+        User user = userRepository.findLockedByEmail(request.getEmail())
+                .filter(account -> account.getStatus() == UserStatus.ACTIVE)
                 .orElseThrow(() -> new RuntimeException("Mã xác thực không đúng hoặc đã hết hạn."));
-
-        if (otpVerification.getExpiredAt().isBefore(LocalDateTime.now())) {
-            otpVerificationRepository.delete(otpVerification);
-            throw new RuntimeException("Mã xác thực đã hết hạn. Vui lòng yêu cầu mã mới.");
-        }
-
-        if (otpVerification.getAttempts() != null && otpVerification.getAttempts() >= 5) {
-            otpVerificationRepository.delete(otpVerification);
-            throw new RuntimeException("Bạn đã nhập sai mã xác thực quá 5 lần. Vui lòng yêu cầu mã mới.");
-        }
-
-        if (!otpVerification.getOtpCode().equals(request.getOtpCode())) {
-            int currentAttempts = (otpVerification.getAttempts() == null ? 0 : otpVerification.getAttempts()) + 1;
-            otpVerification.setAttempts(currentAttempts);
-            if (currentAttempts >= 5) {
-                otpVerificationRepository.delete(otpVerification);
-                throw new RuntimeException("Bạn đã nhập sai mã xác thực quá 5 lần. Vui lòng yêu cầu mã mới.");
-            }
-            otpVerificationRepository.save(otpVerification);
-            throw new RuntimeException("Mã xác thực không đúng. Bạn còn " + (5 - currentAttempts) + " lần thử.");
-        }
-
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("Email không tồn tại trong hệ thống."));
-
-        if (user.getStatus() != UserStatus.ACTIVE) {
-            throw new RuntimeException("Tài khoản đã bị khóa hoặc chưa được kích hoạt.");
-        }
+        actionOtp.require(user, OtpPurpose.RESET_PASSWORD, request.getOtpCode());
 
         if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
             throw new RuntimeException("Mật khẩu mới không được trùng với mật khẩu cũ.");
@@ -336,52 +242,19 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
 
-        // Clean up OTP
-        otpVerificationRepository.delete(otpVerification);
-
         // Delete refresh tokens as password changed
         refreshTokenService.deleteByUserId(user.getId());
     }
 
     @Override
-    @Transactional(noRollbackFor = {RuntimeException.class})
+    @Transactional(noRollbackFor = OtpPrompt.class)
     public void verifyRegisterOtp(VerifyRegisterOtpRequest request) {
-        OTPVerification otpVerification = otpVerificationRepository
-                .findByEmailAndPurpose(request.getEmail(), OtpPurpose.REGISTER)
-                .orElseThrow(() -> new RuntimeException("Mã OTP không hợp lệ hoặc đã hết hạn."));
-
-        if (otpVerification.getExpiredAt().isBefore(LocalDateTime.now())) {
-            otpVerificationRepository.delete(otpVerification);
-            throw new RuntimeException("Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới.");
-        }
-
-        if (otpVerification.getAttempts() != null && otpVerification.getAttempts() >= 5) {
-            otpVerificationRepository.delete(otpVerification);
-            throw new RuntimeException("Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng đăng ký lại.");
-        }
-
-        if (!otpVerification.getOtpCode().equals(request.getOtpCode())) {
-            int currentAttempts = (otpVerification.getAttempts() == null ? 0 : otpVerification.getAttempts()) + 1;
-            otpVerification.setAttempts(currentAttempts);
-            if (currentAttempts >= 5) {
-                otpVerificationRepository.delete(otpVerification);
-                throw new RuntimeException("Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng đăng ký lại.");
-            }
-            otpVerificationRepository.save(otpVerification);
-            throw new RuntimeException("Mã OTP không chính xác. Bạn còn " + (5 - currentAttempts) + " lần thử.");
-        }
-
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản."));
-
-        if (user.getStatus() != UserStatus.PENDING) {
-            throw new RuntimeException("Tài khoản đã được xác thực trước đó.");
-        }
-
+        User user = userRepository.findLockedByEmail(request.getEmail())
+                .filter(account -> account.getStatus() == UserStatus.PENDING)
+                .orElseThrow(() -> new RuntimeException("Mã xác thực không đúng hoặc đã hết hạn."));
+        actionOtp.require(user, OtpPurpose.REGISTER, request.getOtpCode());
         user.setStatus(UserStatus.ACTIVE);
         userRepository.save(user);
-
-        otpVerificationRepository.delete(otpVerification);
     }
 
     @Override
@@ -480,8 +353,6 @@ public class UserServiceImpl implements UserService {
             throw new IllegalArgumentException("Hãy xác minh lại email hiện tại để nhận mã mới.");
         }
         actionOtp.require(user, OtpPurpose.VERIFY_NEW_EMAIL, request.otpCode(), target);
-        otpVerificationRepository.deleteByEmailAndPurpose(email, OtpPurpose.RESET_PASSWORD);
-        otpVerificationRepository.deleteByEmailAndPurpose(target, OtpPurpose.RESET_PASSWORD);
         refreshTokenService.deleteByUserId(user.getId());
         user.setEmail(target);
     }
@@ -504,7 +375,6 @@ public class UserServiceImpl implements UserService {
         if (!localDemo.matches(user)) {
             actionOtp.require(user, OtpPurpose.CHANGE_PASSWORD, request.getOtpCode(), request.getNewPassword());
         }
-        otpVerificationRepository.deleteByEmailAndPurpose(email, OtpPurpose.RESET_PASSWORD);
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
 

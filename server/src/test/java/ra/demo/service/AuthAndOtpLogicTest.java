@@ -6,19 +6,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import ra.demo.model.dto.request.TokenRefreshRequest;
-import ra.demo.model.dto.request.VerifyOtpRequest;
-import ra.demo.model.entity.OTPVerification;
 import ra.demo.model.entity.RefreshToken;
 import ra.demo.model.entity.User;
 import ra.demo.model.enums.EkycStatus;
-import ra.demo.model.enums.OtpPurpose;
 import ra.demo.model.enums.UserRole;
 import ra.demo.model.enums.UserStatus;
-import ra.demo.repository.OTPVerificationRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.service.common.UserService;
-
-import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -33,60 +27,10 @@ class AuthAndOtpLogicTest {
     private UserRepository userRepository;
 
     @Autowired
-    private OTPVerificationRepository otpVerificationRepository;
-
-    @Autowired
     private RefreshTokenService refreshTokenService;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
-
-    @Test
-    void wrongOtp_shouldPersistAttemptIncrementWithoutRollback() {
-        String email = "otp.test@roommatch.vn";
-        otpVerificationRepository.deleteAll();
-
-        otpVerificationRepository.save(OTPVerification.builder()
-                .email(email)
-                .otpCode("654321")
-                .purpose(OtpPurpose.RESET_PASSWORD)
-                .expiredAt(LocalDateTime.now().plusMinutes(5))
-                .attempts(0)
-                .build());
-
-        VerifyOtpRequest wrongReq = new VerifyOtpRequest();
-        wrongReq.setEmail(email);
-        wrongReq.setOtpCode("000000");
-        wrongReq.setNewPassword("NewPass@123");
-
-        assertThrows(RuntimeException.class, () -> userService.verifyOtp(wrongReq));
-
-        OTPVerification updated = otpVerificationRepository
-                .findByEmailAndPurpose(email, OtpPurpose.RESET_PASSWORD)
-                .orElseThrow();
-        assertEquals(1, updated.getAttempts(), "Failed OTP attempt must be persisted and not rolled back");
-    }
-
-    @Test
-    void registerOtp_cannotBeReusedForPasswordReset() {
-        String email = "otp.purpose@roommatch.vn";
-        otpVerificationRepository.deleteAll();
-
-        otpVerificationRepository.save(OTPVerification.builder()
-                .email(email)
-                .otpCode("112233")
-                .purpose(OtpPurpose.REGISTER)
-                .expiredAt(LocalDateTime.now().plusMinutes(5))
-                .attempts(0)
-                .build());
-
-        VerifyOtpRequest resetReq = new VerifyOtpRequest();
-        resetReq.setEmail(email);
-        resetReq.setOtpCode("112233");
-        resetReq.setNewPassword("NewPass@123");
-
-        assertThrows(RuntimeException.class, () -> userService.verifyOtp(resetReq));
-    }
 
     @Test
     void adminCannotDowngradeSelfToTenant() {

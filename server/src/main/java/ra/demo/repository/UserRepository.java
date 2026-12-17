@@ -21,6 +21,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findLockedByEmail(String email);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<User> findLockedByPhoneNumber(String phoneNumber);
+
     boolean existsByIdCardHashAndStatusAndEkycStatusAndIdNot(String hash,
             ra.demo.model.enums.UserStatus status, EkycStatus verification, Long id);
 

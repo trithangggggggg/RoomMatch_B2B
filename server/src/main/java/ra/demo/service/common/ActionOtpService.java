@@ -1,8 +1,6 @@
 package ra.demo.service.common;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +18,7 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class ActionOtpService {
     private final ActionChallengeRepository challenges;
-    private final JavaMailSender mail;
+    private final EmailService mail;
     private final AccountMac mac;
     private final SecureRandom random = new SecureRandom();
 
@@ -39,6 +37,19 @@ public class ActionOtpService {
     // Callers hold a write lock on the account throughout verification and mutation.
     @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = OtpPrompt.class)
     public void require(User user, OtpPurpose purpose, String code, String... fields) {
+        if ((purpose == OtpPurpose.REGISTER || purpose == OtpPurpose.RESET_PASSWORD)
+                && (code == null || code.isBlank())) throw new OtpPrompt("Vui lòng nhập mã xác minh.", false);
+        process(user, purpose, code, fields);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void issue(User user, OtpPurpose purpose) {
+        if (purpose != OtpPurpose.REGISTER && purpose != OtpPurpose.RESET_PASSWORD)
+            throw new IllegalArgumentException("Thao tác không hỗ trợ.");
+        process(user, purpose, null);
+    }
+
+    private void process(User user, OtpPurpose purpose, String code, String... fields) {
         boolean next = purpose == OtpPurpose.VERIFY_NEW_EMAIL;
         String key = user.getId() + ":" + purpose;
         String binding = mac.sign(key, mac.stamp(user), mac.sign(fields));
@@ -82,6 +93,8 @@ public class ActionOtpService {
         challenges.save(row);
 
         String action = switch (purpose) {
+            case REGISTER -> "đăng ký tài khoản";
+            case RESET_PASSWORD -> "đặt lại mật khẩu";
             case LOGIN_DEVICE -> "đăng nhập trên trình duyệt mới";
             case CHANGE_PASSWORD -> "đổi mật khẩu";
             case CHANGE_BANK -> "đổi tài khoản nhận tiền sang " + fields[0] + " ••••" +
@@ -90,16 +103,8 @@ public class ActionOtpService {
             case VERIFY_NEW_EMAIL -> "xác minh email mới";
             default -> throw new IllegalArgumentException("Thao tác không hỗ trợ.");
         };
-        var message = new SimpleMailMessage();
-        message.setTo(next ? fields[0] : user.getEmail());
-        message.setSubject("Trozi | Xác minh bảo mật");
-        message.setText("Mã xác minh để " + action + ": " + otp +
-                "\nMã có hiệu lực 5 phút. Không chia sẻ mã. Nếu bạn không yêu cầu, hãy đổi mật khẩu ngay.");
-        try {
-            mail.send(message);
-        } catch (RuntimeException ex) {
-            throw new IllegalStateException("Không thể gửi email xác minh. Vui lòng thử lại sau.");
-        }
+        mail.sendCode(next ? fields[0] : user.getEmail(), action, otp);
+        if (purpose == OtpPurpose.REGISTER || purpose == OtpPurpose.RESET_PASSWORD) return;
         throw new OtpPrompt(next ? "Nhập mã vừa gửi đến email mới." : "Nhập mã vừa gửi đến email tài khoản.", next);
     }
 }

@@ -122,6 +122,8 @@ public class AuthController {
                 result.setRefreshToken(null);
             }
             return ResponseEntity.ok(result);
+        } catch (org.springframework.dao.DataAccessException | org.springframework.transaction.TransactionException e) {
+            return ResponseEntity.status(503).body(new ApiResponse(false, "Dịch vụ tạm thời gián đoạn."));
         } catch (Exception e) {
             return ResponseEntity.status(401).body(new ApiResponse(false, "Phiên đăng nhập đã hết hạn."));
         }
@@ -130,10 +132,11 @@ public class AuthController {
     public ResponseEntity<?> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         try {
             userService.forgotPassword(request);
-            return ResponseEntity.ok(new ApiResponse(true, "Mã xác thực OTP đã được gửi về email của bạn. Vui lòng kiểm tra."));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
+        } catch (ra.demo.service.common.OtpPrompt | IllegalStateException ignored) {
+            // Delivery errors are logged by the sender. Do not reveal which addresses exist.
         }
+        return ResponseEntity.ok(new ApiResponse(true,
+                "Nếu tài khoản hợp lệ, vui lòng kiểm tra email để lấy mã xác minh."));
     }
 
     @PostMapping("/verify-otp")

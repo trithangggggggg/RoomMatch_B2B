@@ -15,27 +15,25 @@ public class EmailServiceImpl implements EmailService {
     @org.springframework.beans.factory.annotation.Value("${spring.mail.username}")
     private String sender;
 
-    @Override
-    public void sendOtpEmail(String toEmail, String otpCode) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(sender);
-        message.setTo(toEmail);
-        message.setSubject("Mã xác thực OTP - Cấp lại mật khẩu");
-        message.setText("Xin chào,\n\nMã xác thực OTP của bạn là: " + otpCode + "\n\nMã này sẽ hết hạn trong 5 phút. Vui lòng không chia sẻ mã này cho bất kỳ ai.\n\nTrân trọng,\nĐội ngũ hỗ trợ.");
-            
-        mailSender.send(message);
-
-    }
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(EmailServiceImpl.class);
 
     @Override
-    public void sendRegisterOtpEmail(String toEmail, String otpCode) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(sender);
-        message.setTo(toEmail);
-        message.setSubject("Mã xác thực OTP - Đăng ký tài khoản");
-        message.setText("Xin chào,\n\nCảm ơn bạn đã đăng ký tài khoản.\n\nMã xác thực OTP của bạn là: " + otpCode + "\n\nMã này sẽ hết hạn trong 5 phút. Vui lòng không chia sẻ mã này cho bất kỳ ai.\n\nTrân trọng,\nĐội ngũ hỗ trợ.");
-            
-        mailSender.send(message);
-
+    public void sendCode(String destination, String action, String code) {
+        var message = new SimpleMailMessage();
+        if (sender != null && !sender.isBlank()) message.setFrom(sender);
+        message.setTo(destination);
+        message.setSubject("Trozi | Xác minh bảo mật");
+        message.setText("Mã xác minh để " + action + ": " + code +
+                "\nMã có hiệu lực 5 phút. Không chia sẻ mã. Nếu bạn không yêu cầu, hãy đổi mật khẩu ngay.");
+        try {
+            mailSender.send(message);
+        } catch (RuntimeException ex) {
+            // Mail exception messages can contain recipients and message bodies.
+            String reference = java.util.UUID.randomUUID().toString().substring(0, 8);
+            Throwable cause = org.springframework.core.NestedExceptionUtils.getMostSpecificCause(ex);
+            log.warn("OTP delivery failed ref={} type={} cause={} senderConfigured={}", reference,
+                    ex.getClass().getSimpleName(), cause.getClass().getSimpleName(), sender != null && !sender.isBlank());
+            throw new IllegalStateException("Không thể gửi email xác minh. Vui lòng thử lại sau. Mã lỗi " + reference);
+        }
     }
 }
