@@ -202,8 +202,8 @@ public class UserServiceImpl implements UserService {
                 || !authentication.getName().equals(user.getEmail())) {
             throw new RuntimeException("Thông tin đăng nhập đã thay đổi. Vui lòng thử lại.");
         }
-        if (localDemo.matches(user)) {
-            // Never turn a local exception into portable device trust.
+        if (localDemo.matchesLogin(user)) {
+            // Never turn a demo exception into portable device trust.
             request.setDeviceCookie(null);
         } else if (user.getRole() == UserRole.ADMIN || !actionOtp.trusted(user, request.getDeviceCookie())) {
             actionOtp.require(user, OtpPurpose.LOGIN_DEVICE, request.getOtpCode());

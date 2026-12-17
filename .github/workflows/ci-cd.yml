@@ -169,6 +169,7 @@ jobs:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
           DEPLOY_DIR: roommatch
           BRANCH_NAME: ${{ github.ref_name }}
+          TROZI_DEMO_LOGIN_ACCOUNTS: ${{ secrets.TROZI_DEMO_LOGIN_ACCOUNTS }}
           APP_PORT: ${{ secrets.APP_PORT || '80' }}
           DB_URL: ${{ secrets.DB_URL || 'jdbc:postgresql://aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0' }}
           DB_USERNAME: ${{ secrets.DB_USERNAME || 'postgres.irinyvwwquiutvedzazj' }}
@@ -199,7 +200,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           password: ${{ secrets.SERVER_PASSWORD }}
-          envs: APP_IMAGE,FRONTEND_IMAGE,APP_TAG,GHCR_USER,GHCR_TOKEN,REPO_URL,DEPLOY_DIR,BRANCH_NAME,APP_PORT,DB_URL,DB_USERNAME,DB_PASSWORD,DB_POOL_MAX,JWT_SECRET,APP_IDENTITY_PEPPER,CLOUDINARY_CLOUD_NAME,CLOUDINARY_API_KEY,CLOUDINARY_API_SECRET,MAIL_USERNAME,MAIL_PASSWORD,CORS_ALLOWED_ORIGINS,OAUTH2_REDIRECT_URI,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET,ADMIN_INITIAL_EMAIL,ADMIN_INITIAL_PASSWORD,ADMIN_BANK_NAME,ADMIN_BANK_ID,ADMIN_BANK_ACCOUNT_NUMBER,ADMIN_BANK_ACCOUNT_NAME,ADMIN_VIEWING_DEPOSIT
+          envs: APP_IMAGE,FRONTEND_IMAGE,APP_TAG,GHCR_USER,GHCR_TOKEN,REPO_URL,DEPLOY_DIR,BRANCH_NAME,APP_PORT,DB_URL,DB_USERNAME,DB_PASSWORD,DB_POOL_MAX,JWT_SECRET,APP_IDENTITY_PEPPER,CLOUDINARY_CLOUD_NAME,CLOUDINARY_API_KEY,CLOUDINARY_API_SECRET,MAIL_USERNAME,MAIL_PASSWORD,CORS_ALLOWED_ORIGINS,OAUTH2_REDIRECT_URI,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_ID,SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_FACEBOOK_CLIENT_SECRET,ADMIN_INITIAL_EMAIL,ADMIN_INITIAL_PASSWORD,ADMIN_BANK_NAME,ADMIN_BANK_ID,ADMIN_BANK_ACCOUNT_NUMBER,ADMIN_BANK_ACCOUNT_NAME,ADMIN_VIEWING_DEPOSIT,TROZI_DEMO_LOGIN_ACCOUNTS
           script: |
             set -e
             echo ">>> [Cleanup] Giải phóng dung lượng ổ đĩa VPS trước khi deploy..."
@@ -249,8 +250,13 @@ jobs:
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             export APP_IMAGE FRONTEND_IMAGE APP_TAG
+            # Limit this exception to the deployment. Do not persist it in the VPS .env.
+            export TROZI_DEMO_LOGIN_ACCOUNTS="${TROZI_DEMO_LOGIN_ACCOUNTS:-}"
             docker compose --env-file .env pull app nginx
             docker compose --env-file .env up -d --no-build --wait --wait-timeout 300
+            if [ -n "$TROZI_DEMO_LOGIN_ACCOUNTS" ]; then
+              docker compose --env-file .env exec -T app sh -c 'test -n "$TROZI_DEMO_LOGIN_ACCOUNTS"'
+            fi
             docker logout ghcr.io
             docker image prune -f || true
             docker compose --env-file .env ps

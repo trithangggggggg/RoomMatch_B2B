@@ -63,6 +63,30 @@ class LocalDemoAccountsTest {
         assertFalse(policy.matches(account));
     }
 
+    @Test void deployedListOnlyExemptsExactPasswordLoginsBehindProxy() {
+        env.setActiveProfiles("production");
+        request.setRemoteAddr("192.0.2.10");
+        request.addHeader("X-Forwarded-For", "192.0.2.11");
+        var admin = sample(1, UserRole.ADMIN, "admin@example.test");
+        assertFalse(new LocalDemoAccounts(env).matchesLogin(admin));
+        env.setProperty("TROZI_DEMO_LOGIN_ACCOUNTS", env.getRequiredProperty("TROZI_LOCAL_DEMO_ACCOUNTS"));
+        var policy = new LocalDemoAccounts(env);
+        for (User user : java.util.List.of(admin, sample(2, UserRole.LANDLORD, "owner@example.test"),
+                sample(3, UserRole.LANDLORD, "owner2@example.test"), sample(4, UserRole.TENANT, "tenant@example.test"),
+                sample(5, UserRole.TENANT, "tenant2@example.test"))) {
+            assertTrue(policy.matchesLogin(user));
+            assertFalse(policy.matches(user));
+        }
+        assertFalse(policy.matchesLogin(sample(6, UserRole.ADMIN, "admin@example.test")));
+        assertFalse(policy.matchesLogin(sample(1, UserRole.ADMIN, "other@example.test")));
+        assertFalse(policy.matchesLogin(sample(1, UserRole.TENANT, "admin@example.test")));
+        admin.setStatus(UserStatus.LOCKED);
+        assertFalse(policy.matchesLogin(admin));
+        admin.setStatus(UserStatus.ACTIVE);
+        admin.setProvider(AuthProvider.GOOGLE);
+        assertFalse(policy.matchesLogin(admin));
+    }
+
     @Test void disabledByDefaultAndInProduction() {
         var account = sample(1, UserRole.ADMIN, "admin@example.test");
         env.setActiveProfiles("local-demo", "prod");
