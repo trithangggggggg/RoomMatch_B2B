@@ -206,7 +206,7 @@ export const TenantContracts: React.FC = () => {
                 };
                 return (
                 <tr key={contract.id}>
-                  <td>
+                  <td data-mobile="title">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary)', background: 'var(--primary-light)', padding: '1px 6px', borderRadius: '6px', flexShrink: 0 }}>
                         #{contract.id}
@@ -216,19 +216,19 @@ export const TenantContracts: React.FC = () => {
                     <div className="table-subtext">{contract.roomAddress}</div>
                   </td>
 
-                  <td className="table-cell-nowrap">
+                  <td data-label="Chủ trọ" className="table-cell-nowrap">
                     <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{contract.landlordName || '—'}</div>
                     {contract.landlordPhone && <div className="table-subtext">📞 {contract.landlordPhone}</div>}
                   </td>
 
-                  <td className="table-cell-nowrap">
+                  <td data-label="Thời hạn" className="table-cell-nowrap">
                     <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>
                       {fmtDate(contract.startDate)} → {fmtDate(contract.endDate)}
                     </div>
                     <div className="table-subtext">{contract.paymentMethod || 'Chuyển khoản'}</div>
                   </td>
 
-                  <td className="table-cell-nowrap">
+                  <td data-mobile="amount" data-label="Giá thuê và cọc" className="table-cell-nowrap">
                     <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
                       {contract.monthlyRent ? `${contract.monthlyRent.toLocaleString("vi-VN")} đ/tháng` : '—'}
                     </div>
@@ -244,13 +244,13 @@ export const TenantContracts: React.FC = () => {
                     )}
                   </td>
 
-                  <td className="table-cell-nowrap">
+                  <td data-mobile="state" className="table-cell-nowrap">
                     <span className={`card-badge ${getContractStatusBadge(contract.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
                       {statusMap[contract.status] || contract.status}
                     </span>
                   </td>
 
-                  <td style={{ textAlign: 'right' }}>
+                  <td data-mobile="actions" style={{ textAlign: 'right' }}>
                     <div className="table-action-group" style={{ justifyContent: 'flex-end' }}>
                       <button
                         className="btn btn-outline btn-sm"

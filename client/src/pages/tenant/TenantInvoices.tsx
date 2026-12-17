@@ -90,7 +90,7 @@ export const TenantInvoices: React.FC = () => {
         <h2>Hóa đơn / Thanh toán</h2>
       </div>
 
-      <div style={{
+      <div className="payment-reminder" style={{
         background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(251, 191, 36, 0.03) 100%)',
         color: '#d97706',
         padding: '1.25rem 1.5rem',
@@ -150,7 +150,7 @@ export const TenantInvoices: React.FC = () => {
                 };
                 return (
                 <tr key={inv.id}>
-                  <td className="table-cell-nowrap">
+                  <td data-mobile="title" className="table-cell-nowrap">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary)', background: 'var(--primary-light)', padding: '1px 6px', borderRadius: '6px' }}>
                         #{inv.id}
@@ -161,32 +161,32 @@ export const TenantInvoices: React.FC = () => {
                       <div className="table-subtext" style={{ color: 'var(--primary)', fontWeight: 600 }}>Kỳ đầu (Qua Sàn)</div>
                     )}
                   </td>
-                  <td>
+                  <td data-mobile="wide" data-label="Phòng trọ">
                     <div style={{ fontWeight: 650, color: 'var(--text-heading)' }}>
                       Phòng {inv.roomNumber || '—'} · {inv.roomName}
                     </div>
                     <div className="table-subtext">{inv.roomAddress}</div>
                   </td>
-                  <td className="table-cell-nowrap">
+                  <td data-label="Chu kỳ" className="table-cell-nowrap">
                     <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>
                       {inv.billingStartDate ? `${fmtDate(inv.billingStartDate)} → ${fmtDate(inv.billingEndDate)}` : '—'}
                     </div>
                     <div className="table-subtext">Hạn nộp: {fmtDate(inv.dueDate)}</div>
                   </td>
-                  <td className="table-cell-nowrap">
+                  <td data-label="Tổng tiền" className="table-cell-nowrap">
                     <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
                       {inv.totalAmount?.toLocaleString('vi-VN')} đ
                     </div>
                     {inv.tenantCashbackAmount > 0 && inv.status !== 'CANCELLED' &&
                       <div className="table-subtext" style={{ color: 'var(--primary)' }}>🎁 Đã trừ {inv.tenantCashbackAmount.toLocaleString('vi-VN')} đ quà dọn phòng</div>}
                   </td>
-                  <td>
+                  <td data-mobile="state">
                     <span className={`card-badge ${getStatusBadge(inv.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
                       {getStatusLabel(inv.status)}
                     </span>
                     {inv.paymentRecipient === 'PLATFORM' && <EscrowInfo invoice={inv} />}
                   </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td data-mobile="actions" style={{ textAlign: 'right' }}>
                     <div className="table-action-group" style={{ justifyContent: 'flex-end' }}>
                       <button 
                         className="btn btn-outline btn-sm"

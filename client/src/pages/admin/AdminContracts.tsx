@@ -120,7 +120,7 @@ export const AdminContracts: React.FC = () => {
       </div>
 
       {/* Thanh lọc & tìm kiếm */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '12px', flexWrap: 'wrap' }}>
+      <div className="mobile-tabs-filter" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '12px', flexWrap: 'wrap' }}>
         {/* Tabs lọc trạng thái */}
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {[
@@ -178,28 +178,28 @@ export const AdminContracts: React.FC = () => {
             <tbody>
               {displayedContracts.map(contract => (
                 <tr key={contract.id}>
-                  <td>
+                  <td data-mobile="title">
                     <span style={{ fontWeight: 600 }}>{contract.tenantName}</span>
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>SĐT: {contract.tenantPhone}</div>
                   </td>
-                  <td>
+                  <td data-label="Chủ trọ">
                     <span style={{ fontWeight: 600 }}>{contract.landlordName}</span>
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>SĐT: {contract.landlordPhone}</div>
                   </td>
-                  <td>
+                  <td data-label="Phòng trọ">
                     <span style={{ fontWeight: 600 }}>Phòng {contract.roomNumber || '—'}</span>
                     <div style={{ fontSize: '0.85rem', color: 'var(--text-heading)', marginTop: '2px' }}>{contract.roomName}</div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{contract.roomAddress}</div>
                   </td>
-                  <td style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                  <td data-label="Tiền đặt cọc" style={{ fontWeight: 700, color: 'var(--primary)' }}>
                     {contract.depositAmount?.toLocaleString('vi-VN')} đ
                   </td>
-                  <td>
+                  <td data-mobile="state">
                     <span className={`card-badge ${getContractStatusBadge(contract.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
                       {statusMap[contract.status] || contract.status}
                     </span>
                   </td>
-                  <td>
+                  <td data-mobile="actions">
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <button
                         className="btn btn-outline btn-sm"

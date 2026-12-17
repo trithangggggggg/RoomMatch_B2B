@@ -136,7 +136,7 @@ export const AdminRentalRequests: React.FC = () => {
         <h2>Giám sát Yêu cầu Thuê phòng</h2>
       </div>
 
-      <div style={{
+      <div className="mobile-filters" style={{
         display: 'flex',
         gap: '1rem',
         flexWrap: 'wrap',
@@ -202,17 +202,17 @@ export const AdminRentalRequests: React.FC = () => {
               <tbody>
                 {requests.map(req => (
                   <tr key={req.id}>
-                    <td>
+                    <td data-mobile="title">
                       <span style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{req.tenant.fullName}</span>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>SĐT: {req.tenant.phoneNumber}</div>
                     </td>
-                    <td>
+                    <td data-label="Phòng trọ">
                       <Link to={`/rooms/${req.room.id}`} style={{ fontWeight: 600, color: 'var(--primary)' }}>
                         {req.room.roomName}
                       </Link>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Chủ trọ: {req.room.landlord.fullName}</div>
                     </td>
-                    <td>
+                    <td data-label="Lịch hẹn">
                       <div style={{ fontWeight: 500 }}>
                         {req.preferredViewingTime ? new Date(req.preferredViewingTime).toLocaleString('vi-VN') : 'Sớm nhất có thể'}
                       </div>
@@ -220,7 +220,7 @@ export const AdminRentalRequests: React.FC = () => {
                         Gửi lúc: {new Date(req.createdAt).toLocaleString('vi-VN')}
                       </div>
                     </td>
-                    <td>
+                    <td data-mobile="state">
                       <span className={`card-badge ${getStatusBadgeClass(req.status)}`} style={{ position: 'relative' }}>
                         {getStatusLabel(req.status)}
                       </span>
@@ -228,7 +228,7 @@ export const AdminRentalRequests: React.FC = () => {
                       {req.postViewingFeedback === 'MISMATCH_OR_UNAVAILABLE' && req.status === 'DEPOSIT_CONFIRMED' &&
                         <Link to="/admin/wallet">Xem cọc trong ví</Link>}
                     </td>
-                    <td>
+                    <td data-mobile="actions">
                       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                         <button onClick={() => setViewRequest(req)} className="btn btn-outline btn-sm" title="Xem chi tiết">
                           <Eye size={14} /> Chi tiết

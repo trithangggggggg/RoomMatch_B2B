@@ -596,30 +596,33 @@
     grid-column: 1 / -1;
   }
 
-  /* Stitch Profile horizontal pill tabs on mobile */
+  /* Stitch Profile horizontal pill tabs on mobile (override inner column wrapper) */
   .profile-columns {
     display: flex !important;
     flex-direction: column !important;
     gap: 12px !important;
   }
   .profile-navigation {
+    padding: 8px !important;
+    overflow: hidden;
+  }
+  .profile-navigation > div:first-child {
     display: flex !important;
     flex-direction: row !important;
     align-items: center;
     gap: 6px !important;
     overflow-x: auto;
-    padding: 8px !important;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
-  .profile-navigation::-webkit-scrollbar { display: none; }
+  .profile-navigation > div:first-child::-webkit-scrollbar { display: none; }
   .profile-navigation .portal-menu-link {
     flex: 0 0 auto !important;
     width: auto !important;
     white-space: nowrap;
     border-radius: 999px !important;
     padding: 7px 13px !important;
-    font-size: 13px !important;
+    font-size: 12.5px !important;
     border: 1px solid var(--border-color);
   }
   .profile-navigation .portal-menu-link.active {
@@ -627,11 +630,41 @@
     color: #fff !important;
     border-color: var(--primary) !important;
   }
-  .profile-navigation > div:has(button.btn-outline),
+  .profile-navigation > div:nth-child(n+2),
   .profile-navigation > hr {
-    display: none;
+    display: none !important;
   }
   .profile-panel {
     padding: 1.15rem !important;
+  }
+
+  /* Clean mobile filter card on LandlordInvoices & TableSearch */
+  .landlord-portal div:has(> select.input-control + input[type="number"].input-control) {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    margin-bottom: 12px !important;
+  }
+  .landlord-portal div:has(> select.input-control + input[type="number"].input-control) > div:first-child {
+    display: none !important;
+  }
+  .landlord-portal div:has(> select.input-control + input[type="number"].input-control) > :is(select, input) {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .landlord-portal div:has(> select.input-control + input[type="number"].input-control) > input[type="text"] {
+    grid-column: 1 / -1;
+  }
+
+  /* Streamlined Landlord Dashboard on mobile: keep core KPIs & pending requests, hide secondary desktop export/tour buttons */
+  .landlord-dashboard .portal-title-row .btn-outline {
+    display: none !important;
+  }
+  .landlord-dashboard .portal-title-row > div {
+    display: grid !important;
+    grid-template-columns: 1fr auto;
+    gap: 8px !important;
+    width: 100%;
   }
 }

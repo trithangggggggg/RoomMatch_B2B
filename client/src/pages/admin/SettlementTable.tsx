@@ -60,16 +60,16 @@ export function SettlementTable({items,busy,submit,onReview}:{
     <div className="table-container"><table className="portal-table">
       <thead><tr>{['Hóa đơn · Hợp đồng','Khách thuê','Chủ trọ','Khách đóng','Cọc gộp','Hoa hồng','Trả chủ trọ','Trạng thái','Đối soát'].map(label=><th key={label}>{label}</th>)}</tr></thead>
       <tbody>{matches.map(i=><tr key={i.id}>
-        <td>RMHD{i.id} · #{i.contractId}<br/>{i.roomName}</td><td>{i.tenantName}</td><td>{i.landlordName}</td>
-        <td>{money(i.totalAmount)}</td><td>{money(i.viewingDepositCredit)}</td>
-        <td>{money(i.platformCommissionAmount)}{!i.refundAmount && !i.cancelledBeforeStart && i.status!=='CANCELLED' && ' ('+Math.round(i.platformCommissionRate*100)+'%)'}
+        <td data-mobile="title">RMHD{i.id} · #{i.contractId}<br/>{i.roomName}</td><td data-label="Khách thuê">{i.tenantName}</td><td data-label="Chủ trọ">{i.landlordName}</td>
+        <td data-label="Khách đóng">{money(i.totalAmount)}</td><td data-label="Cọc gộp">{money(i.viewingDepositCredit)}</td>
+        <td data-label="Hoa hồng">{money(i.platformCommissionAmount)}{!i.refundAmount && !i.cancelledBeforeStart && i.status!=='CANCELLED' && ' ('+Math.round(i.platformCommissionRate*100)+'%)'}
           {i.tenantCashbackAmount > 0 && <>
             <div>Quà {money(i.tenantCashbackAmount)}{(i.cancelledBeforeStart || i.status === 'CANCELLED' || i.payoutStatus === 'REFUNDED') && ' (đã hủy)'}</div>
             <strong>Ròng {money(i.netPlatformRevenue)}</strong>
           </>}
         </td>
-        <td><strong>{money(i.landlordPayoutAmount)}</strong></td>
-        <td>{statuses[state(i)]}
+        <td data-label="Trả chủ trọ"><strong>{money(i.landlordPayoutAmount)}</strong></td>
+        <td data-mobile="state">{statuses[state(i)]}
           {state(i)==='DISPUTED' && <div className={'escrow-note escrow-warning' + (Date.parse(i.slaDeadlineAt ?? '') <= Date.now() ? ' escrow-overdue' : '')}>
             <strong>Hạn {localTime(i.slaDeadlineAt)}</strong>{i.cancelledBeforeStart && 'Phải hoàn 100%'}
           </div>}
@@ -77,7 +77,7 @@ export function SettlementTable({items,busy,submit,onReview}:{
           {!!i.refundAmount && <div>Hoàn khách {money(i.refundAmount)}</div>}
           {i.settlementNote && <details style={{maxWidth:240,whiteSpace:'normal',overflowWrap:'anywhere'}}><summary>Đối soát</summary>{i.settlementNote}</details>}
         </td>
-        <td><div className="escrow-actions">
+        <td data-mobile="actions"><div className="escrow-actions">
           {i.payoutBlocked && ['WAITING_CHECKIN','READY_FOR_DISBURSEMENT','DISPUTED'].includes(state(i)) &&
             <strong style={{color:'var(--danger)'}}>Tạm dừng chuyển tiền cho chủ trọ. Cần kiểm tra định danh và STK.</strong>}
           {state(i)==='READY_FOR_DISBURSEMENT' && !i.payoutBlocked && <button className="btn btn-primary" disabled={busy} onClick={()=>setSelected(i.id)}>Giải ngân cho Chủ trọ</button>}

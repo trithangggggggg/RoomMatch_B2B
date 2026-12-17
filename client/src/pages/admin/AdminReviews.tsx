@@ -92,7 +92,7 @@ export const AdminReviews: React.FC = () => {
         <h2>Quản lý đánh giá (Reviews)</h2>
       </div>
 
-      <div style={{
+      <div className="mobile-filters" style={{
         display: 'flex',
         gap: '1rem',
         flexWrap: 'wrap',
@@ -156,25 +156,25 @@ export const AdminReviews: React.FC = () => {
               <tbody>
                 {reviews.map(rev => (
                   <tr key={rev.id}>
-                    <td>
+                    <td data-mobile="title">
                       <span style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{rev.tenant.fullName}</span>
                     </td>
-                    <td>
+                    <td data-label="Phòng trọ">
                       <Link to={`/rooms/${rev.room.id}`} style={{ fontWeight: 600, color: 'var(--primary)' }}>
                         {rev.room.roomName}
                       </Link>
                     </td>
-                    <td>
+                    <td data-label="Đánh giá">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: '#f59e0b', fontWeight: 600 }}>
                         <Star size={16} fill="currentColor" /> {rev.rating}
                       </div>
                     </td>
-                    <td style={{ maxWidth: '300px' }}>
+                    <td data-mobile="wide" data-label="Bình luận" style={{ maxWidth: '300px' }}>
                       <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {rev.comment}
                       </div>
                     </td>
-                    <td>
+                    <td data-mobile="actions">
                       <div style={{ display: 'flex', gap: '0.25rem' }}>
                         <button onClick={() => setViewReview(rev)} className="btn btn-outline btn-sm" title="Xem chi tiết">
                           <Eye size={14} />

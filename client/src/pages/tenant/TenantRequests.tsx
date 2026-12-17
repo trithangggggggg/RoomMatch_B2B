@@ -195,7 +195,7 @@ export const TenantRequests: React.FC = () => {
       )}
 
       {requests.length > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+        <div className="mobile-tabs-filter" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             {[
               { id: 'ALL', label: 'Tất cả' },
@@ -260,7 +260,7 @@ export const TenantRequests: React.FC = () => {
               <tbody>
                 {displayedRequests.map(req => (
                   <tr key={req.id}>
-                    <td>
+                    <td data-mobile="title">
                       <div className="room-cell-wrap">
                         {req.room.coverImageUrl ? (
                           <img
@@ -285,20 +285,20 @@ export const TenantRequests: React.FC = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="table-cell-nowrap">
+                    <td data-label="Giá thuê" className="table-cell-nowrap">
                       <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
                         {req.room.price.toLocaleString('vi-VN')} đ/tháng
                       </div>
                       <div className="table-subtext">Cọc xem: 50.000 đ</div>
                     </td>
-                    <td className="table-cell-nowrap">
+                    <td data-label="Lịch hẹn" className="table-cell-nowrap">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600, color: 'var(--text-heading)' }}>
                         <Calendar size={14} style={{ color: 'var(--primary)' }} />
                         <span>{formatViewingTime(req.preferredViewingTime)}</span>
                       </div>
                       <div className="table-subtext">Gửi: {new Date(req.createdAt).toLocaleDateString('vi-VN')}</div>
                     </td>
-                    <td style={{ minWidth: '210px', maxWidth: '270px', fontSize: '0.83rem' }}>
+                    <td data-mobile="wide" data-label="Liên hệ và phản hồi" style={{ minWidth: '210px', maxWidth: '270px', fontSize: '0.83rem' }}>
                       {req.status === 'REJECTED' && req.rejectReason ? (
                         <span style={{ color: 'var(--danger)' }}>Lý do: {req.rejectReason}</span>
                       ) : req.status === 'DEPOSIT_CONFIRMED' || req.status === 'DISBURSED' ? (
@@ -333,10 +333,10 @@ export const TenantRequests: React.FC = () => {
                         <span style={{ color: 'var(--text-muted)' }}>Đang đợi phản hồi từ chủ trọ...</span>
                       )}
                     </td>
-                    <td className="table-cell-nowrap">
+                    <td data-mobile="state" className="table-cell-nowrap">
                       <StatusBadge status={req.status} type="request" />
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td data-mobile="actions" style={{ textAlign: 'right' }}>
                       <div className="table-action-group" style={{ justifyContent: 'flex-end' }}>
                         <button
                           className="btn btn-outline btn-sm"

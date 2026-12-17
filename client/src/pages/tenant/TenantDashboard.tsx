@@ -65,10 +65,10 @@ export const TenantDashboard: React.FC = () => {
   if (loading) return <DashboardSkeleton />;
 
   return (
-    <div className="animate-fadeIn" style={{ maxWidth: '1000px', margin: '0 auto' }}>
+    <div className="animate-fadeIn tenant-overview" style={{ maxWidth: '1000px', margin: '0 auto' }}>
       
       {/* Welcome Banner */}
-      <div style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%)', borderRadius: 'var(--radius-xl)', padding: '2rem', color: 'white', marginBottom: '2rem', boxShadow: 'var(--shadow-md)', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div className="tenant-welcome" style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%)', borderRadius: 'var(--radius-xl)', padding: '2rem', color: 'white', marginBottom: '2rem', boxShadow: 'var(--shadow-md)', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'white' }}>Chào mừng trở lại, {user?.fullName}! 👋</h1>
         <p style={{ margin: 0, opacity: 0.9, fontSize: '1rem', maxWidth: '600px', lineHeight: 1.5 }}>
           Bạn đang tìm kiếm không gian sống lý tưởng? Hãy khám phá hàng ngàn phòng trọ chất lượng, giá tốt và liên hệ trực tiếp với chủ trọ trên hệ thống của chúng tôi.
@@ -98,7 +98,7 @@ export const TenantDashboard: React.FC = () => {
               Xem thêm <ChevronRight size={16} />
             </Link>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+          <div className="room-suggestions" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
             {recommendedRooms.map(room => {
               return (
                 <Link to={`/rooms/${room.id}`} key={room.id} style={{ display: 'block', backgroundColor: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--border-color)', transition: 'all 0.2s ease', boxShadow: 'var(--shadow-sm)', textDecoration: 'none', color: 'inherit' }} onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-4px)'} onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}>
@@ -162,7 +162,7 @@ export const TenantDashboard: React.FC = () => {
               <tbody>
                 {pagination.rows.map(req => (
                   <tr key={req.id}>
-                    <td style={{ padding: '1rem' }}>
+                    <td data-mobile="title" style={{ padding: '1rem' }}>
                       {req.room ? (
                         <>
                           <Link to={`/rooms/${req.room.id}`} style={{ fontWeight: 600, color: 'var(--text-heading)', textDecoration: 'none' }}>
@@ -176,16 +176,16 @@ export const TenantDashboard: React.FC = () => {
                         <span style={{ color: 'var(--danger)', fontSize: '0.85rem', fontStyle: 'italic' }}>Phòng trọ không còn tồn tại</span>
                       )}
                     </td>
-                    <td style={{ fontWeight: 700, color: 'var(--primary)', padding: '1rem' }}>
+                    <td data-label="Giá thuê" style={{ fontWeight: 700, color: 'var(--primary)', padding: '1rem' }}>
                       {req.room ? `${req.room.price.toLocaleString('vi-VN')} đ` : '-'}
                     </td>
-                    <td style={{ padding: '1rem', fontSize: '0.85rem' }}>
+                    <td data-label="Lịch hẹn" style={{ padding: '1rem', fontSize: '0.85rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-main)' }}>
                         <Clock size={14} style={{ color: 'var(--text-muted)' }} /> 
                         {req.preferredViewingTime || 'Không yêu cầu'}
                       </div>
                     </td>
-                    <td style={{ padding: '1rem' }}>
+                    <td data-mobile="state" style={{ padding: '1rem' }}>
                       <span className={`card-badge ${getStatusBadgeClass(req.status)}`} style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)' }}>
                         {getStatusLabel(req.status)}
                       </span>

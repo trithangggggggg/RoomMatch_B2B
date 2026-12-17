@@ -164,7 +164,7 @@ export const AdminRooms: React.FC = () => {
       </div>
 
       {/* Filter bar */}
-      <div style={{
+      <div className="mobile-filters" style={{
         display: 'flex',
         gap: '1rem',
         flexWrap: 'wrap',
@@ -226,11 +226,11 @@ export const AdminRooms: React.FC = () => {
               <tbody>
                 {rooms.map(room => (
                   <tr key={room.id} style={{ opacity: room.status === 'INACTIVE' ? 0.6 : 1 }}>
-                    <td>
+                    <td data-mobile="title">
                       <span style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{room.roomName}</span>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{room.address}</div>
                     </td>
-                    <td>
+                    <td data-label="Chủ trọ">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         {room.landlordAvatar ? (
                           <img 
@@ -247,18 +247,18 @@ export const AdminRooms: React.FC = () => {
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>ID: #{room.landlordId}</div>
                     </td>
-                    <td>
+                    <td data-label="Giá và diện tích">
                       <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
                         {room.price.toLocaleString('vi-VN')} đ/tháng
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{room.area} m²</div>
                     </td>
-                    <td>
+                    <td data-mobile="state">
                       <span className={`card-badge ${getStatusBadgeClass(room.status)}`} style={{ position: 'relative' }}>
                         {getStatusLabel(room.status)}
                       </span>
                     </td>
-                    <td>
+                    <td data-mobile="actions">
                       {room.status !== 'INACTIVE' ? (
                         <div style={{ display: 'flex', gap: '0.5rem' }}>
                           {room.status !== 'DISPLAYING' && (
@@ -286,7 +286,7 @@ export const AdminRooms: React.FC = () => {
                         <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Đã xóa</span>
                       )}
                     </td>
-                    <td>
+                    <td data-mobile="actions">
                       <div style={{ display: 'flex', gap: '0.25rem' }}>
                         <Link to={`/rooms/${room.id}`} className="btn btn-outline btn-sm" title="Xem chi tiết">
                           <Eye size={14} />

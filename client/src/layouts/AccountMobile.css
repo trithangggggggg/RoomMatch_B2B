@@ -1,0 +1,479 @@
+/* Only tenant and admin portals use these phone layouts. */
+@media (max-width: 768px) {
+  html:has(#root > :is(.tenant-portal, .admin-portal)),
+  body:has(#root > :is(.tenant-portal, .admin-portal)) {
+    overflow: visible;
+    overflow-x: clip;
+    scroll-padding-block: 64px calc(84px + env(safe-area-inset-bottom));
+  }
+
+  /* Let the viewport scroll vertically even when a swipe starts on a horizontal list. */
+  html:has(#root > :is(.tenant-portal, .admin-portal)) {
+    overflow-y: auto;
+  }
+
+  html:has(#root > :is(.tenant-portal, .admin-portal) :is(.portal-drawer-backdrop, .modal-overlay)) {
+    overflow: hidden;
+  }
+
+  #root .portal-layout:is(.tenant-portal, .admin-portal) {
+    --mobile-tint: color-mix(in srgb, var(--primary) 6%, var(--bg-card));
+    --mobile-line: color-mix(in srgb, var(--border-color) 75%, transparent);
+    flex: none;
+    height: auto;
+    min-width: 0;
+    background: var(--bg-app);
+
+    .portal-main {
+      flex: none;
+      height: auto;
+      overflow: visible;
+      width: 100%;
+      padding: 12px 12px 0 !important;
+    }
+
+    .portal-main,
+    .portal-main :is(.table-container, .table-responsive, .room-suggestions) {
+      overscroll-behavior-y: auto;
+    }
+
+    .portal-main-inner {
+      height: auto;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+      width: 100%;
+      min-width: 0;
+      margin: 0 auto;
+    }
+
+    .portal-bottom-tab {
+      min-height: 46px;
+      font-family: inherit;
+    }
+
+    .portal-drawer-head {
+      position: sticky;
+      top: 0;
+      background: var(--bg-card);
+      padding-block: 12px;
+      z-index: 1;
+    }
+
+    .portal-drawer-head button {
+      flex: 0 0 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+    }
+
+    .portal-mobile-drawer {
+      padding-top: env(safe-area-inset-top);
+      overscroll-behavior: contain;
+      gap: 8px;
+    }
+
+    .portal-drawer-link { min-height: 44px; }
+    .portal-drawer-name { overflow-wrap: anywhere; }
+    .mobile-group-label {
+      padding: 10px 12px 2px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .055em;
+      color: var(--text-muted);
+    }
+
+    .portal-title-row, .admin-page-heading {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 0 0 12px;
+    }
+
+    .portal-title-row {
+      align-items: stretch;
+      text-align: start;
+    }
+
+    .portal-main h2 {
+      font-size: 19px;
+      line-height: 1.3;
+      letter-spacing: -.025em;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .portal-main h3 { font-size: 16px; }
+    .portal-title-row > .btn { flex: none; justify-content: center; }
+    .portal-main :is(.btn, select.input-control) { min-height: 40px; }
+    .portal-main .btn { white-space: normal; font-size: 13px; line-height: 1.3; }
+    .empty-state { padding: 24px 12px !important; }
+    .empty-state-icon { font-size: 28px; }
+
+    /* Keep filters and their original events, including submit buttons. */
+    .mobile-filters, .mobile-tabs-filter {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px !important;
+      margin-bottom: 12px !important;
+      background: transparent !important;
+      border: 0 !important;
+      padding: 0 !important;
+    }
+
+    .mobile-filters > *, .mobile-filters form > div, .mobile-tabs-filter > div {
+      min-width: 0 !important;
+      width: 100% !important;
+    }
+
+    .mobile-filters .btn { flex-shrink: 0; }
+    .mobile-filters input:not([type=checkbox]), .mobile-tabs-filter input {
+      min-height: 42px;
+      min-width: 0 !important;
+    }
+
+    .mobile-tabs-filter > div:first-child, .concierge-tabs, .admin-settings-nav, .cms-editor > nav {
+      flex-wrap: nowrap !important;
+      overflow-x: auto;
+      gap: 6px !important;
+      scrollbar-width: thin;
+      scroll-snap-type: x proximity;
+      padding-block: 3px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    :is(.mobile-tabs-filter > div:first-child, .concierge-tabs, .admin-settings-nav, .cms-editor > nav) button {
+      flex: 0 0 auto;
+      border-radius: 999px !important;
+      font-size: 12.5px !important;
+      min-height: 38px;
+      padding: 7px 12px !important;
+      white-space: nowrap;
+      scroll-snap-align: start;
+    }
+
+    /* Keep a single copy of every row and all its actions. */
+    .table-container:has(> .portal-table) {
+      max-height: none !important;
+      overflow: visible !important;
+      border-radius: 0 !important;
+      padding: 0;
+    }
+
+    .portal-table:not(.keep-desktop-table) {
+      tbody { gap: 10px; }
+      tr {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        gap: 10px;
+        padding: 13px !important;
+        overflow-wrap: anywhere;
+        line-height: 1.45;
+      }
+      td {
+        height: auto !important;
+        font-size: 13px;
+        line-height: 1.45;
+        align-items: flex-start;
+      }
+      td > * { max-width: 100%; min-width: 0; }
+      td[data-label]::before {
+        font-size: 11.5px;
+        font-weight: 500;
+        text-transform: none;
+        letter-spacing: 0;
+      }
+      td:is([data-mobile=title], [data-mobile=wide], [colspan]) {
+        grid-column: 1 / -1;
+      }
+      td[data-mobile=title] {
+        border-bottom: 1px solid var(--mobile-line) !important;
+        padding-bottom: 9px !important;
+        font-size: 14px;
+        color: var(--text-heading);
+      }
+      td[data-mobile=state] {
+        grid-column: 1 / -1;
+        align-self: center;
+        color: var(--text-heading);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      /* Keep a short status beside the heading when the row has a single badge. */
+      tr:has(> td[data-mobile=state] > .card-badge:only-child) {
+        td[data-mobile=title] {
+          grid-row: 1;
+          padding-right: min(38vw, 138px) !important;
+          min-height: 36px;
+        }
+        td[data-mobile=state] {
+          grid-row: 1;
+          align-items: flex-end;
+          align-self: start;
+          justify-self: end;
+          width: min(36vw, 130px) !important;
+        }
+        td[data-mobile=state] .card-badge { align-self: flex-end; }
+      }
+      tr:has(.room-cell-wrap):has(> td[data-mobile=state] > .card-badge:only-child) {
+        td[data-mobile=title] { padding-right: 0 !important; }
+        .room-cell-wrap { align-items: flex-start; }
+        .room-cell-text > div { flex-direction: column; align-items: flex-start !important; }
+        .room-cell-title { margin-top: 12px; line-height: 1.4; }
+        td[data-mobile=state] { width: min(39vw, 150px) !important; }
+        td[data-mobile=state] .card-badge { padding: 3px 6px !important; }
+      }
+      td .card-badge {
+        position: static !important;
+        display: inline-flex;
+        align-self: flex-start;
+        padding: 4px 9px !important;
+        font-size: 11px !important;
+        white-space: normal;
+        text-align: left;
+        text-transform: none;
+        letter-spacing: normal;
+        line-height: 1.35;
+      }
+
+      .table-subtext, .room-cell-title, .room-cell-detail {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        max-width: 100%;
+      }
+      .room-cell-wrap { width: 100%; min-width: 0; }
+      .room-cell-thumb { width: 60px; height: 52px; }
+
+      td[data-mobile=actions] {
+        grid-column: 1 / -1;
+        align-self: stretch;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        border-top: 1px solid var(--mobile-line) !important;
+        padding-top: 9px !important;
+      }
+      td[data-mobile=actions]:has(+ td[data-mobile=actions]) { grid-column: 1; }
+      td[data-mobile=actions] + td[data-mobile=actions] { grid-column: 2; justify-content: flex-end; }
+      td[data-mobile=actions] > div:not([popover]) {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        width: 100%;
+        gap: 6px !important;
+      }
+      td[data-mobile=actions] + td[data-mobile=actions] > div { justify-content: flex-end; }
+      td[data-mobile=actions] button {
+        min-width: 40px;
+        min-height: 40px;
+        padding: 6px 9px;
+        justify-content: center;
+        line-height: 1.3;
+        white-space: normal;
+      }
+      td[data-mobile=amount] {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+      }
+      .table-action-group button, .escrow-actions button { flex: 1 1 auto; }
+      td[data-mobile=actions] > button[title]:not(.btn) {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding-inline: 0;
+      }
+      td[data-mobile=actions] > button[title]:not(.btn)::after {
+        content: attr(title);
+        font-size: 12px;
+        color: var(--text-main);
+      }
+      .admin-actions { max-width: calc(100vw - 24px); max-height: 44dvh; overflow-y: auto; }
+      td[data-mobile=actions] .admin-actions button { justify-content: flex-start; }
+    }
+
+    .modal-overlay { padding: 8px; z-index: 1300; }
+    .modal-content {
+      width: 100% !important;
+      max-width: 100%;
+      max-height: calc(100dvh - 24px - env(safe-area-inset-bottom)) !important;
+      border-radius: 16px;
+      overflow-wrap: anywhere;
+    }
+    :is(.modal-body, .modal-header, .modal-footer, .contract-modal-body) {
+      padding: 12px 14px !important;
+      min-width: 0;
+    }
+    .modal-header :is(.close-btn,.modal-close-btn) { flex-shrink: 0; min-width: 40px; min-height: 40px !important; }
+    .modal-footer { gap: 8px; flex-wrap: wrap; }
+    .modal-footer .btn { flex: 1 1 auto; }
+    .modal-body :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+    .invoice-modal-grid, .amenities-columns { grid-template-columns: minmax(0,1fr) !important; }
+    .admin-settings-body, .cms-editor, .cms-columns, .cms-form-pane { min-width: 0; max-width: 100%; }
+    .profile-panel { padding: 14px !important; }
+    .profile-navigation .portal-menu-link { min-height: 40px; }
+  }
+
+  #root .tenant-portal {
+    .tenant-welcome {
+      padding: 16px !important;
+      gap: 10px !important;
+      margin-bottom: 18px !important;
+      border-radius: 16px !important;
+      background: radial-gradient(circle at 95% 0%, #d9ffad25, transparent 52%), linear-gradient(125deg,#0b5937,#138342) !important;
+      box-shadow: none !important;
+    }
+    .tenant-welcome h1 { font-size: 19px !important; overflow-wrap: anywhere; }
+    .tenant-welcome p { display: none; }
+    .tenant-welcome > div {
+      display: grid !important;
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      gap: 7px !important;
+      margin-top: 2px !important;
+    }
+    .tenant-welcome .btn {
+      padding: 6px 4px !important;
+      min-height: 41px;
+      font-size: 12px;
+      border-radius: 10px !important;
+      gap: 4px !important;
+      justify-content: center;
+    }
+    .tenant-welcome a:first-of-type { color: #095831 !important; }
+    .tenant-welcome svg { width: 16px; flex-shrink: 0; }
+    .tenant-overview > div:not(.tenant-welcome) { margin-bottom: 14px !important; }
+    .tenant-overview > div:not(.tenant-welcome) > div:first-child {
+      margin-bottom: 8px !important;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .tenant-overview h3 { font-size: 15px !important; }
+    .room-suggestions {
+      grid-template-columns: none !important;
+      grid-auto-flow: column;
+      grid-auto-columns: min(84%, 300px);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      gap: 10px !important;
+      scrollbar-width: thin;
+      padding-bottom: 4px;
+    }
+    .room-suggestions > a { scroll-snap-align: start; }
+    .room-suggestions > a > div:first-child { height: 132px !important; }
+    .room-suggestions > a > div:last-child { padding: 10px 12px !important; }
+    .room-suggestions > a > div:last-child > div:first-child { font-size: 15px !important; }
+    .room-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); gap: 12px; }
+    .room-grid .card-img-container { height: 154px; }
+    .room-grid .card-body { padding: 12px; }
+    .room-grid .card-favorite-btn { width: 40px; height: 40px; }
+    .payment-reminder {
+      margin-bottom: 12px !important;
+      padding: 10px 12px !important;
+      gap: 8px !important;
+      color: var(--text-main) !important;
+    }
+    .payment-reminder > div { font-size: 12.5px !important; }
+    .payment-reminder svg { color: #d97706; }
+    .payment-reminder strong:first-child { color: var(--text-heading) !important; }
+    .profile-navigation > div:nth-child(2) {
+      display: flex !important;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px !important;
+      padding-top: 8px !important;
+    }
+    .profile-navigation > div:nth-child(2) p { margin: 0 !important; font-size: 12px !important; }
+    .profile-navigation > div:nth-child(2) button { width: auto !important; flex-shrink: 0; }
+  }
+
+  #root .admin-portal {
+    .admin-overview, .admin-overview-grid, .admin-wallet-page {
+      grid-template-columns: minmax(0,1fr);
+      gap: 12px;
+    }
+    .admin-overview .admin-page-heading { margin: 0; }
+    .admin-settings-nav {
+      display: grid;
+      grid-template-columns: repeat(3,minmax(0,1fr));
+      width: 100%;
+      gap: 3px !important;
+      padding: 4px;
+    }
+    .admin-settings-nav button {
+      min-width: 0;
+      white-space: normal;
+      height: 100%;
+      padding: 6px 4px !important;
+      border-radius: 8px !important;
+    }
+    .admin-page-heading > div { gap: 8px; width: 100%; }
+    .admin-page-heading > div a {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex: 1;
+      min-height: 40px;
+      font-size: 13px;
+      border-radius: 10px;
+      background: var(--primary-light);
+    }
+    .admin-overview section, .admin-wallet-page > details { padding: 12px; border-radius: 14px; }
+    .admin-overview section header { align-items: center; }
+    .admin-overview section header a { display: inline-flex; align-items: center; min-height: 36px; }
+    .admin-metric a { font-size: 13px; min-height: 44px; gap: 6px; }
+    .admin-metric strong { font-size: 15px; }
+    .admin-summary, .admin-wallet-totals, .admin-wallet-metrics {
+      display: grid;
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .admin-summary .admin-metric, .admin-wallet-totals > div, .admin-wallet-metrics > div {
+      min-width: 0;
+      border-radius: 10px;
+      border: 1px solid var(--mobile-line);
+      padding: 9px;
+      background: var(--mobile-tint);
+    }
+    .admin-wallet-metrics > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .admin-summary .admin-metric a {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 3px;
+      height: 100%;
+      padding: 0;
+    }
+    .admin-summary .admin-metric strong { margin: 0; grid-column: 1; font-size: 17px; }
+    .admin-summary .admin-metric svg { grid-row: 2; grid-column: 2; }
+    .admin-wallet-totals dd, .admin-wallet-metrics dd { font-size: 15px; }
+    .admin-wallet-totals :is(dt,a), .admin-wallet-metrics dt { font-size: 12px; }
+    .admin-recent-reports li { align-items: center; }
+    .admin-recent-reports li > div:first-child { flex: 1 1 130px; }
+    .admin-recent-reports a { display: inline-flex; align-items: center; min-height: 36px; }
+    .admin-row-action { flex-direction: column; gap: 2px; align-items: flex-end; }
+    .concierge-filters > * { flex: 1 1 130px; min-width: 0; }
+    .cms-editor section, .cms-preview { padding: 12px; border-radius: 12px; }
+    .company-fields { gap: 12px; }
+  }
+}
+
+@media (min-width: 680px) and (max-width: 768px) {
+  #root .portal-layout:is(.admin-portal,.tenant-portal) .portal-table:not(.keep-desktop-table) tbody {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    align-items: start;
+  }
+  #root .portal-layout:is(.admin-portal,.tenant-portal) .portal-table tr:has(> td[colspan]) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  #root :is(.admin-portal, .tenant-portal) :is(.modal-body,.profile-panel) div[style*="grid-template-columns: 1fr 1fr"] {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+}

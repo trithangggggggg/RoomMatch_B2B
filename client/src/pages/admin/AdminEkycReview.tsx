@@ -112,13 +112,13 @@ export const AdminEkycReview: React.FC = () => {
             <tbody>
               {displayedUsers.map(user => (
                 <tr key={user.id}>
-                  <td style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{user.fullName}</td>
-                  <td>
+                  <td data-mobile="title" style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{user.fullName}</td>
+                  <td data-label="Liên hệ">
                     <div style={{ fontSize: '0.9rem' }}>SĐT: <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{user.phoneNumber}</span></div>
                     <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Email: {user.email}</div>
                   </td>
-                  <td>{new Date(user.updatedAt).toLocaleString('vi-VN')}</td>
-                  <td>
+                  <td data-label="Gửi lúc">{new Date(user.updatedAt).toLocaleString('vi-VN')}</td>
+                  <td data-mobile="actions">
                     <button 
                       onClick={() => setSelectedUser(user)} 
                       className="btn btn-outline btn-sm"

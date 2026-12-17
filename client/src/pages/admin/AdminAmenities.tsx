@@ -161,7 +161,7 @@ export const AdminAmenities: React.FC = () => {
         <h2>Quản lý danh mục tiện ích</h2>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>
+      <div className="amenities-columns" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>
         {/* Form Add/Edit */}
         <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '12px', boxShadow: 'var(--shadow-sm)', height: 'fit-content' }}>
           <h3 style={{ marginBottom: '12px' }}>
@@ -274,14 +274,14 @@ export const AdminAmenities: React.FC = () => {
                   <tbody>
                     {displayedAmenities.map(am => (
                       <tr key={am.id}>
-                        <td>
+                        <td data-mobile="title">
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, color: 'var(--text-heading)' }}>
                             <DynamicIcon name={am.amenityIcon || 'check'} size={18} style={{ color: 'var(--primary)', flexShrink: 0 }} />
                             <span>{am.amenityName}</span>
                           </div>
                         </td>
-                        <td style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>{am.amenityIcon || '_'}</td>
-                        <td>
+                        <td data-label="Mã biểu tượng" style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>{am.amenityIcon || '_'}</td>
+                        <td data-mobile="actions">
                           <div style={{ display: 'flex', gap: '0.5rem' }}>
                             <button 
                               onClick={() => handleEditClick(am)}

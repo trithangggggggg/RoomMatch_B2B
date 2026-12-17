@@ -415,32 +415,32 @@ export const AdminWallet: React.FC = () => {
                     const canRelease = ['READY_TO_RELEASE', 'DISPUTED', 'HELD_BY_PLATFORM'].includes(item.depositCustodyStatus);
                     return (
                       <tr key={item.contractId}>
-                        <td>
+                        <td data-mobile="title">
                           <strong>HĐ #{item.contractId}</strong>
                           <div className="table-subtext">{item.roomName}</div>
                         </td>
-                        <td>
+                        <td data-label="Khách thuê">
                           <strong>{item.tenantName}</strong>
                           <div className="table-subtext">{item.tenantPhone}</div>
                           {item.tenantBankAccount && (
                             <div className="table-subtext">{item.tenantBankName} · {item.tenantBankAccount}</div>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Chủ trọ">
                           <strong>{item.landlordName}</strong>
                           {item.landlordBankAccount && (
                             <div className="table-subtext">{item.landlordBankName} · {item.landlordBankAccount}</div>
                           )}
                         </td>
-                        <td style={{ fontWeight: 700, color: 'var(--primary)' }}>{money(item.heldDepositAmount)}</td>
-                        <td>
+                        <td data-label="Cọc đang giữ" style={{ fontWeight: 700, color: 'var(--primary)' }}>{money(item.heldDepositAmount)}</td>
+                        <td data-label="Khấu trừ / Hoàn">
                           <div>Trả chủ: <strong>{money(item.settlementDeductionAmount)}</strong></div>
                           <div>Hoàn khách: <strong style={{ color: 'var(--primary)' }}>{money(item.depositCustodyStatus === 'HELD_BY_PLATFORM' ? item.heldDepositAmount : item.settlementRefundAmount)}</strong></div>
                           {item.settlementReason && <div className="table-subtext">Lý do: {item.settlementReason}</div>}
                           {item.settlementTenantNote && <div className="table-subtext" style={{ color: 'var(--danger)' }}>Khiếu nại khách: {item.settlementTenantNote}</div>}
                         </td>
-                        <td>{custodyLabels[item.depositCustodyStatus] || item.depositCustodyStatus}</td>
-                        <td style={{ textAlign: 'right' }}>
+                        <td data-mobile="state">{custodyLabels[item.depositCustodyStatus] || item.depositCustodyStatus}</td>
+                        <td data-mobile="actions" style={{ textAlign: 'right' }}>
                           {canRelease && (
                             <button
                               type="button"
@@ -537,31 +537,31 @@ export const AdminWallet: React.FC = () => {
                 <tbody>
                   {displayedHistory.map(tx => (
                     <tr key={tx.id}>
-                      <td>
+                      <td data-mobile="title">
                         <span style={{ fontWeight: 600 }}>LH{tx.id} · {tx.tenant?.fullName || 'N/A'}</span>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>SĐT: {tx.tenant?.phoneNumber || 'N/A'}</div>
                       </td>
-                      <td>
+                      <td data-label="Chủ trọ">
                         <span style={{ fontWeight: 600 }}>{tx.room?.landlord?.fullName || 'N/A'}</span>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>SĐT: {tx.room?.landlord?.phoneNumber || 'N/A'}</div>
                       </td>
-                      <td>
+                      <td data-label="Phòng trọ">
                         <span style={{ fontWeight: 600 }}>{tx.room?.roomName || 'N/A'}</span>
                       </td>
-                      <td style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                      <td data-label="Số tiền" style={{ fontWeight: 700, color: 'var(--primary)' }}>
                         {(tx.depositAmount ?? data?.viewingDeposit ?? 50000).toLocaleString('vi-VN')} đ
                       </td>
-                      <td style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                      <td data-label="Ngày tạo" style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                         {tx.createdAt ? new Date(tx.createdAt).toLocaleString('vi-VN') : 'N/A'}
                       </td>
-                      <td>
+                      <td data-mobile="state">
                         <span className={`card-badge ${getStatusBadge(tx.status)}`} style={{ position: 'relative', top: 0, left: 0 }}>
                           {getStatusLabel(tx.status)}
                         </span>
                         {tx.landlordCancelledAt && tx.status === 'DEPOSIT_CONFIRMED' && <div>Chủ trọ hủy, cần hoàn cọc</div>}
                         {tx.postViewingFeedback === 'MISMATCH_OR_UNAVAILABLE' && <div>Khách báo sai mô tả hoặc hết phòng</div>}
                       </td>
-                      <td>
+                      <td data-mobile="actions">
                         {tx.status==='DEPOSIT_SUBMITTED' && <button className="btn btn-primary" disabled={busy||loading}
                           onClick={()=>submit('/rental-requests/'+tx.id+'/admin-confirm-deposit','Đã nhận đủ '+money(tx.depositAmount??data?.viewingDeposit)+' cho LH'+tx.id+'?')}>Duyệt cọc</button>}
                         {tx.status==='DEPOSIT_CONFIRMED' && credited.has(tx.id) && <small>Đã khấu trừ vào hóa đơn kỳ đầu</small>}

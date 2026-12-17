@@ -152,7 +152,7 @@ export const AdminReports: React.FC = () => {
         <h2>Giải quyết báo cáo vi phạm</h2>
       </div>
 
-      <div style={{
+      <div className="mobile-filters" style={{
         display: 'flex',
         gap: '1rem',
         marginBottom: '12px',
@@ -201,23 +201,23 @@ export const AdminReports: React.FC = () => {
             <tbody>
               {reports.map(rep => (
                 <tr key={rep.id}>
-                  <td>
+                  <td data-mobile="title">
                     <span style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{rep.reporter.fullName}</span>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{rep.reporter.email}</div>
                   </td>
-                  <td>
+                  <td data-mobile="wide" data-label="Phòng bị báo cáo">
                     <Link to={`/rooms/${rep.room.id}`} style={{ fontWeight: 600, color: 'var(--text-heading)' }}>
                       {rep.room.roomName}
                     </Link>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{rep.room.address}</div>
                   </td>
-                  <td style={{ maxWidth: '280px', fontSize: '0.85rem' }}>{rep.reason}</td>
-                  <td>
+                  <td data-mobile="wide" data-label="Lý do vi phạm" style={{ maxWidth: '280px', fontSize: '0.85rem' }}>{rep.reason}</td>
+                  <td data-mobile="state">
                     <span className={`card-badge ${getStatusBadgeClass(rep.status)}`} style={{ position: 'relative' }}>
                       {getStatusLabel(rep.status)}
                     </span>
                   </td>
-                  <td>
+                  <td data-mobile="actions">
                     {rep.status === 'PENDING' ? (
                       <div style={{ display: 'flex', gap: '0.5rem' }}>
                         <button 
@@ -240,7 +240,7 @@ export const AdminReports: React.FC = () => {
                       </div>
                     )}
                   </td>
-                  <td>
+                  <td data-mobile="actions">
                     <div style={{ display: 'flex', gap: '0.25rem' }}>
                       <button onClick={() => setViewReport(rep)} className="btn btn-outline btn-sm" title="Xem chi tiết">
                         <Eye size={14} />

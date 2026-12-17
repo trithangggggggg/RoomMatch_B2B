@@ -78,11 +78,11 @@ export default function AdminConciergeRequests() {
       <div className="table-container"><table className="portal-table">
         <thead><tr>{['Loại yêu cầu','Khách hàng','Khu vực / Link','Nhu cầu','Trạng thái','Ghi chú xử lý','Thao tác'].map(t=><th key={t}>{t}</th>)}</tr></thead>
         <tbody>{list.data.content.map(r=><tr key={r.id}>
-          <td><span className={'lead-kind '+r.type}>{types[r.type]}</span><br/>{new Date(r.createdAt).toLocaleString('vi-VN')}</td>
-          <td>{r.requesterName || 'Khách'}<br/><a href={'tel:'+r.contactInfo.replace(/[^+0-9]/g,'')}>{r.contactInfo}</a></td>
-          <td>{/^https?:\/\//i.test(r.locationOrLink)?<a href={r.locationOrLink} target="_blank" rel="noopener noreferrer">{r.locationOrLink}</a>:r.locationOrLink}</td>
-          <td><b>{r.budget}</b> {r.note}</td><td>{states[r.status]}</td><td>{r.adminNote}</td>
-          <td>
+          <td data-mobile="title"><span className={'lead-kind '+r.type}>{types[r.type]}</span><br/>{new Date(r.createdAt).toLocaleString('vi-VN')}</td>
+          <td data-label="Khách hàng">{r.requesterName || 'Khách'}<br/><a href={'tel:'+r.contactInfo.replace(/[^+0-9]/g,'')}>{r.contactInfo}</a></td>
+          <td data-label="Khu vực / Link">{/^https?:\/\//i.test(r.locationOrLink)?<a href={r.locationOrLink} target="_blank" rel="noopener noreferrer">{r.locationOrLink}</a>:r.locationOrLink}</td>
+          <td data-mobile="wide" data-label="Nhu cầu"><b>{r.budget}</b> {r.note}</td><td data-mobile="state">{states[r.status]}</td><td data-mobile="wide" data-label="Ghi chú xử lý">{r.adminNote}</td>
+          <td data-mobile="actions">
             <div className="concierge-row-actions">
               <button type="button" className="concierge-action-btn concierge-action-edit" onClick={()=>setEditing(r)}>
                 <Pencil size={14} /> Cập nhật

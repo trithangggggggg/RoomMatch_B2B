@@ -181,7 +181,7 @@ export const AdminUsers: React.FC = () => {
       </div>
 
       {/* Filter and Search */}
-      <div style={{
+      <div className="mobile-filters" style={{
         display: 'flex',
         gap: '1rem',
         flexWrap: 'wrap',
@@ -245,12 +245,12 @@ export const AdminUsers: React.FC = () => {
               <tbody>
                 {users.map(u => (
                   <tr key={u.id} style={{ opacity: u.status === 'SOFT_DELETED' ? 0.5 : 1 }}>
-                    <td>
+                    <td data-mobile="title">
                       <span style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{u.fullName}</span>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{u.email}</div>
                     </td>
-                    <td>{u.phoneNumber}{u.role === 'LANDLORD' && <div style={{color:u.reputationScore < 40 ? 'var(--danger)' : 'var(--text-muted)'}}>Uy tín {u.reputationScore}/100</div>}</td>
-                    <td>
+                    <td data-label="Điện thoại">{u.phoneNumber}{u.role === 'LANDLORD' && <div style={{color:u.reputationScore < 40 ? 'var(--danger)' : 'var(--text-muted)'}}>Uy tín {u.reputationScore}/100</div>}</td>
+                    <td data-label="Vai trò">
                       <span style={{
                         fontSize: '11px',
                         fontWeight: 700,
@@ -262,12 +262,12 @@ export const AdminUsers: React.FC = () => {
                         {u.role}
                       </span>
                     </td>
-                    <td>
+                    <td data-mobile="state">
                       <span className={`card-badge ${u.status === 'ACTIVE' ? 'badge-displaying' : u.status === 'LOCKED' ? 'badge-rented' : u.status === 'PENDING' ? 'badge-draft' : 'badge-hidden'}`} style={{ position: 'relative' }}>
                         {u.status === 'ACTIVE' ? 'Hoạt động' : u.status === 'LOCKED' ? 'Bị khóa' : u.status === 'PENDING' ? 'Chờ xác thực' : 'Đã xóa'}
                       </span>
                     </td>
-                    <td>
+                    <td data-mobile="actions">
                       {u.status !== 'SOFT_DELETED' ? (
                         <button 
                           disabled={currentUser?.id === u.id}
@@ -286,7 +286,7 @@ export const AdminUsers: React.FC = () => {
                         <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>_</span>
                       )}
                     </td>
-                    <td>
+                    <td data-mobile="actions">
                       <div style={{ display: 'flex', gap: '0.25rem' }}>
                         <button 
                           onClick={() => setViewUser(u)} 

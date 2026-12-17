@@ -52,11 +52,11 @@ export function AdminBlacklist() {
       <div className="table-container"><table className="portal-table">
         <thead><tr>{['Định danh', 'Tài khoản gốc', 'Lý do', 'Người khóa', 'Thời điểm', 'Thao tác'].map(label => <th key={label}>{label}</th>)}</tr></thead>
         <tbody>{data.content.map(row => <tr key={row.id}>
-          <td><strong>{row.maskedPreview}</strong><br/>{row.identityType === 'ID_CARD' ? 'CCCD / CMND' : 'Tài khoản ngân hàng'}</td>
-          <td>#{row.originalUserId}</td>
-          <td style={{whiteSpace:'normal', overflowWrap:'anywhere', maxWidth:360}}>{row.reason}</td>
-          <td>{row.bannedByAdmin}</td><td>{new Date(row.createdAt).toLocaleString('vi-VN')}</td>
-          <td><button className="btn btn-outline btn-sm" disabled={busy} onClick={() => remove(row)}>
+          <td data-mobile="title"><strong>{row.maskedPreview}</strong><br/>{row.identityType === 'ID_CARD' ? 'CCCD / CMND' : 'Tài khoản ngân hàng'}</td>
+          <td data-label="Tài khoản gốc">#{row.originalUserId}</td>
+          <td data-mobile="wide" data-label="Lý do" style={{whiteSpace:'normal', overflowWrap:'anywhere', maxWidth:360}}>{row.reason}</td>
+          <td data-label="Người khóa">{row.bannedByAdmin}</td><td data-label="Thời điểm">{new Date(row.createdAt).toLocaleString('vi-VN')}</td>
+          <td data-mobile="actions"><button className="btn btn-outline btn-sm" disabled={busy} onClick={() => remove(row)}>
             <UnlockKeyhole size={14} /> Gỡ khóa
           </button></td>
         </tr>)}</tbody>
