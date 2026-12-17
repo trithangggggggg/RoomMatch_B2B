@@ -20,6 +20,7 @@ import ra.demo.util.SecurityUtils;
 import ra.demo.util.IdentityCardMask;
 import ra.demo.security.CustomUserDetails;
 import ra.demo.security.JwtTokenProvider;
+import ra.demo.security.LocalDemoAccounts;
 import ra.demo.security.IdentityCrypto;
 import ra.demo.service.common.IdentityService;
 import ra.demo.exception.CustomException;
@@ -49,6 +50,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private ActionOtpService actionOtp;
+
+    @Autowired
+    private LocalDemoAccounts localDemo;
 
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
@@ -198,7 +202,10 @@ public class UserServiceImpl implements UserService {
                 || !authentication.getName().equals(user.getEmail())) {
             throw new RuntimeException("Thông tin đăng nhập đã thay đổi. Vui lòng thử lại.");
         }
-        if (user.getRole() == UserRole.ADMIN || !actionOtp.trusted(user, request.getDeviceCookie())) {
+        if (localDemo.matches(user)) {
+            // Never turn a local exception into portable device trust.
+            request.setDeviceCookie(null);
+        } else if (user.getRole() == UserRole.ADMIN || !actionOtp.trusted(user, request.getDeviceCookie())) {
             actionOtp.require(user, OtpPurpose.LOGIN_DEVICE, request.getOtpCode());
             request.setDeviceCookie(user.getRole() == UserRole.ADMIN ? null : actionOtp.remember(user));
         }
@@ -422,6 +429,8 @@ public class UserServiceImpl implements UserService {
             user.setAvatar(request.getAvatar());
         }
         if (request.getBankName() != null || request.getBankAccountNumber() != null || request.getBankAccountName() != null) {
+            identities.checkBank(request.getBankName() != null ? request.getBankName() : user.getBankName(),
+                    request.getBankAccountNumber() != null ? request.getBankAccountNumber() : user.getBankAccountNumber());
             throw new CustomException("Vui lòng cập nhật ngân hàng qua bước xác thực riêng.", 400);
         }
         identities.check(user, false);
@@ -460,7 +469,9 @@ public class UserServiceImpl implements UserService {
             throw new IllegalArgumentException("Hãy chọn địa chỉ email khác.");
         }
         if (!request.newAddress()) {
-            actionOtp.require(user, OtpPurpose.CHANGE_EMAIL, request.otpCode(), target);
+            if (!localDemo.matches(user)) {
+                actionOtp.require(user, OtpPurpose.CHANGE_EMAIL, request.otpCode(), target);
+            }
             actionOtp.require(user, OtpPurpose.VERIFY_NEW_EMAIL, null, target);
             throw new IllegalStateException("Cần xác minh email mới.");
         }
@@ -489,7 +500,10 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("Mật khẩu mới không được trùng với mật khẩu cũ.");
         }
 
-        actionOtp.require(user, OtpPurpose.CHANGE_PASSWORD, request.getOtpCode(), request.getNewPassword());
+        if (user.getStatus() != UserStatus.ACTIVE) throw new CustomException("Tài khoản không hoạt động.", 403);
+        if (!localDemo.matches(user)) {
+            actionOtp.require(user, OtpPurpose.CHANGE_PASSWORD, request.getOtpCode(), request.getNewPassword());
+        }
         otpVerificationRepository.deleteByEmailAndPurpose(email, OtpPurpose.RESET_PASSWORD);
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
@@ -737,8 +751,11 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findLockedByEmail(email).orElseThrow();
         if (user.getStatus() != UserStatus.ACTIVE) throw new CustomException("Tài khoản không hoạt động.", 403);
         if (user.getRole() != UserRole.LANDLORD) throw new CustomException("Chỉ dành cho chủ trọ.", 403);
-        actionOtp.require(user, OtpPurpose.CHANGE_BANK, request.getOtpCode(),
-                request.getBankName(), request.getBankAccountNumber(), request.getBankAccountName());
+        identities.checkBank(request.getBankName(), request.getBankAccountNumber());
+        if (!localDemo.matches(user)) {
+            actionOtp.require(user, OtpPurpose.CHANGE_BANK, request.getOtpCode(),
+                    request.getBankName(), request.getBankAccountNumber(), request.getBankAccountName());
+        }
         identities.updateBank(user, request.getBankName(), request.getBankAccountNumber(), request.getBankAccountName());
         return userRepository.save(user);
     }

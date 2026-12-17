@@ -60,11 +60,18 @@ public class IdentityService {
             throw new CustomException("Tài khoản nhận tiền đang bị khóa. Vui lòng liên hệ Sàn để đối soát.", 409);
     }
 
-    public void check(User user, boolean verifying) {
-        String card = crypto.cardHash(user.getIdCardNumber());
-        String bank = crypto.bankHash(user.getBankName(), user.getBankAccountNumber());
+    public void checkBank(String bankName, String number) {
+        checkBlacklist(null, crypto.bankHash(bankName, number));
+    }
+
+    private void checkBlacklist(String card, String bank) {
         if ((card != null && blacklist.existsByIdentityHash(card)) || (bank != null && blacklist.existsByIdentityHash(bank)))
             throw new CustomException("Định danh hoặc tài khoản nhận tiền đã bị khóa. Vui lòng liên hệ quản trị viên.", 409);
+    }
+
+    public void check(User user, boolean verifying) {
+        String card = crypto.cardHash(user.getIdCardNumber());
+        checkBlacklist(card, crypto.bankHash(user.getBankName(), user.getBankAccountNumber()));
         if (verifying) checkedCard(user.getIdCardNumber());
         if (card != null && (verifying || user.getEkycStatus() == EkycStatus.VERIFIED)
                 && users.existsByIdCardHashAndStatusAndEkycStatusAndIdNot(card, UserStatus.ACTIVE, EkycStatus.VERIFIED, user.getId()))
