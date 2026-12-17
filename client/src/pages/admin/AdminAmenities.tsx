@@ -51,7 +51,7 @@ export const AdminAmenities: React.FC = () => {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formLoading, setFormLoading] = useState(false);
 
-  const fetchAmenities = async () => {
+  const fetchAmenities = React.useCallback(async () => {
     try {
       const res = await api.get('/amenities');
       setAmenities(res.data);
@@ -61,11 +61,11 @@ export const AdminAmenities: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
     fetchAmenities();
-  }, []);
+  }, [fetchAmenities]);
 
   const handleEditClick = (am: Amenity) => {
     setEditingId(am.id);

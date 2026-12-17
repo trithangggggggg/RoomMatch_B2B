@@ -33,6 +33,8 @@ export const AdminReports: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const pendingOnly = params.get('status') === 'PENDING';
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const latestRequest = React.useRef(0);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
@@ -48,31 +50,35 @@ export const AdminReports: React.FC = () => {
   // Modal Xem chi tiết
   const [viewReport, setViewReport] = useState<Report | null>(initialReport && initialReport.status !== 'PENDING' ? initialReport : null);
 
-  const fetchReports = async () => {
+  const fetchReports = React.useCallback(async () => {
+    const request = ++latestRequest.current;
     setLoading(true);
     try {
       let query = `/admin/reports?page=${page}&size=10`;
       if (pendingOnly) query += '&status=PENDING';
-      if (search) query += `&search=${encodeURIComponent(search)}`;
+      if (appliedSearch) query += `&search=${encodeURIComponent(appliedSearch)}`;
       const res = await api.get(query);
+      if (request !== latestRequest.current) return;
       setReports(res.data.content || []);
       setTotalPages(res.data.totalPages || 1);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       console.error(err);
       showToast('Không thể tải danh sách báo cáo', 'error');
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
-  };
+  }, [page, pendingOnly, appliedSearch, showToast]);
 
   useEffect(() => {
     fetchReports();
-  }, [page, pendingOnly]);
+  }, [fetchReports]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(0);
-    fetchReports();
+    setAppliedSearch(search);
+    if (page === 0 && search === appliedSearch) void fetchReports();
   };
 
   const handleDeleteReport = async (id: number) => {

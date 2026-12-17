@@ -26,7 +26,7 @@ export function TrustBadge({score}: {score?:number}) {
 
 export function ReputationPanel({ownerId}: {ownerId?:number}) {
   const {data} = useReputation(ownerId);
-  if (!data) return null;
+  if (!data || !Array.isArray(data.history) || !Number.isFinite(data.score)) return null;
   const {score, history} = data;
   const tier = score >= 90 ? 'Uy tín' : score >= 70 ? 'Tiêu chuẩn' : score >= 40 ? 'Cần cải thiện' : 'Rủi ro';
   const message = score >= 90 ? 'Giảm 2 điểm phần trăm phí Sàn khi ký hợp đồng mới.'

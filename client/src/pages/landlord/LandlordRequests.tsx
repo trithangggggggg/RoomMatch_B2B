@@ -165,7 +165,7 @@ export const LandlordRequests: React.FC = () => {
     try {
       const res = await api.get(`/rental-requests/${id}`);
       setRequestDetail(res.data);
-    } catch (err: any) {
+    } catch {
       showToast('Không thể tải chi tiết lịch hẹn', 'error');
       setDetailModalOpen(false);
     } finally {

@@ -42,6 +42,8 @@ export const AdminRentalRequests: React.FC = () => {
 
   // Pagination & Search
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const latestRequest = React.useRef(0);
   const [params, setParams] = useSearchParams();
   const statusFilter = params.get('status') || '';
   const [page, setPage] = useState(0);
@@ -77,31 +79,35 @@ export const AdminRentalRequests: React.FC = () => {
     }
   };
 
-  const fetchRequests = async () => {
+  const fetchRequests = React.useCallback(async () => {
+    const request = ++latestRequest.current;
     setLoading(true);
     try {
       let query = `/admin/rental-requests?page=${page}&size=10`;
-      if (search) query += `&search=${encodeURIComponent(search)}`;
+      if (appliedSearch) query += `&search=${encodeURIComponent(appliedSearch)}`;
       if (statusFilter) query += `&status=${statusFilter}`;
       const res = await api.get(query);
+      if (request !== latestRequest.current) return;
       setRequests(res.data.content || []);
       setTotalPages(res.data.totalPages || 1);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       console.error(err);
       showToast('Không thể tải danh sách yêu cầu thuê', 'error');
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
-  };
+  }, [page, statusFilter, appliedSearch, showToast]);
 
   useEffect(() => {
     fetchRequests();
-  }, [page, statusFilter]);
+  }, [fetchRequests]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(0);
-    fetchRequests();
+    setAppliedSearch(search);
+    if (page === 0 && search === appliedSearch) void fetchRequests();
   };
 
   const getStatusBadgeClass = (status: string) => {

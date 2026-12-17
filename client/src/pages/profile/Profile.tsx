@@ -90,10 +90,10 @@ export const Profile: React.FC = () => {
   };
 
   useEffect(() => {
-    if (user) {
+    if (user?.id) {
       fetchProfile();
     }
-  }, []);
+  }, [user?.id]);
 
   // Handlers for Info
   const handleInfoSubmit = async (e: React.FormEvent) => {
@@ -110,7 +110,7 @@ export const Profile: React.FC = () => {
       } else {
         await updateProfile(fullName, phoneNumber, user?.avatar || null, dob, hktt, idCardNumber, idCardDate, idCardPlace);
       }
-    } catch (err) {
+    } catch {
       // Handled in Context
     } finally {
       setInfoLoading(false);
@@ -487,7 +487,7 @@ export const Profile: React.FC = () => {
                         navigate('/landlord/profile', { replace: true });
                         setActiveTab('ekyc');
                       });
-                    } catch (e) {}
+                    } catch {}
                   }
                 }}
               >
@@ -518,7 +518,7 @@ export const Profile: React.FC = () => {
                       await downgradeRole();
                       navigate('/tenant/profile', { replace: true });
                       setActiveTab('info');
-                    } catch (e) {}
+                    } catch {}
                   }
                 }}
               >

@@ -74,7 +74,7 @@ function merge(base: unknown, input: unknown, key = ''): unknown {
   }
   if (typeof input !== typeof base) return base;
   if (typeof input === 'string') {
-    if (key === 'to' && input !== 'post' && !/^\/(?![\/\\])/.test(input)) return base;
+    if (key === 'to' && input !== 'post' && !/^\/(?![/\\])/.test(input)) return base;
     if (['image','photos'].includes(key) && !/^(https?:\/\/|\/(?!\/))/i.test(input)) return base;
   }
   return input;

@@ -30,7 +30,7 @@ export const AdminEkycReview: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
-  const fetchPending = async () => {
+  const fetchPending = React.useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get(`/admin/ekyc/pending?size=1000`);
@@ -40,11 +40,11 @@ export const AdminEkycReview: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
     fetchPending();
-  }, []);
+  }, [fetchPending]);
 
   useEffect(() => {
     setCurrentPage(1);

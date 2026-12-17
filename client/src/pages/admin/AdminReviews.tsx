@@ -31,6 +31,8 @@ export const AdminReviews: React.FC = () => {
 
   // Pagination & Search
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const latestRequest = React.useRef(0);
   const [ratingFilter, setRatingFilter] = useState('');
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -38,31 +40,35 @@ export const AdminReviews: React.FC = () => {
   // Modal Xem chi tiết
   const [viewReview, setViewReview] = useState<Review | null>(null);
 
-  const fetchReviews = async () => {
+  const fetchReviews = React.useCallback(async () => {
+    const request = ++latestRequest.current;
     setLoading(true);
     try {
       let query = `/admin/reviews?page=${page}&size=10`;
-      if (search) query += `&search=${encodeURIComponent(search)}`;
+      if (appliedSearch) query += `&search=${encodeURIComponent(appliedSearch)}`;
       if (ratingFilter) query += `&rating=${ratingFilter}`;
       const res = await api.get(query);
+      if (request !== latestRequest.current) return;
       setReviews(res.data.content || []);
       setTotalPages(res.data.totalPages || 1);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       console.error(err);
       showToast('Không thể tải danh sách đánh giá', 'error');
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
-  };
+  }, [page, ratingFilter, appliedSearch, showToast]);
 
   useEffect(() => {
     fetchReviews();
-  }, [page, ratingFilter]);
+  }, [fetchReviews]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(0);
-    fetchReviews();
+    setAppliedSearch(search);
+    if (page === 0 && search === appliedSearch) void fetchReviews();
   };
 
   const handleDeleteReview = async (id: number) => {

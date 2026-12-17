@@ -51,11 +51,7 @@ export const LandlordTenants: React.FC = () => {
   const [selectedTenant, setSelectedTenant] = useState<TenantRecord | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
 
-  useEffect(() => {
-    fetchTenantsData();
-  }, []);
-
-  const fetchTenantsData = async () => {
+  const fetchTenantsData = React.useCallback(async () => {
     setLoading(true);
     try {
       // Fetch all contracts for this landlord
@@ -69,7 +65,7 @@ export const LandlordTenants: React.FC = () => {
             try {
               const rmRes = await api.get(`/v1/roommates/contract/${item.id}`);
               roommatesList = rmRes.data || [];
-            } catch (e) {
+            } catch {
               roommatesList = [];
             }
           }
@@ -102,7 +98,11 @@ export const LandlordTenants: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
+
+  useEffect(() => {
+    fetchTenantsData();
+  }, [fetchTenantsData]);
 
   const removeDiacritics = (str: string) =>
     str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');

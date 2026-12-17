@@ -86,7 +86,7 @@ export const AdminRooms: React.FC = () => {
     try {
       await api.delete(`/rooms/${roomId}`);
       showToast('Đã xóa phòng trọ', 'success');
-    } catch (err: any) {
+    } catch {
       showToast('Lỗi khi xóa phòng', 'error');
     }
   };

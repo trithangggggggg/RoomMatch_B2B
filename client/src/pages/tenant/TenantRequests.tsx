@@ -156,7 +156,7 @@ export const TenantRequests: React.FC = () => {
     try {
       const res = await api.get(`/rental-requests/${id}`);
       setRequestDetail(res.data);
-    } catch (err: any) {
+    } catch {
       showToast('Không thể tải chi tiết lịch hẹn', 'error');
       setDetailModalOpen(false);
     } finally {
@@ -170,7 +170,7 @@ export const TenantRequests: React.FC = () => {
     try {
       const date = new Date(timeStr);
       return format(date, 'dd/MM/yyyy HH:mm', { locale: vi });
-    } catch (e) {
+    } catch {
       return timeStr;
     }
   };

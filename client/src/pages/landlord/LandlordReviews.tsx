@@ -51,7 +51,7 @@ export const LandlordReviews: React.FC = () => {
       }
     };
     fetchRooms();
-  }, []);
+  }, [showToast]);
 
   const toggleRoomAccordion = async (roomId: number) => {
     if (expandedRoomId === roomId) {

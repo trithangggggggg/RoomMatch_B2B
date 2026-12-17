@@ -111,7 +111,7 @@ export const LandlordInvoices: React.FC = () => {
           });
         }
       }
-    } catch (err) {
+    } catch {
       showToast('Lỗi khi tải danh sách hợp đồng', 'error');
     }
   };
@@ -178,7 +178,7 @@ export const LandlordInvoices: React.FC = () => {
         conv?.id
       );
       showToast('Đã gửi hóa đơn qua tin nhắn!', 'success');
-    } catch (err) {
+    } catch {
       showToast('Lỗi khi gửi hóa đơn qua tin nhắn', 'error');
     }
   };

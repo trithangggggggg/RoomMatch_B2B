@@ -11,11 +11,12 @@ export function useIntersectionObserver(options: UseIntersectionObserverOptions 
   const [isIntersecting, setIsIntersecting] = useState(false);
   const targetRef = useRef<HTMLDivElement | null>(null);
 
+  const { once, root, rootMargin, threshold } = options;
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => {
       setIsIntersecting(entry.isIntersecting);
-      if (entry.isIntersecting && options.once) observer.disconnect();
-    }, options);
+      if (entry.isIntersecting && once) observer.disconnect();
+    }, { root, rootMargin, threshold });
 
     const currentTarget = targetRef.current;
     if (currentTarget) {
@@ -27,7 +28,7 @@ export function useIntersectionObserver(options: UseIntersectionObserverOptions 
         observer.unobserve(currentTarget);
       }
     };
-  }, [options.once, options.root, options.rootMargin, options.threshold]); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [once, root, rootMargin, threshold]);
 
   return { targetRef, isIntersecting };
 }

@@ -73,7 +73,7 @@ export const AdminContracts: React.FC = () => {
     }
   };
 
-  const fetchContracts = async () => {
+  const fetchContracts = React.useCallback(async () => {
     setLoading(true);
     try {
       let query = `/v1/contracts/admin?size=1000`;
@@ -85,11 +85,11 @@ export const AdminContracts: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
     fetchContracts();
-  }, []);
+  }, [fetchContracts]);
 
   useEffect(() => {
     setCurrentPage(1);

@@ -90,7 +90,7 @@ export const LandlordEditRoom: React.FC = () => {
         
         const selectedIds = new Set<number>(room.amenities.map((a: any) => a.id));
         setSelectedAmenities(selectedIds);
-      } catch (err: any) {
+      } catch {
         showToast('Không thể tải thông tin phòng', 'error');
         navigate('/landlord/rooms');
       } finally {
@@ -98,7 +98,7 @@ export const LandlordEditRoom: React.FC = () => {
       }
     };
     fetchRoomAndAmenities();
-  }, [id]);
+  }, [id, navigate, showToast]);
 
   const handleDeleteExistingImage = async (imageId: number) => {
     setDeletingImageId(imageId);

@@ -24,23 +24,23 @@ export const RoommateManagerModal: React.FC<RoommateManagerModalProps> = ({ open
     phoneNumber: ''
   });
 
-  useEffect(() => {
-    if (open && contractId) {
-      fetchRoommates();
-    }
-  }, [open, contractId]);
-
-  const fetchRoommates = async () => {
+  const fetchRoommates = React.useCallback(async () => {
     try {
       setLoading(true);
       const res = await api.get(`/v1/roommates/contract/${contractId}`);
       setRoommates(res.data);
-    } catch (err) {
+    } catch {
       showToast('Lỗi khi tải danh sách người ở ghép', 'error');
     } finally {
       setLoading(false);
     }
-  };
+  }, [contractId, showToast]);
+
+  useEffect(() => {
+    if (open && contractId) {
+      fetchRoommates();
+    }
+  }, [open, contractId, fetchRoommates]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();

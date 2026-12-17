@@ -107,7 +107,7 @@ export const LandlordRooms: React.FC = () => {
         link.parentNode.removeChild(link);
       }
       showToast('Xuất Excel thành công', 'success');
-    } catch (err) {
+    } catch {
       showToast('Không thể xuất file Excel', 'error');
     }
   };

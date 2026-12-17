@@ -63,8 +63,8 @@ export const LandlordDashboard: React.FC = () => {
   const rooms = listings.data?.content ?? [];
   const requests = pending.data?.content ?? [];
   const pendingCount = pending.data?.totalElements ?? 0;
-  const invoices = billing.data?.content ?? [];
-  const revenueStats = revenue.data?.monthlyBreakdown ?? [];
+  const invoices = billing.data?.content;
+  const revenueStats = revenue.data?.monthlyBreakdown;
   const loading = listings.isPending || pending.isPending || billing.isPending || revenue.isPending;
 
   const handleCreateRoomClick = () => {
@@ -86,8 +86,8 @@ export const LandlordDashboard: React.FC = () => {
   const [customYear, setCustomYear] = useState<number>(currentYear);
 
   const safeRooms = Array.isArray(rooms) ? rooms : [];
-  const safeInvoices = Array.isArray(invoices) ? invoices : [];
-  const safeRevenueStats = Array.isArray(revenueStats) ? revenueStats : [];
+  const safeInvoices = useMemo(() => Array.isArray(invoices) ? invoices : [], [invoices]);
+  const safeRevenueStats = useMemo(() => Array.isArray(revenueStats) ? revenueStats : [], [revenueStats]);
 
   const availableYears = useMemo(() => {
     const years = new Set<number>([currentYear, currentYear - 1]);
@@ -311,8 +311,8 @@ export const LandlordDashboard: React.FC = () => {
           <div className="request-list">
             {requests.map(req => (
               <article key={req.id} className="inquiry-row">
-                <div className="tenant-initial">{req.tenant.fullName?.charAt(0)}</div>
-                <div className="inquiry-info"><strong>{req.tenant.fullName}</strong><span>{req.room.roomName}</span><small>{req.preferredViewingTime || 'Chưa chọn giờ xem'}</small></div>
+                <div className="tenant-initial">{req.tenant?.fullName?.charAt(0)}</div>
+                <div className="inquiry-info"><strong>{req.tenant?.fullName}</strong><span>{req.room?.roomName}</span><small>{req.preferredViewingTime || 'Chưa chọn giờ xem'}</small></div>
                 <StatusBadge status={req.status} />
                 <Link className="btn btn-outline btn-sm" to="/landlord/requests">Xem yêu cầu</Link>
               </article>
