@@ -56,7 +56,7 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
                     "Quyền đặt lịch mới đang tạm dừng theo kết quả xác minh khiếu nại. Vui lòng xem thông báo từ Sàn.", 403);
         }
 
-        Room room = roomRepository.findById(roomId)
+        Room room = roomRepository.findForMediaUpdate(roomId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
 
         if (room.getLandlord().getId().equals(tenant.getId())) {
@@ -106,7 +106,7 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
         User tenant = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
 
-        RentalRequest request = rentalRequestRepository.findById(id)
+        RentalRequest request = rentalRequestRepository.findLockedById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
 
         if (!request.getTenant().getId().equals(tenant.getId())) {
@@ -127,7 +127,7 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
 
-        RentalRequest request = rentalRequestRepository.findById(id)
+        RentalRequest request = rentalRequestRepository.findLockedById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
 
         if (!request.getTenant().getId().equals(user.getId()) &&

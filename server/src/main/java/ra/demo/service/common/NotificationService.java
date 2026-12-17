@@ -4,6 +4,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import ra.demo.model.entity.Notification;
 import ra.demo.model.entity.User;
 import ra.demo.repository.NotificationRepository;
@@ -39,18 +41,17 @@ public class NotificationService {
                 .build();
         Notification saved = notificationRepository.save(notification);
 
-        // Push real-time notification over STOMP WebSocket
-        if (messagingTemplate != null && user != null && user.getEmail() != null) {
-            try {
-                messagingTemplate.convertAndSendToUser(
-                        user.getEmail(),
-                        "/queue/notifications",
-                        saved
-                );
-            } catch (Exception ignored) {
-                // Fallback gracefully if user has no active WebSocket session
+        if (messagingTemplate == null || user.getEmail() == null) return;
+        String recipient = user.getEmail();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() {
+                try {
+                    messagingTemplate.convertAndSendToUser(recipient, "/queue/notifications", saved);
+                } catch (RuntimeException ignored) {
+                    // The durable notification is available when the client reconnects.
+                }
             }
-        }
+        });
     }
 
     public List<Notification> getNotificationsForUser(String email) {

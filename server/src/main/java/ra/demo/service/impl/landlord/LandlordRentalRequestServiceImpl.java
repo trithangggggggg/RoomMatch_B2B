@@ -72,7 +72,7 @@ public class LandlordRentalRequestServiceImpl implements LandlordRentalRequestSe
         User landlord = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
 
-        RentalRequest request = rentalRequestRepository.findById(id)
+        RentalRequest request = rentalRequestRepository.findLockedById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
 
         if (!request.getRoom().getLandlord().getId().equals(landlord.getId()) && landlord.getRole() != UserRole.ADMIN) {

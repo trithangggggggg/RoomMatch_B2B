@@ -69,7 +69,7 @@ class BusinessFlowLogicTest {
         RentalRequest req = RentalRequest.builder().id(5L).room(room).status(RequestStatus.PENDING).build();
 
         when(userRepository.findByEmail("ll@test.vn")).thenReturn(Optional.of(landlord));
-        when(rentalRequestRepository.findById(5L)).thenReturn(Optional.of(req));
+        when(rentalRequestRepository.findLockedById(5L)).thenReturn(Optional.of(req));
 
         assertThrows(RuntimeException.class,
                 () -> landlordRentalRequestService.updateRequestStatus("ll@test.vn", 5L, "DEPOSIT_CONFIRMED", null));
@@ -83,7 +83,7 @@ class BusinessFlowLogicTest {
         RentalRequest req = RentalRequest.builder().id(6L).tenant(tenant).room(room).status(RequestStatus.DEPOSIT_CONFIRMED).build();
 
         when(userRepository.findByEmail("tn@test.vn")).thenReturn(Optional.of(tenant));
-        when(rentalRequestRepository.findById(6L)).thenReturn(Optional.of(req));
+        when(rentalRequestRepository.findLockedById(6L)).thenReturn(Optional.of(req));
 
         assertThrows(RuntimeException.class,
                 () -> tenantRentalRequestService.deleteRequest("tn@test.vn", 6L));
