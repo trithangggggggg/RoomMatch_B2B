@@ -8,6 +8,7 @@ import { Save, ArrowLeft, MapPin } from 'lucide-react';
 import api from '../../apis/axiosClient';
 import Swal from 'sweetalert2';
 import { MapPicker } from '../../components/MapPicker';
+import { searchVietnamPlaces } from '../../utils/vietnamGeocoder';
 
 interface Amenity {
   id: number;
@@ -101,16 +102,13 @@ export const LandlordAddRoom: React.FC = () => {
   const geocodeAddress = async (addr: string) => {
     setIsGeocodingAddress(true);
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-          addr + ', Việt Nam'
-        )}&limit=1&accept-language=vi&email=rikkei@example.com`
-      );
-      const data = await response.json();
-      if (Array.isArray(data) && data.length > 0) {
-        setLatitude(parseFloat(data[0].lat));
-        setLongitude(parseFloat(data[0].lon));
-        showToast('Đã tìm thấy vị trí từ địa chỉ, bản đồ đã cập nhật!', 'success');
+      const places = await searchVietnamPlaces(addr, undefined, 1);
+      if (places.length > 0) {
+        setLatitude(places[0].lat);
+        setLongitude(places[0].lng);
+        showToast(`Đã tìm thấy vị trí (${places[0].name}), bản đồ đã cập nhật!`, 'success');
+      } else {
+        showToast('Chưa tìm thấy vị trí khớp địa chỉ. Bạn có thể ghim trực tiếp trên bản đồ.', 'warning');
       }
     } catch (err) {
       console.error('Geocoding failed:', err);

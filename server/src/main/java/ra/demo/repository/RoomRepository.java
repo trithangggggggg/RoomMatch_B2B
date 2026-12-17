@@ -74,7 +74,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
             "  (SELECT COUNT(DISTINCT am.id) FROM Room rm JOIN rm.amenities am WHERE rm.id = r.id AND am.id IN :amenityIds) = :amenityCount) AND " +
             "(:lat IS NULL OR :lng IS NULL OR :radius IS NULL OR " +
             "  (r.latitude IS NOT NULL AND r.longitude IS NOT NULL AND " +
-            "  (6371 * acos(cos(radians(:lat)) * cos(radians(r.latitude)) * cos(radians(r.longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(r.latitude)))) <= :radius))" + RANKING)
+            "  (6371 * acos(greatest(-1.0, least(1.0, cos(radians(:lat)) * cos(radians(r.latitude)) * cos(radians(r.longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(r.latitude)))))) <= :radius))" + RANKING)
     Page<Room> searchRoomsForTenant(@Param("search") String search, @Param("roomType") RoomType roomType,
                                     @Param("priceMin") Double priceMin,
                                     @Param("priceMax") Double priceMax,

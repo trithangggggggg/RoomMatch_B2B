@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BadgeCheck, ChevronDown, LocateFixed, MapPin, Navigation, Search, SlidersHorizontal, X } from 'lucide-react';
 import { roomTypeLabels } from '../types/roomType';
 import {
   AREA_PRESETS, CAPACITY_OPTIONS, FLOOR_OPTIONS, PRICE_PRESETS, QUICK_LOCATIONS,
   RATING_OPTIONS, ROOM_TYPE_OPTIONS, updateParams,
 } from '../constants/roomFilters';
+import { matchCuratedPlaces, searchVietnamPlaces, type GeoPlace } from '../utils/vietnamGeocoder';
 
 interface Amenity { id: number; amenityName: string }
 type Changes = Record<string, string>;
 type Chip = { label: string; clear: Changes };
+
+const RADIUS_PRESETS = ['2', '5', '10', '15'];
 
 function amenityIds(params: URLSearchParams) {
   return [...new Set(params.getAll('amenityIds').flatMap(value => value.split(',')).filter(Boolean))];
@@ -56,16 +59,44 @@ interface FilterProps {
   onApply: (params: URLSearchParams) => void;
 }
 
-export function ActiveFilters({ params, amenities, onClear, onApply }: FilterProps) {
+interface ActiveFiltersProps extends FilterProps {
+  radiusEnabled?: boolean;
+  radius?: string;
+  anchorLabel?: string;
+  onClearRadius?: () => void;
+}
+
+export function ActiveFilters({
+  params,
+  amenities,
+  onClear,
+  onApply,
+  radiusEnabled,
+  radius,
+  anchorLabel,
+  onClearRadius,
+}: ActiveFiltersProps) {
   const chips = activeFilters(params, amenities);
+  const totalCount = chips.length + (radiusEnabled ? 1 : 0);
+  if (totalCount === 0) return null;
   return (
     <div className="active-search-filters">
+      {radiusEnabled && onClearRadius && (
+        <button
+          type="button"
+          aria-label={`Bỏ lọc bán kính quanh ${anchorLabel}`}
+          onClick={onClearRadius}
+        >
+          <span>📍 {radius} km quanh {anchorLabel}</span>
+          <X size={14} />
+        </button>
+      )}
       {chips.map(({ label, clear }, index) => (
-        <button key={index} aria-label={'Bỏ bộ lọc ' + label} onClick={() => onApply(updateParams(params, clear))}>
+        <button type="button" key={index} aria-label={'Bỏ bộ lọc ' + label} onClick={() => onApply(updateParams(params, clear))}>
           <span>{label}</span><X size={14} />
         </button>
       ))}
-      {chips.length >= 2 && <button className="clear-all" onClick={onClear}>Xóa tất cả</button>}
+      {totalCount >= 2 && <button type="button" className="clear-all" onClick={onClear}>Xóa tất cả</button>}
     </div>
   );
 }
@@ -137,6 +168,7 @@ interface SidebarProps extends FilterProps {
   onToggleRadius: (enabled: boolean) => void;
   onUseCurrentLocation: () => void;
   onLocateAddress: (query: string) => Promise<void> | void;
+  onSelectPlace: (place: GeoPlace, clearKeyword?: boolean) => void;
   onStartPinning: () => void;
 }
 
@@ -157,16 +189,28 @@ export function RoomFilters({
   onToggleRadius,
   onUseCurrentLocation,
   onLocateAddress,
+  onSelectPlace,
   onStartPinning,
 }: SidebarProps) {
   const [draft, setDraft] = useState(params);
   const [expanded, setExpanded] = useState(false);
   const [placeQuery, setPlaceQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<GeoPlace[]>([]);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [suggestLoading, setSuggestLoading] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
+
+  const suggestBoxRef = useRef<HTMLDivElement>(null);
+
   const change = (changes: Changes) => setDraft(current => updateParams(current, changes));
   const get = (key: string) => draft.get(key) ?? '';
-  const count = activeFilters(draft, amenities).length;
+  const count = activeFilters(draft, amenities).length + (radiusEnabled ? 1 : 0);
   const selected = amenityIds(draft);
   const floor = FLOOR_OPTIONS.find(option => option.min === get('floorMin') && option.max === get('floorMax'));
+
+  // Smart landmark hint if user types a university/landmark into the top keyword search box
+  const keywordText = get('search').trim();
+  const keywordLandmarkHint = keywordText.length >= 3 ? matchCuratedPlaces(keywordText, 1)[0] : undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -174,6 +218,56 @@ export function RoomFilters({
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, [open, onClose]);
+
+  // Close suggestion dropdown when clicking outside
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (suggestBoxRef.current && !suggestBoxRef.current.contains(e.target as Node)) {
+        setSuggestOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  // Instant curated match + debounced live Vietnam geocoding for place autocomplete
+  useEffect(() => {
+    if (!suggestOpen) return;
+    const q = placeQuery.trim();
+    const instant = matchCuratedPlaces(q, 5);
+    setSuggestions(instant);
+    setActiveIdx(-1);
+
+    if (q.length < 2) {
+      setSuggestLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setSuggestLoading(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const remote = await searchVietnamPlaces(q, controller.signal, 6);
+        if (!controller.signal.aborted) {
+          setSuggestions(remote);
+        }
+      } finally {
+        if (!controller.signal.aborted) setSuggestLoading(false);
+      }
+    }, 260);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [placeQuery, suggestOpen]);
+
+  const handleChooseSuggestion = (place: GeoPlace) => {
+    setPlaceQuery(place.name);
+    setSuggestOpen(false);
+    setActiveIdx(-1);
+    onSelectPlace(place);
+  };
 
   return (
     <>
@@ -186,19 +280,40 @@ export function RoomFilters({
         <form onSubmit={e => { e.preventDefault(); onApply(updateParams(draft, { search: get('search').trim() })); }}>
           <div className="filter-fields">
             <section className="filter-section">
-              <h3><label htmlFor="filter-search">Tìm kiếm</label></h3>
-              <input type="search" className="input-control" id="filter-search" placeholder="Địa chỉ, từ khóa..."
+              <h3><label htmlFor="filter-search">Tìm kiếm từ khóa / Khu vực</label></h3>
+              <input type="search" className="input-control" id="filter-search" placeholder="Tên đường, quận, từ khóa..."
                 value={get('search')} onChange={e => change({ search: e.target.value })} />
+              {keywordLandmarkHint && (
+                <button
+                  type="button"
+                  className="landmark-smart-hint"
+                  onClick={() => {
+                    const cleaned = updateParams(draft, { search: '' });
+                    setDraft(cleaned);
+                    setPlaceQuery(keywordLandmarkHint.name);
+                    onSelectPlace(keywordLandmarkHint, true);
+                  }}
+                >
+                  <MapPin size={13} />
+                  <span>
+                    Tìm phòng quanh <strong>{keywordLandmarkHint.name}</strong> ({radius} km)
+                  </span>
+                </button>
+              )}
               <div className="room-filter-options">
                 {QUICK_LOCATIONS.map(location => (
                   <button type="button" key={location} className="filter-chip" aria-pressed={get('search') === location}
-                    onClick={() => change({ search: location })}>{location}</button>
+                    onClick={() => change({ search: get('search') === location ? '' : location })}>{location}</button>
                 ))}
               </div>
             </section>
+
             <section className="filter-section radius-filter-box">
               <label className="filter-verified radius-toggle">
-                <Navigation size={16} /> Tìm quanh vị trí (Bán kính)
+                <span className="radius-toggle-text">
+                  <Navigation size={15} />
+                  <span>Tìm quanh vị trí</span>
+                </span>
                 <input
                   type="checkbox"
                   role="switch"
@@ -207,29 +322,108 @@ export function RoomFilters({
                 />
               </label>
 
-              <div className="radius-place-row">
-                <input
-                  type="text"
-                  className="input-control"
-                  placeholder="VD: ĐH Bách Khoa, Keangnam..."
-                  aria-label="Nhập địa điểm muốn kiểm tra bán kính"
-                  value={placeQuery}
-                  onChange={e => setPlaceQuery(e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      if (placeQuery.trim()) void onLocateAddress(placeQuery.trim());
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  disabled={geocodingPlace || !placeQuery.trim()}
-                  onClick={() => { if (placeQuery.trim()) void onLocateAddress(placeQuery.trim()); }}
-                >
-                  <Search size={14} /> {geocodingPlace ? '...' : 'Đi tới'}
-                </button>
+              <div className="radius-place-wrap" ref={suggestBoxRef}>
+                <div className="radius-place-row">
+                  <div className="radius-input-box">
+                    <input
+                      type="text"
+                      className="input-control"
+                      placeholder="VD: ĐH Thương Mại, Keangnam..."
+                      aria-label="Nhập địa điểm muốn kiểm tra bán kính"
+                      autoComplete="off"
+                      value={placeQuery}
+                      onFocus={() => setSuggestOpen(true)}
+                      onChange={e => {
+                        setPlaceQuery(e.target.value);
+                        setSuggestOpen(true);
+                      }}
+                      onKeyDown={e => {
+                        if (e.key === 'ArrowDown' && suggestions.length > 0) {
+                          e.preventDefault();
+                          setSuggestOpen(true);
+                          setActiveIdx(i => (i + 1) % suggestions.length);
+                        } else if (e.key === 'ArrowUp' && suggestions.length > 0) {
+                          e.preventDefault();
+                          setActiveIdx(i => (i <= 0 ? suggestions.length - 1 : i - 1));
+                        } else if (e.key === 'Escape') {
+                          setSuggestOpen(false);
+                        } else if (e.key === 'Enter') {
+                          e.preventDefault();
+                          if (suggestOpen && activeIdx >= 0 && suggestions[activeIdx]) {
+                            handleChooseSuggestion(suggestions[activeIdx]);
+                          } else if (suggestOpen && suggestions.length > 0 && placeQuery.trim()) {
+                            handleChooseSuggestion(suggestions[0]);
+                          } else if (placeQuery.trim()) {
+                            setSuggestOpen(false);
+                            void onLocateAddress(placeQuery.trim());
+                          }
+                        }
+                      }}
+                    />
+                    {placeQuery && (
+                      <button
+                        type="button"
+                        className="radius-input-clear"
+                        aria-label="Xóa ô địa điểm"
+                        onClick={() => {
+                          setPlaceQuery('');
+                          setSuggestOpen(true);
+                        }}
+                      >
+                        <X size={12} />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm radius-go-btn"
+                    disabled={geocodingPlace || !placeQuery.trim()}
+                    onClick={() => {
+                      if (!placeQuery.trim()) return;
+                      if (suggestions.length > 0 && placeQuery.trim().length >= 2) {
+                        handleChooseSuggestion(suggestions[0]);
+                      } else {
+                        setSuggestOpen(false);
+                        void onLocateAddress(placeQuery.trim());
+                      }
+                    }}
+                  >
+                    <Search size={13} />
+                    <span>{geocodingPlace ? '...' : 'Đi tới'}</span>
+                  </button>
+                </div>
+
+                {suggestOpen && (
+                  <div className="radius-suggest-dropdown" role="listbox" aria-label="Gợi ý địa điểm">
+                    {!placeQuery.trim() && (
+                      <div className="radius-suggest-head">Địa điểm phổ biến</div>
+                    )}
+                    {suggestLoading && suggestions.length === 0 ? (
+                      <div className="radius-suggest-empty">Đang tìm địa điểm tại Việt Nam...</div>
+                    ) : suggestions.length === 0 ? (
+                      <div className="radius-suggest-empty">
+                        Không tìm thấy địa điểm khớp với “{placeQuery.trim()}”. Thử nhập kèm Quận/Thành phố.
+                      </div>
+                    ) : (
+                      suggestions.map((place, idx) => (
+                        <button
+                          key={place.id}
+                          type="button"
+                          role="option"
+                          aria-selected={idx === activeIdx}
+                          className={`radius-suggest-item${idx === activeIdx ? ' is-active' : ''}`}
+                          onClick={() => handleChooseSuggestion(place)}
+                        >
+                          <MapPin size={14} />
+                          <div className="radius-suggest-copy">
+                            <strong>{place.name}</strong>
+                            <small>{place.address}</small>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="radius-quick-btns">
@@ -242,26 +436,52 @@ export function RoomFilters({
                   aria-pressed={isPinning}
                   onClick={onStartPinning}
                 >
-                  <MapPin size={13} /> {isPinning ? 'Đang chọn trên map' : 'Ghim bản đồ'}
+                  <MapPin size={13} /> {isPinning ? 'Đang chọn...' : 'Ghim bản đồ'}
                 </button>
               </div>
 
               {radiusEnabled && (
                 <div className="radius-active-meta">
-                  <div className="radius-anchor-label" title={anchorLabel}>
-                    <MapPin size={13} /> <span>{anchorLabel}</span>
+                  <div className="radius-anchor-card" title={anchorLabel}>
+                    <MapPin size={13} />
+                    <span>{anchorLabel}</span>
+                    <button
+                      type="button"
+                      className="radius-anchor-clear"
+                      title="Tắt lọc bán kính"
+                      aria-label="Tắt lọc bán kính"
+                      onClick={() => onToggleRadius(false)}
+                    >
+                      <X size={12} />
+                    </button>
                   </div>
-                  <div className="radius-slider-row">
-                    <label htmlFor="filter-radius">Phạm vi</label>
+
+                  <div className="radius-slider-block">
+                    <div className="radius-slider-head">
+                      <label htmlFor="filter-radius">Phạm vi bán kính</label>
+                      <strong className="radius-km-badge">{radius} km</strong>
+                    </div>
                     <input
                       id="filter-radius"
+                      className="radius-range-input"
                       type="range"
                       min="1"
                       max="20"
                       value={radius}
                       onChange={e => onRadiusChange(e.target.value)}
                     />
-                    <strong>{radius} km</strong>
+                    <div className="radius-preset-row">
+                      {RADIUS_PRESETS.map(km => (
+                        <button
+                          key={km}
+                          type="button"
+                          className={`radius-preset-chip${radius === km ? ' active' : ''}`}
+                          onClick={() => onRadiusChange(km)}
+                        >
+                          {km} km
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -299,7 +519,7 @@ export function RoomFilters({
             )}
           </div>
           <div className="filter-actions">
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => { setDraft(new URLSearchParams()); onClear(); }}>Xóa lọc</button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => { setDraft(new URLSearchParams()); setPlaceQuery(''); onClear(); }}>Xóa lọc</button>
             <button type="submit" className="btn btn-primary btn-sm">Áp dụng ({count})</button>
           </div>
         </form>

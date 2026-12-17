@@ -92,6 +92,26 @@ public class CommonRoomServiceImpl implements CommonRoomService {
             case "ha noi", "tp ha noi", "tp. ha noi", "tp hà nội", "tp. hà nội", "thành phố hà nội", "hn" -> "Hà Nội";
             case "da nang", "tp da nang", "tp. da nang", "tp đà nẵng", "tp. đà nẵng", "thành phố đà nẵng", "dn" -> "Đà Nẵng";
             case "thu duc", "tp thu duc", "tp. thu duc", "thành phố thủ đức" -> "Thủ Đức";
+            case "cau giay", "quan cau giay" -> "Cầu Giấy";
+            case "dong da", "quan dong da" -> "Đống Đa";
+            case "thanh xuan", "quan thanh xuan" -> "Thanh Xuân";
+            case "hai ba trung", "quan hai ba trung", "hbt" -> "Hai Bà Trưng";
+            case "ba dinh", "quan ba dinh" -> "Ba Đình";
+            case "hoan kiem", "quan hoan kiem" -> "Hoàn Kiếm";
+            case "tay ho", "quan tay ho" -> "Tây Hồ";
+            case "hoang mai", "quan hoang mai" -> "Hoàng Mai";
+            case "long bien", "quan long bien" -> "Long Biên";
+            case "ha dong", "quan ha dong" -> "Hà Đông";
+            case "nam tu liem", "my dinh" -> "Nam Từ Liêm";
+            case "bac tu liem" -> "Bắc Từ Liêm";
+            case "binh thanh", "quan binh thanh" -> "Bình Thạnh";
+            case "go vap", "quan go vap" -> "Gò Vấp";
+            case "tan binh", "quan tan binh" -> "Tân Bình";
+            case "phu nhuan", "quan phu nhuan" -> "Phú Nhuận";
+            case "q1", "quan 1" -> "Quận 1";
+            case "q3", "quan 3" -> "Quận 3";
+            case "q7", "quan 7" -> "Quận 7";
+            case "q10", "quan 10" -> "Quận 10";
             default -> trimmed;
         };
     }

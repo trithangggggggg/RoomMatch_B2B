@@ -1,6 +1,7 @@
 import { ActiveFilters, RoomFilters } from '../components/RoomFilters';
 import { SORT_OPTIONS, updateParams } from '../constants/roomFilters';
 import { isInVietnam } from '../components/map/mapConfig';
+import { searchVietnamPlaces, stripAccents, type GeoPlace } from '../utils/vietnamGeocoder';
 import './Rooms.css';
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -167,40 +168,44 @@ export const Rooms: React.FC = () => {
     );
   };
 
+  const applyPlaceSelection = (place: GeoPlace, forceClearSearch = false) => {
+    setCenterLat(place.lat);
+    setCenterLng(place.lng);
+    setAnchorLabel(place.name);
+    setRadiusEnabled(true);
+    setIsPinning(false);
+    setIsMapView(true);
+    setFiltersOpen(false);
+
+    // Nếu trước đó đang lọc từ khóa ở tỉnh/quận khác xung đột với vị trí mới -> tự gỡ từ khóa cũ để tránh 0 phòng oan
+    const currentKeyword = searchParams.get('search')?.trim();
+    if (currentKeyword) {
+      const kwNorm = stripAccents(currentKeyword);
+      const placeNorm = stripAccents(`${place.name} ${place.address}`);
+      if (forceClearSearch || !placeNorm.includes(kwNorm)) {
+        setSearchParams(updateParams(searchParams, { search: '' }));
+      }
+    }
+    showToast(`Đã đặt tâm tìm kiếm quanh ${place.name} (${radius} km).`, 'success');
+  };
+
   const handleLocateAddress = async (queryText: string) => {
     geocoding.current?.abort();
     const controller = new AbortController();
     geocoding.current = controller;
     setGeocodingPlace(true);
     try {
-      const query = new URLSearchParams({
-        format: 'json',
-        q: `${queryText}, Việt Nam`,
-        limit: '1',
-        countrycodes: 'vn',
-      });
-      const response = await fetch('https://nominatim.openstreetmap.org/search?' + query, { signal: controller.signal });
-      const [location] = await response.json();
+      const places = await searchVietnamPlaces(queryText, controller.signal, 3);
       if (controller.signal.aborted) return;
-      if (!location) {
-        showToast(`Không tìm thấy địa điểm "${queryText}". Thử nhập cụ thể hơn nhé.`, 'warning');
+      const best = places[0];
+      if (!best) {
+        showToast(
+          `Không tìm thấy địa điểm khớp với "${queryText}". Vui lòng chọn từ gợi ý hoặc nhập kèm Quận/Thành phố.`,
+          'warning'
+        );
         return;
       }
-      const lat = Number(location.lat);
-      const lng = Number(location.lon);
-      if (!isInVietnam(lat, lng)) {
-        showToast('Địa điểm tìm thấy nằm ngoài phạm vi Việt Nam.', 'warning');
-        return;
-      }
-      const shortName = String(location.display_name || queryText).split(',').slice(0, 2).join(', ');
-      setCenterLat(lat);
-      setCenterLng(lng);
-      setAnchorLabel(shortName);
-      setRadiusEnabled(true);
-      setIsPinning(false);
-      setIsMapView(true);
-      setFiltersOpen(false);
-      showToast(`Đã chuyển tâm bản đồ đến ${shortName}.`, 'success');
+      applyPlaceSelection(best);
     } catch {
       if (!controller.signal.aborted) showToast('Không tra cứu được tọa độ địa điểm. Vui lòng thử lại.', 'warning');
     } finally {
@@ -243,12 +248,11 @@ export const Rooms: React.FC = () => {
       const controller = new AbortController();
       geocoding.current = controller;
       try {
-        const query = new URLSearchParams({ format: 'json', q: search + ', Việt Nam', limit: '1', countrycodes: 'vn' });
-        const response = await fetch('https://nominatim.openstreetmap.org/search?' + query, { signal: controller.signal });
-        const [location] = await response.json();
-        if (location && !controller.signal.aborted) {
-          setCenterLat(Number(location.lat));
-          setCenterLng(Number(location.lon));
+        const places = await searchVietnamPlaces(search, controller.signal, 1);
+        const best = places[0];
+        if (best && !controller.signal.aborted) {
+          setCenterLat(best.lat);
+          setCenterLng(best.lng);
         }
       } catch {
         if (!controller.signal.aborted) showToast('Không tìm được tọa độ, giữ nguyên tâm bản đồ.', 'warning');
@@ -273,6 +277,7 @@ export const Rooms: React.FC = () => {
           onToggleRadius={enabled => { setRadiusEnabled(enabled); if (!enabled) setIsPinning(false); }}
           onUseCurrentLocation={handleUseCurrentLocation}
           onLocateAddress={handleLocateAddress}
+          onSelectPlace={applyPlaceSelection}
           onStartPinning={handleStartPinning}
           onApply={handleApplyFilters} onClear={handleClearFilters} />
         <main className="results-pane">
@@ -296,7 +301,16 @@ export const Rooms: React.FC = () => {
               </button>
             </div>
           </div>
-          <ActiveFilters params={applied} amenities={allAmenities} onApply={commit} onClear={handleClearFilters} />
+          <ActiveFilters
+            params={applied}
+            amenities={allAmenities}
+            onApply={commit}
+            onClear={handleClearFilters}
+            radiusEnabled={radiusEnabled}
+            radius={radius}
+            anchorLabel={anchorLabel}
+            onClearRadius={() => { setRadiusEnabled(false); setIsPinning(false); }}
+          />
           <button className="btn btn-outline mobile-filter-toggle" aria-expanded={filtersOpen}
             aria-controls="room-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
             <SlidersHorizontal size={16} /> Bộ lọc tìm phòng
@@ -310,8 +324,21 @@ export const Rooms: React.FC = () => {
               <div className="empty-state">
                 <div className="empty-state-icon">🔍</div>
                 <h3>Không tìm thấy phòng trọ</h3>
-                <p>Không có phòng trọ nào khớp với bộ lọc của bạn. Hãy thử nới lỏng các tiêu chí.</p>
-                <button onClick={handleClearFilters} className="btn btn-outline btn-sm">Xóa bộ lọc</button>
+                <p>
+                  {radiusEnabled
+                    ? `Chưa có phòng đang hiển thị trong bán kính ${radius} km quanh ${anchorLabel}.`
+                    : 'Không có phòng trọ nào khớp với bộ lọc của bạn. Hãy thử nới lỏng các tiêu chí.'}
+                </p>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  {radiusEnabled && Number(radius) < 15 && (
+                    <button type="button" onClick={() => setRadius('15')} className="btn btn-primary btn-sm">
+                      Mở rộng lên 15 km
+                    </button>
+                  )}
+                  <button type="button" onClick={handleClearFilters} className="btn btn-outline btn-sm">
+                    Xóa bộ lọc
+                  </button>
+                </div>
               </div>
             ) : (
               <>

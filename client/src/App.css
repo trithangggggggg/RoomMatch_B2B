@@ -282,8 +282,8 @@
   padding: 20px clamp(16px, 1.6vw, 36px);
 }
 .map-search-page .search-layout.with-map {
-  grid-template-columns: clamp(220px, 16vw, 290px) minmax(290px, 0.8fr) minmax(0, 1.25fr);
-  gap: clamp(14px, 1.2vw, 24px);
+  grid-template-columns: clamp(264px, 19vw, 308px) minmax(290px, 0.82fr) minmax(0, 1.22fr);
+  gap: clamp(14px, 1.2vw, 22px);
   transition: none;
 }
 .map-search-page .map-fixed-container {
@@ -514,7 +514,7 @@
 .search-page .listing-copy h3 { font-size: 14px; line-height: 1.35; margin: 0; }
 .search-page .listing-meta { font-size: 12px; padding-top: 5px; }
 @media (min-width: 769px) {
-  .search-page .search-layout:not(.with-map) { grid-template-columns: clamp(195px, 16vw, 244px) minmax(0, 1fr); }
+  .search-page .search-layout:not(.with-map) { grid-template-columns: clamp(264px, 19vw, 308px) minmax(0, 1fr); }
   .search-layout:not(.with-map) .results-pane .feed-column {
     grid-template-columns: repeat(auto-fill, minmax(218px, 1fr));
     gap: 12px;

@@ -7,6 +7,7 @@ import { useAuth } from '../store/AuthContext';
 import {
   CartoTiles, detailPin, getGoogleMapsViewUrl, isInVietnam, mapOptions, MapResizeHandler,
 } from './map/mapConfig';
+import { reverseGeocodeVietnam, searchVietnamPlaces } from '../utils/vietnamGeocoder';
 
 interface MapPickerProps {
   latitude: number;
@@ -130,7 +131,7 @@ export const MapPicker: React.FC<MapPickerProps> = ({
 
   // --- Geocoding: Search address → coordinates ---
   const searchAddress = useCallback(async (query: string) => {
-    if (!query || query.trim().length < 3) {
+    if (!query || query.trim().length < 2) {
       setSearchResults([]);
       setShowResults(false);
       return;
@@ -138,19 +139,15 @@ export const MapPicker: React.FC<MapPickerProps> = ({
 
     setIsSearching(true);
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-          query + ', Việt Nam'
-        )}&limit=5&addressdetails=1&accept-language=vi&email=rikkei@example.com`
+      const places = await searchVietnamPlaces(query, undefined, 6);
+      setSearchResults(
+        places.map(p => ({
+          display_name: p.address && p.address !== p.name ? `${p.name} — ${p.address}` : p.name,
+          lat: String(p.lat),
+          lon: String(p.lng),
+        }))
       );
-      const data = await response.json();
-      if (Array.isArray(data)) {
-        setSearchResults(data.filter(item => isInVietnam(Number(item.lat), Number(item.lon))));
-        setShowResults(true);
-      } else {
-        setSearchResults([]);
-        setShowResults(false);
-      }
+      setShowResults(true);
     } catch (err) {
       console.error('Geocoding failed:', err);
       setSearchResults([]);
@@ -200,15 +197,8 @@ export const MapPicker: React.FC<MapPickerProps> = ({
   const reverseGeocode = async (lat: number, lng: number) => {
     setIsResolving(true);
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=vi&email=rikkei@example.com`
-      );
-      const data = await response.json();
-      if (data && data.display_name && !data.error) {
-        setResolvedAddress(data.display_name);
-      } else {
-        setResolvedAddress('');
-      }
+      const addr = await reverseGeocodeVietnam(lat, lng);
+      setResolvedAddress(addr || '');
     } catch (err) {
       console.error('Reverse geocoding failed:', err);
       setResolvedAddress('');
