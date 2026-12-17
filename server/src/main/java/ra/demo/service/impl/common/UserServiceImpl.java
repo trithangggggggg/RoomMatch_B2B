@@ -27,6 +27,8 @@ import ra.demo.service.common.EmailService;
 import ra.demo.service.RefreshTokenService;
 import ra.demo.service.common.UploadService;
 import ra.demo.service.common.UserService;
+import ra.demo.service.common.ActionOtpService;
+import ra.demo.service.common.OtpPrompt;
 import ra.demo.service.common.UploadService;
 import ra.demo.service.common.NotificationService;
 import org.springframework.data.domain.Page;
@@ -44,6 +46,12 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private ActionOtpService actionOtp;
+
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
 
     @Autowired
     private IdentityService identities;
@@ -159,7 +167,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = OtpPrompt.class)
     public JwtResponse login(LoginRequest request) {
         // Find user by email or phone (SRS mentions email/phone)
         User user = userRepository.findByEmail(request.getEmail())
@@ -174,30 +182,43 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("Tài khoản đã bị khoá. Vui lòng liên hệ quản trị viên.");
         }
 
+        Authentication authentication;
         try {
-            Authentication authentication = authenticationManager.authenticate(
+            authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(user.getEmail(), request.getPassword())
             );
 
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-            String jwt = tokenProvider.generateToken(authentication);
-
-            RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getId());
-
-            return JwtResponse.builder()
-                    .token(jwt)
-                    .refreshToken(refreshToken.getToken())
-                    .id(user.getId())
-                    .fullName(user.getFullName())
-                    .email(user.getEmail())
-                    .phoneNumber(user.getPhoneNumber())
-                    .role(user.getRole().name())
-                    .ekycStatus(user.getEkycStatus())
-                    .avatar(user.getAvatar())
-                    .build();
         } catch (Exception e) {
             throw new RuntimeException("Email/SĐT hoặc mật khẩu không chính xác.");
         }
+
+        // Re-read under a write lock before issuing any token.
+        entityManager.refresh(user, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (user.getStatus() != UserStatus.ACTIVE || !passwordEncoder.matches(request.getPassword(), user.getPassword())
+                || !authentication.getName().equals(user.getEmail())) {
+            throw new RuntimeException("Thông tin đăng nhập đã thay đổi. Vui lòng thử lại.");
+        }
+        if (user.getRole() == UserRole.ADMIN || !actionOtp.trusted(user, request.getDeviceCookie())) {
+            actionOtp.require(user, OtpPurpose.LOGIN_DEVICE, request.getOtpCode());
+            request.setDeviceCookie(user.getRole() == UserRole.ADMIN ? null : actionOtp.remember(user));
+        }
+
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+        String jwt = tokenProvider.generateToken(authentication);
+
+        RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getId());
+
+        return JwtResponse.builder()
+                .token(jwt)
+                .refreshToken(refreshToken.getToken())
+                .id(user.getId())
+                .fullName(user.getFullName())
+                .email(user.getEmail())
+                .phoneNumber(user.getPhoneNumber())
+                .role(user.getRole().name())
+                .ekycStatus(user.getEkycStatus())
+                .avatar(user.getAvatar())
+                .build();
     }
 
     @Override
@@ -401,11 +422,9 @@ public class UserServiceImpl implements UserService {
             user.setAvatar(request.getAvatar());
         }
         if (request.getBankName() != null || request.getBankAccountNumber() != null || request.getBankAccountName() != null) {
-            identities.updateBank(user,
-                    request.getBankName() == null ? user.getBankName() : request.getBankName(),
-                    request.getBankAccountNumber() == null ? user.getBankAccountNumber() : request.getBankAccountNumber(),
-                    request.getBankAccountName() == null ? user.getBankAccountName() : request.getBankAccountName());
-        } else identities.check(user, false);
+            throw new CustomException("Vui lòng cập nhật ngân hàng qua bước xác thực riêng.", 400);
+        }
+        identities.check(user, false);
 
         return userRepository.save(user);
     }
@@ -426,9 +445,40 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = OtpPrompt.class)
+    public void changeEmail(String email, ChangeEmailRequest request) {
+        User user = userRepository.findLockedByEmail(email).orElseThrow();
+        if (user.getStatus() != UserStatus.ACTIVE || user.getProvider() != AuthProvider.LOCAL) {
+            throw new IllegalArgumentException("Chỉ tài khoản đăng ký trực tiếp trên Trozi mới có thể đổi email.");
+        }
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác.");
+        }
+        String target = request.email().trim().toLowerCase(java.util.Locale.ROOT);
+        validateEmailDomain(target);
+        if (target.equalsIgnoreCase(email) || userRepository.existsByEmailIgnoreCase(target)) {
+            throw new IllegalArgumentException("Hãy chọn địa chỉ email khác.");
+        }
+        if (!request.newAddress()) {
+            actionOtp.require(user, OtpPurpose.CHANGE_EMAIL, request.otpCode(), target);
+            actionOtp.require(user, OtpPurpose.VERIFY_NEW_EMAIL, null, target);
+            throw new IllegalStateException("Cần xác minh email mới.");
+        }
+        // Only the old mailbox proof above can issue the second challenge.
+        if (request.otpCode() == null || request.otpCode().isBlank()) {
+            throw new IllegalArgumentException("Hãy xác minh lại email hiện tại để nhận mã mới.");
+        }
+        actionOtp.require(user, OtpPurpose.VERIFY_NEW_EMAIL, request.otpCode(), target);
+        otpVerificationRepository.deleteByEmailAndPurpose(email, OtpPurpose.RESET_PASSWORD);
+        otpVerificationRepository.deleteByEmailAndPurpose(target, OtpPurpose.RESET_PASSWORD);
+        refreshTokenService.deleteByUserId(user.getId());
+        user.setEmail(target);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = OtpPrompt.class)
     public void changePassword(String email, ChangePasswordRequest request) {
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findLockedByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
@@ -439,6 +489,8 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("Mật khẩu mới không được trùng với mật khẩu cũ.");
         }
 
+        actionOtp.require(user, OtpPurpose.CHANGE_PASSWORD, request.getOtpCode(), request.getNewPassword());
+        otpVerificationRepository.deleteByEmailAndPurpose(email, OtpPurpose.RESET_PASSWORD);
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
 
@@ -680,10 +732,13 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = OtpPrompt.class)
     public User updateBank(String email, BankInfoRequest request) {
         User user = userRepository.findLockedByEmail(email).orElseThrow();
         if (user.getStatus() != UserStatus.ACTIVE) throw new CustomException("Tài khoản không hoạt động.", 403);
+        if (user.getRole() != UserRole.LANDLORD) throw new CustomException("Chỉ dành cho chủ trọ.", 403);
+        actionOtp.require(user, OtpPurpose.CHANGE_BANK, request.getOtpCode(),
+                request.getBankName(), request.getBankAccountNumber(), request.getBankAccountName());
         identities.updateBank(user, request.getBankName(), request.getBankAccountNumber(), request.getBankAccountName());
         return userRepository.save(user);
     }

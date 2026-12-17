@@ -15,6 +15,7 @@ public interface UserService {
     User getProfile(String email);
     User updateProfile(String email, ProfileUpdateRequest request);
     User updateAvatar(String email, org.springframework.web.multipart.MultipartFile avatar);
+    void changeEmail(String email, ChangeEmailRequest request);
     void changePassword(String email, ChangePasswordRequest request);
     User upgradeRoleToLandlord(String email);
     User downgradeRoleToTenant(String email);

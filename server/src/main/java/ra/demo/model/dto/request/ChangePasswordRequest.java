@@ -13,5 +13,5 @@ public class ChangePasswordRequest {
     @NotBlank(message = "Mật khẩu mới không được để trống")
     @Size(min = 8, message = "Mật khẩu mới phải tối thiểu 8 ký tự")
     private String newPassword;
+    private String otpCode;
 }
-

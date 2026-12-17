@@ -4,11 +4,12 @@ import { useAuth } from '../../store/AuthContext';
 import { Save, Key, User as UserIcon, Image as ImageIcon, BadgeCheck, Clock, AlertTriangle, UploadCloud, Mail, CheckCircle, Lock, Landmark } from 'lucide-react';
 import api, { BACKEND_ORIGIN } from '../../apis/axiosClient';
 import Swal from 'sweetalert2';
+import { verifiedRequest, VerificationCancelled } from '../../components/actionOtp';
 import './AdminSettings.css';
 import { CompanyContactForm } from './CompanyContactForm';
 
 export const Profile: React.FC = () => {
-  const { user, updateProfile, upgradeRole, downgradeRole, showToast, setUser } = useAuth();
+  const { user, performLogout, updateProfile, upgradeRole, downgradeRole, showToast, setUser } = useAuth();
   const navigate = useNavigate();
 
   const isAdmin = user?.role === 'ADMIN';
@@ -116,6 +117,41 @@ export const Profile: React.FC = () => {
     }
   };
 
+  const [emailBusy, setEmailBusy] = useState(false);
+
+  const handleEmailChange = async () => {
+    const address = await Swal.fire<string>({
+      title: 'Đổi email đăng nhập',
+      text: 'Bạn cần xác minh email hiện tại và email mới.',
+      input: 'email', inputLabel: 'Email mới', showCancelButton: true,
+      confirmButtonText: 'Tiếp tục', cancelButtonText: 'Hủy',
+      inputValidator: value => !value.trim() || value.trim().toLowerCase() === user?.email?.toLowerCase()
+        ? 'Nhập email khác với email hiện tại.' : undefined,
+    });
+    if (!address.isConfirmed) return;
+    const proof = await Swal.fire<string>({
+      title: 'Xác nhận đổi email',
+      text: 'Email mới: ' + address.value,
+      input: 'password', inputLabel: 'Mật khẩu hiện tại', showCancelButton: true,
+      confirmButtonText: 'Gửi mã', cancelButtonText: 'Hủy',
+      inputValidator: value => !value ? 'Nhập mật khẩu hiện tại.' : undefined,
+    });
+    if (!proof.isConfirmed) return;
+    setEmailBusy(true);
+    try {
+      await verifiedRequest('put', '/users/change-email', {
+        email: address.value?.trim(), currentPassword: proof.value,
+      }, 'Xác minh email hiện tại');
+      showToast('Đã đổi email. Vui lòng đăng nhập lại.', 'success');
+      performLogout();
+      navigate('/login', { replace: true });
+    } catch (err: any) {
+      if (!(err instanceof VerificationCancelled)) showToast(err.response?.data?.message || 'Không thể đổi email.', 'error');
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
   // Handlers for Bank Info
   const handleBankSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,9 +162,14 @@ export const Profile: React.FC = () => {
 
     setBankLoading(true);
     try {
-      await updateProfile(fullName, phoneNumber, user?.avatar || null, dob, hktt, idCardNumber, idCardDate, idCardPlace, bankName, bankAccountNumber, bankAccountName);
-    } catch (err) {
-      // Handled in Context
+      const res = await verifiedRequest('put', '/users/profile/bank', {
+        bankName, bankAccountNumber, bankAccountName,
+      }, 'Xác nhận tài khoản nhận tiền');
+      setUser(res.data);
+      localStorage.setItem('user', JSON.stringify(res.data));
+      showToast('Đã lưu tài khoản ngân hàng.', 'success');
+    } catch (err: any) {
+      if (!(err instanceof VerificationCancelled)) showToast(err.response?.data?.message || 'Không thể cập nhật ngân hàng.', 'error');
     } finally {
       setBankLoading(false);
     }
@@ -191,16 +232,15 @@ export const Profile: React.FC = () => {
 
     setPwdLoading(true);
     try {
-      await api.put('/users/change-password', {
-        currentPassword,
-        newPassword
-      });
-      showToast('Đổi mật khẩu thành công! Hãy dùng mật khẩu mới cho lần đăng nhập sau.', 'success');
+      await verifiedRequest('put', '/users/change-password', { currentPassword, newPassword }, 'Xác nhận đổi mật khẩu');
+      showToast('Đã đổi mật khẩu. Vui lòng đăng nhập lại.', 'success');
+      performLogout();
+      navigate('/login', { replace: true });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Đổi mật khẩu thất bại', 'error');
+      if (!(err instanceof VerificationCancelled)) showToast(err.response?.data?.message || 'Đổi mật khẩu thất bại', 'error');
     } finally {
       setPwdLoading(false);
     }
@@ -533,7 +573,12 @@ export const Profile: React.FC = () => {
 
               <form onSubmit={handleInfoSubmit}>
                 <div className="form-group">
-                  <label>Địa chỉ Email (Cố định)</label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <label>Email đăng nhập</label>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={handleEmailChange} disabled={emailBusy}>
+                      Đổi email
+                    </button>
+                  </div>
                   <input
                     type="email"
                     className="input-control"

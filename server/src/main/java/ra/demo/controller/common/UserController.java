@@ -72,11 +72,25 @@ public class UserController {
         }
     }
 
+    @PutMapping("/change-email")
+    public ResponseEntity<?> changeEmail(Principal principal, @Valid @RequestBody ra.demo.model.dto.request.ChangeEmailRequest request) {
+        try {
+            userService.changeEmail(principal.getName(), request);
+            return ResponseEntity.ok(new ApiResponse(true, "Đổi email thành công. Vui lòng đăng nhập lại."));
+        } catch (ra.demo.service.common.OtpPrompt prompt) {
+            return prompt.response();
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, ex.getMessage()));
+        }
+    }
+
     @PutMapping("/change-password")
     public ResponseEntity<?> changePassword(Principal principal, @Valid @RequestBody ChangePasswordRequest request) {
         try {
             userService.changePassword(principal.getName(), request);
             return ResponseEntity.ok(new ApiResponse(true, "Đổi mật khẩu thành công. Vui lòng đăng nhập lại."));
+        } catch (ra.demo.service.common.OtpPrompt prompt) {
+            return prompt.response();
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
         }
@@ -85,7 +99,13 @@ public class UserController {
     @PutMapping("/profile/bank")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('LANDLORD')")
     public ResponseEntity<?> updateBankInfo(Principal principal, @Valid @RequestBody ra.demo.model.dto.request.BankInfoRequest request) {
-        return ResponseEntity.ok(userService.updateBank(principal.getName(), request));
+        try {
+            return ResponseEntity.ok(userService.updateBank(principal.getName(), request));
+        } catch (ra.demo.service.common.OtpPrompt prompt) {
+            return prompt.response();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
+        }
     }
 
     @PostMapping("/ekyc/submit")

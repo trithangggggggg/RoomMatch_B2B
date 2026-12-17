@@ -26,4 +26,5 @@ public class BankInfoRequest {
     @NotBlank(message = "Tên chủ tài khoản không được để trống")
     @Size(max = 100, message = "Tên chủ tài khoản tối đa 100 ký tự")
     private String bankAccountName;
+    private String otpCode;
 }

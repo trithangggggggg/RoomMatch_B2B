@@ -23,6 +23,12 @@ public class JwtTokenProvider {
 
     private Key key;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private ra.demo.repository.UserRepository users;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private AccountMac accountMac;
+
     @PostConstruct
     public void init() {
         this.key = Keys.hmacShaKeyFor(jwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -32,8 +38,12 @@ public class JwtTokenProvider {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpiration);
 
-        return Jwts.builder()
-                .setSubject(email)
+        var builder = Jwts.builder();
+        if (users != null) {
+            var account = users.findByEmail(email).orElseThrow();
+            builder.claim("account", accountMac.stamp(account));
+        }
+        return builder.setSubject(email)
                 .setIssuedAt(new Date())
                 .setExpiration(expiryDate)
                 .signWith(key, SignatureAlgorithm.HS256)
@@ -52,6 +62,13 @@ public class JwtTokenProvider {
                 .parseClaimsJws(token)
                 .getBody();
 
+        // An address can belong to a different account after an email change.
+        if (users != null) {
+            var account = users.findByEmail(claims.getSubject()).orElseThrow(() -> new JwtException("Account changed"));
+            if (!accountMac.matches(accountMac.stamp(account), claims.get("account", String.class))) {
+                throw new JwtException("Credentials changed");
+            }
+        }
         return claims.getSubject();
     }
 

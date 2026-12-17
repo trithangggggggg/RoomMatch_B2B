@@ -11,5 +11,9 @@ public class LoginRequest {
 
     @NotBlank(message = "Mật khẩu không được để trống")
     private String password;
+    private String otpCode;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String deviceCookie;
 }
 

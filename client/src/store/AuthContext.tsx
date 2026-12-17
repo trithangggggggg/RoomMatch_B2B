@@ -1,3 +1,4 @@
+import { verifiedRequest, VerificationCancelled } from '../components/actionOtp';
 import { queryClient } from '../apis/queryClient';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../apis/axiosClient';
@@ -24,6 +25,7 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: String, allowedRoles?: string[]) => Promise<void>;
   logout: () => void;
+  performLogout: () => void;
   registerUser: (formData: any) => Promise<void>;
   verifyRegisterOtp: (email: string, otpCode: string) => Promise<void>;
   updateProfile: (
@@ -157,7 +159,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (email: string, password: String, allowedRoles?: string[]) => {
     try {
-      const res = await api.post('/auth/login', { email: email.trim(), password });
+      const res = await verifiedRequest('post', '/auth/login', { email: email.trim(), password }, 'Xác minh đăng nhập');
       const { token, refreshToken: _refreshToken, ...userData } = res.data;
       
       if (allowedRoles && !allowedRoles.includes(userData.role)) {
@@ -174,6 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       fetchNotifications();
       showToast('Đăng nhập thành công', 'success');
     } catch (err: any) {
+      if (err instanceof VerificationCancelled) throw err;
       const errMsg = err.response?.data?.message || err.message || 'Đăng nhập thất bại';
       showToast(errMsg, 'error');
       throw new Error(errMsg);
@@ -282,7 +285,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <AuthContext.Provider value={{ 
-      user, loading, login, logout, registerUser, verifyRegisterOtp, updateProfile, upgradeRole, downgradeRole, showToast, toast, setUser,
+      user, loading, login, logout, performLogout, registerUser, verifyRegisterOtp, updateProfile, upgradeRole, downgradeRole, showToast, toast, setUser,
       notifications, unreadCount, fetchNotifications, markAsRead, markAllAsRead
     }}>
       {children}

@@ -52,7 +52,12 @@ public class AuthController {
             }
             session.removeAttribute("oauthGrant");
         }
-        refreshCookie(request, response, refreshTokens.createRefreshToken(grant.userId()).getToken());
+        var refresh = refreshTokens.createRefreshToken(grant.userId());
+        if (refresh.getUser() != null && !grant.email().equals(refresh.getUser().getEmail())) {
+            refreshTokens.deleteByToken(refresh.getToken());
+            return ResponseEntity.status(401).build();
+        }
+        refreshCookie(request, response, refresh.getToken());
         return ResponseEntity.ok(Map.of("accessToken", jwt.generateToken(grant.email())));
     }
 
@@ -79,12 +84,25 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<?> authenticateUser(@Valid @RequestBody LoginRequest loginRequest, HttpServletRequest request, HttpServletResponse response) {
         try {
+            var cookies = request.getCookies();
+            if (cookies != null) {
+                for (var cookie : cookies) {
+                    if ("trozi_device".equals(cookie.getName())) loginRequest.setDeviceCookie(cookie.getValue());
+                }
+            }
             JwtResponse jwtResponse = userService.login(loginRequest);
+            if (loginRequest.getDeviceCookie() != null) {
+                response.addHeader("Set-Cookie", ResponseCookie.from("trozi_device", loginRequest.getDeviceCookie())
+                        .httpOnly(true).secure(request.isSecure() || frontendRedirect.startsWith("https://"))
+                        .sameSite("Lax").path("/api/auth/login").maxAge(30L * 86400).build().toString());
+            }
             if ("XMLHttpRequest".equals(request.getHeader("X-Requested-With"))) {
                 refreshCookie(request, response, jwtResponse.getRefreshToken());
                 jwtResponse.setRefreshToken(null);
             }
             return ResponseEntity.ok(jwtResponse);
+        } catch (ra.demo.service.common.OtpPrompt prompt) {
+            return prompt.response();
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
         }
