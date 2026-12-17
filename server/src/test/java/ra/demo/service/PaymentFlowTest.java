@@ -32,6 +32,7 @@ class PaymentFlowTest {
     @Mock AuditLogService audit;
     @Mock ReputationService reputation;
     @Mock IdentityService identities;
+    @Mock CommonRentalRequestService requestMapper;
     @InjectMocks AdminRentalRequestServiceImpl deposits;
     @InjectMocks LandlordInvoiceServiceImpl landlord;
     @InjectMocks SettlementService settlement;
@@ -80,10 +81,40 @@ class PaymentFlowTest {
         assertEquals(InvoiceStatus.PENDING_CONFIRM,inv.getStatus());
     }
 
+    @Test void viewingDepositRequiresExactAmountAndCreditsOnlyOnce() {
+        var hook = new SepayWebhookController(settlement, deposits);
+        ReflectionTestUtils.setField(hook, "key", "test");
+        ReflectionTestUtils.setField(hook, "account", "001234");
+        var room = Room.builder().id(9L).roomName("Room").landlord(new User()).status(RoomStatus.DISPLAYING).build();
+        var tenant = User.builder().fullName("Tenant").build();
+        var request = RentalRequest.builder().id(1L).tenant(tenant).room(room)
+                .status(RequestStatus.DEPOSIT_SUBMITTED).depositAmount(50000d).build();
+        when(requests.findLockedById(1L)).thenReturn(Optional.of(request));
+        when(rooms.findForMediaUpdate(9L)).thenReturn(Optional.of(room));
+        when(requests.save(request)).thenReturn(request);
+        for (double amount : new double[] {49999, 50001}) {
+            hook.receive("Apikey test", new SepayWebhookController.Transfer("in", "LH1", amount, "001234"));
+            assertEquals(RequestStatus.DEPOSIT_SUBMITTED, request.getStatus());
+        }
+        var transfer = new SepayWebhookController.Transfer("in", "LH1", 50000d, "001234");
+        hook.receive("Apikey test", transfer);
+        hook.receive("Apikey test", transfer);
+        verify(requests, times(1)).save(request);
+        assertEquals(RequestStatus.DEPOSIT_CONFIRMED, request.getStatus());
+        assertEquals(RoomStatus.TEMPORARILY_HIDDEN, room.getStatus());
+    }
+
     @Test void webhookAndPayout() {
         var hook = new SepayWebhookController(settlement,deposits);
+        ReflectionTestUtils.setField(hook,"key","");
+        var transfer = new SepayWebhookController.Transfer("in","RMHD4",100d,"001234");
+        assertEquals(401,hook.receive("Apikey ",transfer).getStatusCode().value());
         ReflectionTestUtils.setField(hook,"key","test");
-        var transfer = new SepayWebhookController.Transfer("in","RMHD4",100d,null);
+        ReflectionTestUtils.setField(hook,"account","001234");
+        for (String target : new String[]{null, "000000"}) {
+            hook.receive("Apikey test",new SepayWebhookController.Transfer("in","RMHD4",100d,target));
+        }
+        verifyNoInteractions(invoices);
         assertEquals(401,hook.receive("Apikey wrong",transfer).getStatusCode().value());
         var room = Room.builder().id(9L).build();
         var tenant = User.builder().id(5L).build();
@@ -96,6 +127,7 @@ class PaymentFlowTest {
         when(requests.findLockedById(1L)).thenReturn(Optional.of(req));
         when(contracts.findLockedById(10L)).thenReturn(Optional.of(contract));
         settlement.confirm("SEPAY",4L,99d);
+        settlement.confirm("SEPAY",4L,101d);
         assertEquals(InvoiceStatus.UNPAID,inv.getStatus());
         assertThrows(CustomException.class,()->settlement.disburse("admin",4L));
         hook.receive("Apikey test",transfer);

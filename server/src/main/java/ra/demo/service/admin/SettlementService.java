@@ -76,7 +76,7 @@ public class SettlementService {
     public void confirm(String actor, Long id, Double transferred) {
         Invoice invoice = platform(id);
         if (invoice.getStatus() == InvoiceStatus.PAID) return;
-        if (transferred != null && (!Double.isFinite(transferred) || transferred < invoice.getTotalAmount())) return;
+        if (transferred != null && (!Double.isFinite(transferred) || !transferred.equals(invoice.getTotalAmount()))) return;
         if (invoice.getPayoutStatus() != PENDING || invoice.getStatus() == InvoiceStatus.CANCELLED
                 || invoice.getContract().getStatus() != ContractStatus.ACTIVE)
             throw new CustomException("Hợp đồng hoặc hóa đơn không còn hiệu lực", 409);

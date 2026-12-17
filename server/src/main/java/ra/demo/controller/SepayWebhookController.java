@@ -32,7 +32,7 @@ public class SepayWebhookController {
         String resolvedAccount = platformBankService != null ? platformBankService.getBankInfo().accountNumber() : account;
         if (transfer == null || !"in".equals(transfer.transferType()) || transfer.content() == null
                 || transfer.transferAmount() == null || !Double.isFinite(transfer.transferAmount()) || transfer.transferAmount() <= 0
-                || (transfer.accountNumber() != null && resolvedAccount != null && !resolvedAccount.isBlank() && !resolvedAccount.equals(transfer.accountNumber()))) return ok;
+                || resolvedAccount == null || resolvedAccount.isBlank() || !resolvedAccount.equals(transfer.accountNumber())) return ok;
         Matcher match = CODE.matcher(transfer.content());
         if (!match.find()) return ok;
         String kind = match.group(1);

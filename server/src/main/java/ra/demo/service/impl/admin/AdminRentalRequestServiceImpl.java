@@ -124,7 +124,7 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
 
         double expected = request.getDepositAmount() == null ? fallback : request.getDepositAmount();
-        if (amount != null && (amount < expected || request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED)) return null;
+        if (amount != null && (!Double.isFinite(amount) || amount != expected || request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED)) return null;
         if (request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED) {
             throw new RuntimeException("Yêu cầu này chưa được khai báo đặt cọc");
         }
