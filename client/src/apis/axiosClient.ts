@@ -61,6 +61,11 @@ api.interceptors.response.use(
       !originalRequest._retry &&
       !originalRequest.url?.includes('/auth/')
     ) {
+      const sessionToken = localStorage.getItem('accessToken');
+      if (!sessionToken || originalRequest.headers?.Authorization !== `Bearer ${sessionToken}`) {
+        return Promise.reject(error);
+      }
+      originalRequest._retry = true;
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({
@@ -75,34 +80,37 @@ api.interceptors.response.use(
         });
       }
 
-      originalRequest._retry = true;
-
-      if (localStorage.getItem('accessToken')) {
-        isRefreshing = true;
-        try {
-          const res = await api.post('/auth/refresh', {});
-          const accessToken = res.data?.accessToken || res.data?.token;
-          if (res.status === 200 && accessToken) {
-            localStorage.setItem('accessToken', accessToken);
-            localStorage.removeItem('refreshToken');
-            processQueue(null, accessToken);
-            if (originalRequest.headers) {
-              originalRequest.headers['Authorization'] = `Bearer ${accessToken}`;
-            }
-            return api(originalRequest);
+      isRefreshing = true;
+      try {
+        const res = await api.post('/auth/refresh', {}, { timeout: 15000 });
+        if (localStorage.getItem('accessToken') !== sessionToken) {
+          throw new Error('Session changed during refresh');
+        }
+        const accessToken = res.data?.accessToken || res.data?.token;
+        if (res.status === 200 && accessToken) {
+          localStorage.setItem('accessToken', accessToken);
+          localStorage.removeItem('refreshToken');
+          processQueue(null, accessToken);
+          if (originalRequest.headers) {
+            originalRequest.headers['Authorization'] = `Bearer ${accessToken}`;
           }
-          throw new Error('Invalid refresh response');
-        } catch (refreshError) {
-          processQueue(refreshError, null);
+          return api(originalRequest);
+        }
+        throw new Error('Invalid refresh response');
+      } catch (refreshError) {
+        processQueue(refreshError, null);
+        // Network errors, throttling and server outages are not evidence of expiry.
+        if (axios.isAxiosError(refreshError) && refreshError.response?.status === 401 &&
+            localStorage.getItem('accessToken') === sessionToken) {
           queryClient.clear();
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
           localStorage.removeItem('user');
-          window.location.href = '/login?expired=true';
-          return Promise.reject(refreshError);
-        } finally {
-          isRefreshing = false;
+          window.location.replace('/login?expired=true');
         }
+        return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
       }
     }
 

@@ -52,7 +52,7 @@ interface ChatContextType {
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
 export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, showToast } = useAuth();
+  const { user, showToast, fetchNotifications } = useAuth();
   const [stompClient, setStompClient] = useState<Client | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
@@ -65,10 +65,19 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     activeConversationRef.current = activeConversation;
   }, [activeConversation]);
 
+  const conversationRequest = React.useRef(0);
+  const messageRequest = React.useRef(0);
+  const invalidatePendingChatRequests = useCallback(() => {
+    conversationRequest.current++;
+    messageRequest.current++;
+  }, []);
+
   const fetchConversations = useCallback(async () => {
+    const request = ++conversationRequest.current;
     if (!user) return;
     try {
       const res = await api.get('/chat/conversations?t=' + new Date().getTime());
+      if (request !== conversationRequest.current) return;
       setConversations(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.error(err);
@@ -76,11 +85,14 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user]);
 
   const fetchMessages = useCallback(async (conversationId: number) => {
+    const request = ++messageRequest.current;
     try {
       const res = await api.get(`/chat/conversations/${conversationId}/messages?t=` + new Date().getTime());
+      if (request !== messageRequest.current) return;
       setMessages(Array.isArray(res.data) ? res.data : []);
       // Mark as read
       await api.put(`/chat/conversations/${conversationId}/read`);
+      if (request !== messageRequest.current) return;
       setConversations(prev => prev.map(c => c.id === conversationId ? { ...c, unreadCount: 0 } : c));
     } catch (err: any) {
       console.error(err);
@@ -93,10 +105,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (!user) {
-      if (stompClient) {
-        stompClient.deactivate();
-        setStompClient(null);
-      }
+      setStompClient(null);
       setConversations([]);
       setActiveConversation(null);
       setMessages([]);
@@ -104,6 +113,8 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
+    let connectedBefore = false;
+    let disposed = false;
     const client = new Client({
       webSocketFactory: () => new SockJS(`${API_URL.replace('/api', '')}/ws`),
       beforeConnect: () => {
@@ -113,8 +124,9 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
       debug: () => {},
       reconnectDelay: 5000,
       onConnect: () => {
-        console.log('Connected to WebSocket STOMP');
+        if (disposed) return;
         client.subscribe('/user/queue/messages', (msg) => {
+          if (disposed) return;
           const newMsg: ChatMessage = JSON.parse(msg.body);
           
           // Add to current messages if it belongs to active conversation
@@ -134,6 +146,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Subscribe to real-time user notifications
         client.subscribe('/user/queue/notifications', (msg) => {
+          if (disposed) return;
           try {
             const notif = JSON.parse(msg.body);
             if (notif.link === '/tenant/requests' || notif.link === '/landlord/requests') {
@@ -145,6 +158,13 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
             console.error('Failed to parse real-time notification', e);
           }
         });
+        if (connectedBefore) {
+          void fetchNotifications();
+          void fetchConversations();
+          const active = activeConversationRef.current;
+          if (active) void fetchMessages(active.id);
+        }
+        connectedBefore = true;
       },
       onStompError: (frame) => {
         console.error('Broker reported error: ' + frame.headers['message']);
@@ -158,9 +178,11 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     fetchConversations();
 
     return () => {
-      client.deactivate();
+      disposed = true;
+      invalidatePendingChatRequests();
+      void client.deactivate();
     };
-  }, [user]);
+  }, [user, fetchMessages, fetchConversations, fetchNotifications, invalidatePendingChatRequests]);
 
   const openChat = (conversationId?: number) => {
     setIsChatOpen(true);
@@ -221,7 +243,9 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const savedMsg = res.data;
       
       // Replace optimistic message with actual message from server
-      setMessages(prev => prev.map(m => m.id === optimisticId ? savedMsg : m));
+      setMessages(prev => prev.some(m => m.id === savedMsg.id)
+        ? prev.filter(m => m.id !== optimisticId)
+        : prev.map(m => m.id === optimisticId ? savedMsg : m));
     } catch (err: any) {
       console.error('REST send failed:', err);
       const errMsg = err.response?.data || err.message;
@@ -247,6 +271,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       const conv: Conversation = res.data;
       
+      invalidatePendingChatRequests();
       // Fetch fresh conversations directly to avoid stale state
       const convRes = await api.get('/chat/conversations?t=' + new Date().getTime());
       const freshConversations = Array.isArray(convRes.data) ? convRes.data : [];

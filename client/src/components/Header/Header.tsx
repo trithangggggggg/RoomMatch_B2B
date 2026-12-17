@@ -44,7 +44,7 @@ export const Header: React.FC = () => {
     if (!user) return;
     const interval = setInterval(fetchNotifications, 30000); // 30s
     return () => clearInterval(interval);
-  }, [user]);
+  }, [user, fetchNotifications]);
 
   // Đóng menu khi click ra ngoài
   useEffect(() => {

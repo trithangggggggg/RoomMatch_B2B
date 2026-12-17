@@ -23,7 +23,7 @@ export const AdminLogin: React.FC = () => {
     try {
       await login(email, password, ['ADMIN']);
       navigate('/admin/dashboard');
-    } catch (err) {
+    } catch {
       // Xử lý trong Context
     } finally {
       setLoading(false);

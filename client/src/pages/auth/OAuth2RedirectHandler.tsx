@@ -38,7 +38,7 @@ export const OAuth2RedirectHandler: React.FC = () => {
           } else {
             navigate('/', { replace: true });
           }
-        } catch (err) {
+        } catch {
           showToast('Không thể tải thông tin tài khoản', 'error');
           localStorage.removeItem('accessToken');
           navigate('/login', { replace: true });

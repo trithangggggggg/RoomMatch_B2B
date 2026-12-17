@@ -23,7 +23,7 @@ interface Toast {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: String, allowedRoles?: string[]) => Promise<void>;
+  login: (email: string, password: string, allowedRoles?: string[]) => Promise<void>;
   logout: () => void;
   performLogout: () => void;
   registerUser: (formData: any) => Promise<void>;
@@ -66,31 +66,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   
   const [favico] = useState(() => new Favico({ animation: 'popFade' }));
 
-  useEffect(() => {
-    const checkLoggedUser = async () => {
-      const token = localStorage.getItem('accessToken');
-      const savedUser = localStorage.getItem('user');
-      
-      if (token && savedUser) {
-        try {
-          setUser(JSON.parse(savedUser));
-          // Làm mới thông tin profile ngầm
-          const res = await api.get('/users/profile');
-          if (res.status === 200 && res.data && typeof res.data === 'object' && res.data.id) {
-            setUser(res.data);
-            localStorage.setItem('user', JSON.stringify(res.data));
-            fetchNotifications();
-          } else {
-            performLogout();
-          }
-        } catch (err) {
-          performLogout();
-        }
-      }
-      setLoading(false);
-    };
-    checkLoggedUser();
-  }, []);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   const showToast = useCallback((message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => {
     setToast({ message, type });
@@ -118,11 +95,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     window.addEventListener('roommatch:notification', handleRealtimeNotification);
     return () => window.removeEventListener('roommatch:notification', handleRealtimeNotification);
-  }, [showToast]);
+  }, [showToast, favico]);
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
+    const session = localStorage.getItem('user');
     try {
       const res = await api.get('/notifications');
+      if (!session || localStorage.getItem('user') !== session) return;
       setNotifications(res.data);
       const unread = res.data.filter((n: Notification) => !n.isRead).length;
       setUnreadCount(unread);
@@ -130,7 +109,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err) {
       console.error('Lỗi khi tải thông báo', err);
     }
-  };
+  }, [favico]);
+
+  useEffect(() => {
+    if (!localStorage.getItem('accessToken')) {
+      setLoading(false);
+      return;
+    }
+    // Do not render cached account details until the server verifies the current session.
+    const controller = new AbortController();
+    const { signal } = controller;
+    api.get('/users/profile', { signal, timeout: 15000 })
+      .then(({ data }) => {
+        if (signal.aborted || !localStorage.getItem('accessToken')) return;
+        if (!data?.id || !data.role) throw new Error('Invalid profile');
+        localStorage.setItem('user', JSON.stringify(data));
+        setUser(data);
+        setLoading(false);
+        void fetchNotifications();
+      })
+      .catch(() => {
+        if (!signal.aborted && localStorage.getItem('accessToken')) setSessionUnavailable(true);
+      });
+    return () => controller.abort();
+  }, [retry, fetchNotifications]);
 
   const markAsRead = async (id: number) => {
     try {
@@ -157,7 +159,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const login = async (email: string, password: String, allowedRoles?: string[]) => {
+  const login = async (email: string, password: string, allowedRoles?: string[]) => {
     try {
       const res = await verifiedRequest('post', '/auth/login', { email: email.trim(), password }, 'Xác minh đăng nhập');
       const { token, refreshToken: _refreshToken, ...userData } = res.data;
@@ -288,7 +290,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       user, loading, login, logout, performLogout, registerUser, verifyRegisterOtp, updateProfile, upgradeRole, downgradeRole, showToast, toast, setUser,
       notifications, unreadCount, fetchNotifications, markAsRead, markAllAsRead
     }}>
-      {children}
+      {sessionUnavailable ? (
+        <main role="alert" style={{ textAlign: 'center', padding: '3rem 1rem' }}>
+          <h2>Chưa thể tải thông tin tài khoản</h2>
+          <p>Kiểm tra kết nối rồi thử lại. Phiên đăng nhập của bạn vẫn được giữ trên thiết bị này.</p>
+          <button className="btn btn-primary" onClick={() => {
+            setSessionUnavailable(false);
+            setRetry(value => value + 1);
+          }}>Thử lại</button>
+          <button className="btn btn-outline" onClick={() => {
+            performLogout();
+            setSessionUnavailable(false);
+            setLoading(false);
+          }}>Đăng xuất</button>
+        </main>
+      ) : children}
       {toast && (
         <div className="toast-container">
           <div className={`toast ${toast.type}`}>
