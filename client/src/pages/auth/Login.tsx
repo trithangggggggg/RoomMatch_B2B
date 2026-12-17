@@ -1,139 +1,77 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BACKEND_ORIGIN } from '../../apis/axiosClient';
+import { LockKeyhole, Mail, Shield } from 'lucide-react';
 import { useAuth } from '../../store/AuthContext';
-import { Mail, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react';
+import { AccountField, AuthLayout, SocialLogin, SubmitButton } from './AuthLayout';
+import { focusFirstError, loginIdError } from './authValidation';
 
-export const Login: React.FC = () => {
+export function Login() {
   const { login, showToast } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const [submitted, setSubmitted] = useState(false);
+  const errors = {
+    email: loginIdError(email),
+    password: password.trim() ? '' : 'Nhập mật khẩu.',
+  };
+
+  const notifyExpired = useEffectEvent(() => {
+    showToast('Phiên làm việc hết hạn. Vui lòng đăng nhập lại.', 'warning');
+  });
+
   useEffect(() => {
-    if (searchParams.get('expired') === 'true') {
-      showToast('Phiên làm việc hết hạn. Vui lòng đăng nhập lại.', 'warning');
-    }
+    if (searchParams.get('expired') === 'true') notifyExpired();
   }, [searchParams]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) {
-      showToast('Vui lòng điền đầy đủ thông tin', 'warning');
-      return;
-    }
-
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitted(true);
+    if (focusFirstError(event.currentTarget, errors)) return;
     setLoading(true);
     try {
       await login(email, password, ['TENANT', 'LANDLORD']);
       navigate('/');
-    } catch (err) {
-      // Xử lý trong AuthContext
+    } catch {
+      // AuthContext displays the login error.
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <div className="auth-page" style={{ background: 'radial-gradient(circle at bottom, var(--primary-glow) 0%, transparent 60%)' }}>
-      <div className="auth-card auth-card-wide" style={{ maxWidth: '750px', padding: '2.5rem', textAlign: 'left' }}>
-        <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.25rem', textDecoration: 'none', transition: 'color 0.2s' }} className="hover-text-primary">
-          <ArrowLeft size={14} /> Quay lại trang chủ
-        </Link>
-        <div className="auth-card-head">
-          <div>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '0.25rem' }}>Chào Mừng Trở Lại</h2>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Đăng nhập vào tài khoản Trozi</p>
-          </div>
-          <img src="/trozi-logo-bg.jpg" alt="Trozi" className="trozi-brand-logo-bg" />
-        </div>
-
-        <div className="auth-split-grid">
-          {/* Cột trái: Form nhập liệu */}
-          <div className="auth-split-col">
-            <form onSubmit={handleSubmit}>
-              <div className="form-group" style={{ marginBottom: '0.75rem' }}>
-                <div className="input-with-icon">
-                  <Mail size={16} className="input-icon" style={{ left: '0.6rem' }} />
-                  <input
-                    type="text"
-                    id="email"
-                    className="input-control"
-                    placeholder="Email hoặc Số điện thoại"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={loading}
-                    required
-                    style={{ fontSize: '0.85rem', padding: '0.5rem 0.65rem', paddingLeft: '2.2rem' }}
-                  />
-                </div>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '0.85rem' }}>
-                <div className="input-with-icon">
-                  <Lock size={16} className="input-icon" style={{ left: '0.6rem' }} />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    id="password"
-                    className="input-control"
-                    placeholder="Mật khẩu"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={loading}
-                    required
-                    style={{ fontSize: '0.85rem', padding: '0.5rem 0.65rem', paddingLeft: '2.2rem', paddingRight: '2.5rem' }}
-                  />
-                  <button
-                    type="button"
-                    className="input-action"
-                    onClick={() => setShowPassword(!showPassword)}
-                    tabIndex={-1}
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.35rem' }}>
-                  <Link to="/forgot-password" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Quên mật khẩu?</Link>
-                </div>
-              </div>
-
-              <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '0.5rem', fontSize: '0.85rem' }} disabled={loading}>
-                {loading ? 'Đang xử lý...' : 'Đăng nhập'}
-              </button>
-            </form>
-          </div>
-
-          {/* Đường kẻ phân cách */}
-          <div className="auth-split-divider"></div>
-
-          {/* Cột phải: OAuth & Links */}
-          <div className="auth-split-col">
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1rem', textAlign: 'center' }}>
-              Hoặc đăng nhập bằng
-            </p>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <a href={`${BACKEND_ORIGIN}/oauth2/authorization/google`} className="btn btn-outline" style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', textDecoration: 'none', color: 'var(--text-primary)', padding: '0.5rem', fontSize: '0.85rem' }}>
-                <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="Google" style={{ width: '16px', height: '16px' }} />
-                Google
-              </a>
-              <a href={`${BACKEND_ORIGIN}/oauth2/authorization/facebook`} className="btn btn-outline" style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', textDecoration: 'none', color: 'var(--text-primary)', backgroundColor: '#1877F2', borderColor: '#1877F2', padding: '0.5rem', fontSize: '0.85rem' }}>
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'white' }}><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
-                <span style={{ color: 'white' }}>Facebook</span>
-              </a>
-            </div>
-
-            <div style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', textAlign: 'center', fontSize: '0.8rem' }}>
-              <Link to="/register">Chưa có tài khoản? <strong>Đăng ký</strong></Link>
-              <Link to="/admin/login" style={{ color: 'var(--text-muted)' }}>Đăng nhập Quản trị viên</Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <AuthLayout
+      title="Chào mừng trở lại"
+      subtitle="Đăng nhập vào tài khoản Trozi"
+      footer={
+        <>
+          <span>Chưa có tài khoản? <Link to="/register">Đăng ký ngay</Link></span>
+          <Link to="/admin/login" className="account-secondary">
+            <Shield size={14} aria-hidden /> Đăng nhập Quản trị viên
+          </Link>
+        </>
+      }
+    >
+      <form noValidate onSubmit={handleSubmit}>
+        <AccountField
+          error={submitted ? errors.email : ''}
+          id="email" label="Email hoặc số điện thoại" icon={Mail}
+          placeholder="Nhập email hoặc số điện thoại" autoComplete="username" autoCapitalize="none"
+          value={email} onChange={e => setEmail(e.target.value)} disabled={loading}
+        />
+        <AccountField
+          error={submitted ? errors.password : ''}
+          id="password" label="Mật khẩu" icon={LockKeyhole} type="password"
+          action={<Link to="/forgot-password">Quên mật khẩu?</Link>}
+          placeholder="Nhập mật khẩu" autoComplete="current-password"
+          value={password} onChange={e => setPassword(e.target.value)} disabled={loading}
+        />
+        <SubmitButton loading={loading}>{loading ? 'Đang đăng nhập…' : 'Đăng nhập'}</SubmitButton>
+      </form>
+      <SocialLogin />
+    </AuthLayout>
   );
-};
+}

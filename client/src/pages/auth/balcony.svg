@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none">
+  <defs>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff3b3"/>
+      <stop offset="1" stop-color="#e0f599"/>
+    </linearGradient>
+    <pattern id="windows" width="15" height="19" patternUnits="userSpaceOnUse">
+      <path fill="#1e704f" d="M2 0h6v10H2z"/>
+    </pattern>
+    <pattern id="rails" width="24" height="50" patternUnits="userSpaceOnUse">
+      <path fill="#093d32" d="M4 0h3v50H4z"/>
+    </pattern>
+  </defs>
+  <circle cx="230" cy="86" r="67" fill="#ddffa6" opacity=".06"/>
+  <circle cx="230" cy="86" r="53" fill="#ddffa6" opacity=".1"/>
+  <circle cx="230" cy="86" r="42" fill="url(#sun)"/>
+  <g stroke="#e6ffc8" stroke-width="1.5" stroke-linecap="round">
+    <path d="M111 46q6-2 11 3 2-6 8-7m11-15q5-1 9 3 1-5 7-6m-12 33q4-1 7 2 1-4 5-5"/>
+  </g>
+  <path fill="#bee899" opacity=".7" d="M0 81q47-9 103 11t106 5q43-13 111-18v112H0z"/>
+  <path fill="#77bf87" d="M0 120h54V82h17V64h20v47h12V95h17v31h22V80h22v28h20V96h30v22h44V83h27V64h35v120H0z"/>
+  <path fill="#479b71" d="M0 130l49-51 51 51h25V99h25v22h12v-13l26-20 26 20v29h15v-31h20V81h33v22h38v75H0z"/>
+  <path fill="#247858" d="M0 68h34V55h35v106h33v-40h27v18h80V99l29-19 29 19v40h19V68h34v132H0z"/>
+  <path fill="#a6db95" d="M42 67h6v11h-6zm10 0h6v11h-6zm80 39h10v12h-10zm46 6h7v10h-7zm12 0h7v10h-7z"/>
+  <path fill="#56a472" d="M226 101h41v57h-41zm52-30h42v87h-42z"/>
+  <path fill="url(#windows)" d="M226 110h41v44h-41zm60-36h34v80h-34z"/>
+  <path fill="#ffeea3" d="M242 114h6v10h-6zm60-19h6v10h-6zm-15 19h6v10h-6z"/>
+  <path fill="#166447" d="M0 139q19-26 48-8 15-16 33 2 22-21 47 3 30-18 55 7 25-8 44 5 34-23 54-15 6-22 39-25v92H0z"/>
+  <path fill="#0e503c" d="M0 167q28-36 82-11 33-16 69 11 44-25 75-2 37-8 57-22 14-13 37-10v67H0z"/>
+  <path fill="url(#rails)" d="M0 159h320v41H0z"/>
+  <path fill="#093d32" d="M0 156h320v9H0z"/>
+  <path stroke="#bfe68e" stroke-width="2" d="M0 155h320"/>
+  <!-- A cat on the balcony -->
+  <path fill="#08382e" d="M166 156c-3-12 3-25 12-33-5-6-5-14-3-22l7 7q6-2 12 0l7-7c2 10 1 18-4 23 0 12 10 20 7 32z"/>
+  <path stroke="#08382e" stroke-width="6" stroke-linecap="round" d="M178 151c-28 1-24 6-24 21 0 12-12 16-16 9"/>
+  <path stroke="#e3ed95" stroke-width="2.5" stroke-linecap="round" d="M179 122q8 4 17 1"/>
+  <!-- Potted leaves -->
+  <path fill="#94ce72" d="M55 143Q37 94 12 103q8 24 43 40m3-3q-4-51-24-60-7 25 24 60m4-2q37-18 33-37-26 6-33 37"/>
+  <path fill="#badf79" d="M60 140q-8-30 16-56 7 30-16 56M55 141q-26-26-42-12 16 12 42 12m5 0q28-23 46-12-14 16-46 12"/>
+  <path fill="#e3eea2" d="M37 133h44l-5 22H42z"/>
+  <path fill="#a2ca77" d="M37 133h44v5H37z"/>
+  <path fill="#08382e" d="M320 104q-25-4-37-27-3 24 24 45-25-15-44-6 16 22 42 21-25 2-33 12 19 6 36-2l-8 53h20zM0 148q20 1 35 24l-26-7q27 11 38 35H0z"/>
+</svg>

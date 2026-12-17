@@ -1,49 +1,26 @@
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { User, Home, ArrowLeft } from 'lucide-react';
+import { ChevronRight, House, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AuthLayout } from './AuthLayout';
 
-export const Register: React.FC = () => {
-  const navigate = useNavigate();
-
+export function Register() {
   return (
-    <div className="auth-page">
-      <div className="auth-card" style={{ maxWidth: '580px' }}>
-        <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.5rem', textDecoration: 'none' }}>
-          <ArrowLeft size={14} /> Quay lại trang chủ
+    <AuthLayout
+      title="Tạo tài khoản"
+      subtitle="Bạn muốn dùng Trozi để làm gì?"
+      footer={<span>Đã có tài khoản? <Link to="/login">Đăng nhập</Link></span>}
+    >
+      <div className="account-roles">
+        <Link to="/register/tenant">
+          <Search size={22} aria-hidden />
+          <span><strong>Tìm phòng trọ</strong>Lưu phòng yêu thích và đặt lịch xem phòng.</span>
+          <ChevronRight size={19} aria-hidden />
         </Link>
-        <div className="auth-header">
-          <h2>Đăng Ký Tài Khoản</h2>
-          <p>Chào mừng bạn! Vui lòng chọn loại tài khoản để bắt đầu tham gia Trozi</p>
-        </div>
-
-        <div className="role-selection-grid">
-          {/* Tenant option */}
-          <div className="role-card" onClick={() => navigate('/register/tenant')}>
-            <div className="role-card-icon">
-              <User size={32} />
-            </div>
-            <h3>Người Tìm Thuê</h3>
-            <p>
-              Tìm kiếm phòng trọ nhanh chóng, lưu phòng yêu thích và gửi yêu cầu đặt lịch hẹn xem phòng trực tiếp.
-            </p>
-          </div>
-
-          {/* Landlord option */}
-          <div className="role-card" onClick={() => navigate('/register/landlord')}>
-            <div className="role-card-icon">
-              <Home size={32} />
-            </div>
-            <h3>Chủ Cho Thuê</h3>
-            <p>
-              Đăng tin cho thuê phòng trọ, quản lý danh sách phòng trống và tiếp nhận các lịch hẹn xem phòng từ khách thuê.
-            </p>
-          </div>
-        </div>
-
-        <div className="auth-footer" style={{ marginTop: '2rem' }}>
-          Đã có tài khoản? <Link to="/login"><strong>Đăng nhập ngay</strong></Link>
-        </div>
+        <Link to="/register/landlord">
+          <House size={22} aria-hidden />
+          <span><strong>Cho thuê phòng</strong>Đăng tin, quản lý phòng và lịch hẹn với người thuê.</span>
+          <ChevronRight size={19} aria-hidden />
+        </Link>
       </div>
-    </div>
+    </AuthLayout>
   );
-};
+}
