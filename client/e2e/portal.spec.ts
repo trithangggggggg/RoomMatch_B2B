@@ -37,6 +37,57 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+for (const [role, width, first] of [
+  ['TENANT', 320, 'Người thuê'], ['LANDLORD', 768, 'Chủ trọ'], ['ADMIN', 1366, 'Quản trị viên'],
+] as const) {
+  test(role + ' can search FAQ and read policy from profile', async ({ page }) => {
+    await session(page, role);
+    await page.setViewportSize({ width, height: 720 });
+    await page.route('**/api/public/homepage-config', route => route.fulfill({ json: {
+      faqs: { enabled: true, items: [{ question: 'Cẩm nang thử nghiệm', answer: 'Nội dung công khai' }] },
+      contact: { email: 'support@example.com' },
+    } }));
+    const path = '/' + role.toLowerCase() + '/profile';
+    await page.goto(path);
+    await page.getByRole('link', { name: 'Câu hỏi thường gặp' }).click();
+    await expect(page.locator('.hc-faq summary small').first()).toHaveText(first);
+    if (role !== 'ADMIN') {
+      await expect(page.locator('.chat-float-btn')).toBeHidden();
+      await page.locator('.hc-chat').click();
+      await expect(page.locator('.chat-window')).toBeVisible();
+      await page.reload();
+    }
+    const search = page.getByRole('textbox', { name: 'Tìm câu hỏi' });
+    await search.fill('cam nang thu nghiem');
+    await page.locator('.hc-faq summary').click();
+    await expect(page.getByText('Nội dung công khai')).toBeVisible();
+    await search.fill('zzz-test-none');
+    await page.getByRole('button', { name: 'Xóa bộ lọc' }).click();
+    await page.getByLabel('Chủ đề', { exact: true }).selectOption('bao-mat');
+    await search.fill('doi email');
+    await page.locator('.hc-faq summary').first().click();
+    await page.getByText('Xem chính sách liên quan').first().click();
+    await expect(page).toHaveURL(/help=policy&chapter=bao-mat/);
+    await page.reload();
+    await expect(page.locator('.hc-paper h2')).toContainText('OTP');
+    await page.getByText('Chương sau').click();
+    await expect(page.locator('.hc-paper h2')).toContainText('danh tính');
+    await page.getByText('Mục lục chính sách', { exact: true }).click();
+    await page.getByLabel('Tìm trong chính sách').fill('khau tru');
+    await expect(page.locator('.hc-toc a').first()).toBeVisible();
+    await page.getByText('Đọc toàn bộ').click();
+    await expect(page.locator('.hc-paper')).toHaveCount(15);
+    await page.locator('.hc-pager a').click();
+    await expect(page.locator('.hc-toc a')).toHaveCount(15);
+    await expect(page.locator('.hc-contact a[href="mailto:support@example.com"]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.locator('.hc-back').click();
+    await expect(page).toHaveURL('http://127.0.0.1:5196' + path);
+    await page.locator('.help-entry a').last().click();
+    await expect(page.locator('.hc-toc')).toBeVisible();
+  });
+}
+
 for (const failure of ['offline', '429', '503', 'refresh-503']) {
   test('preserves session and retries after ' + failure, async ({ page }) => {
     await session(page);

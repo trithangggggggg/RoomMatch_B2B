@@ -1,6 +1,7 @@
 import { OtpForm } from '../../components/OtpForm';
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BookOpen, CircleHelp } from 'lucide-react';
 import { useAuth } from '../../store/AuthContext';
 import { Save, Key, User as UserIcon, Image as ImageIcon, BadgeCheck, Clock, AlertTriangle, UploadCloud, Mail, CheckCircle, Lock, Landmark } from 'lucide-react';
 import api, { BACKEND_ORIGIN } from '../../apis/axiosClient';
@@ -8,10 +9,15 @@ import Swal from 'sweetalert2';
 import { verifiedRequest, VerificationCancelled } from '../../components/actionOtp';
 import './AdminSettings.css';
 import { CompanyContactForm } from './CompanyContactForm';
+import './help/HelpCenter.css';
+
+const HelpCenter = React.lazy(() => import('./help/HelpCenter'));
 
 export const Profile: React.FC = () => {
   const { user, performLogout, updateProfile, upgradeRole, downgradeRole, showToast, setUser } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const help = params.get('help');
 
   const isAdmin = user?.role === 'ADMIN';
   // Tabs state
@@ -351,11 +357,22 @@ export const Profile: React.FC = () => {
     }
   };
 
+  if (user && (help === 'faq' || help === 'policy')) {
+    return <React.Suspense fallback={<p role="status">Đang mở tài liệu…</p>}>
+      <HelpCenter mode={help} role={user.role}/>
+    </React.Suspense>;
+  }
+
   return (
     <div className={isAdmin ? "admin-settings" : "profile-container"}>
       <div className="portal-title-row">
         {isAdmin ? <header><h2>Cài đặt</h2><p>Quản lý hồ sơ, bảo mật tài khoản và thông tin vận hành của công ty.</p></header> : <h2>Hồ sơ cá nhân</h2>}
       </div>
+
+      <nav className="help-entry" aria-label="Trợ giúp và chính sách">
+        <Link to="?help=faq"><CircleHelp size={18} aria-hidden/>Câu hỏi thường gặp</Link>
+        <Link to="?help=policy"><BookOpen size={18} aria-hidden/>Chính sách sàn</Link>
+      </nav>
 
       <div className={isAdmin ? "admin-settings-body" : "profile-columns"}>
         
