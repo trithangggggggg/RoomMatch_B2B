@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.Multipart;
 import jakarta.mail.Session;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -87,6 +88,60 @@ class AccountOtpTest {
         assertTrue(passwords.matches("NewPass@123", users.findById(user.getId()).orElseThrow().getPassword()));
         reset.setNewPassword("AnotherPass@123");
         assertThrows(OtpPrompt.class, () -> service.verifyOtp(reset));
+    }
+
+    @Test void expiredResetCodeIsRejectedAndResendHonoursTheFifteenMinuteWindow() {
+        var user = account("0910088031");
+        var forgot = new ForgotPasswordRequest();
+        forgot.setEmail(user.getEmail());
+        service.forgotPassword(forgot);
+        var reset = new VerifyOtpRequest();
+        reset.setEmail(user.getEmail());
+        reset.setNewPassword("NewPass@123");
+        reset.setOtpCode(code(user.getEmail()));
+
+        String key = user.getId() + ":RESET_PASSWORD";
+        var challenge = challenges.findById(key).orElseThrow();
+        challenge.setExpiresAt(Instant.now().minusSeconds(1));
+        challenge.setSentAt(Instant.now().minusSeconds(301));
+        challenge.setWindowStart(challenge.getSentAt());
+        challenges.saveAndFlush(challenge);
+        assertThrows(OtpPrompt.class, () -> service.verifyOtp(reset));
+        assertTrue(passwords.matches("testpassword", users.findById(user.getId()).orElseThrow().getPassword()));
+
+        service.forgotPassword(forgot);
+        challenge = challenges.findById(key).orElseThrow();
+        assertEquals(2, challenge.getSent());
+        assertTrue(challenge.getExpiresAt().isAfter(Instant.now()));
+        challenge.setSentAt(Instant.now().minusSeconds(61));
+        challenge.setSent(5);
+        challenges.saveAndFlush(challenge);
+        assertThrows(OtpPrompt.class, () -> service.forgotPassword(forgot));
+        verify(mail, times(2)).send(any(MimeMessage.class));
+
+        challenge.setWindowStart(Instant.now().minusSeconds(901));
+        challenges.saveAndFlush(challenge);
+        service.forgotPassword(forgot);
+        assertEquals(1, challenges.findById(key).orElseThrow().getSent());
+        verify(mail, times(3)).send(any(MimeMessage.class));
+    }
+
+    @Test void tenantLoginStillChecksStatusAndPasswordBeforeIssuingTokens() {
+        var user = account("0910088032");
+        user.setRole(UserRole.TENANT);
+        var login = new LoginRequest();
+        login.setEmail(user.getEmail());
+        login.setPassword("testpassword");
+        for (var status : new UserStatus[]{UserStatus.PENDING, UserStatus.LOCKED}) {
+            user.setStatus(status);
+            users.saveAndFlush(user);
+            assertThrows(RuntimeException.class, () -> service.login(login));
+        }
+        user.setStatus(UserStatus.ACTIVE);
+        users.saveAndFlush(user);
+        login.setPassword("wrong-password");
+        assertThrows(RuntimeException.class, () -> service.login(login));
+        verify(mail, never()).send(any(MimeMessage.class));
     }
 
     @Test void landlordRegistrationTrustsOnlyTheVerifyingBrowser() {
