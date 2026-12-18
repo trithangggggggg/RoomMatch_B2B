@@ -1,3 +1,4 @@
+import { FormDialog } from '../../components/modals/FormDialog';
 import { ReportHistory } from './ReportHistory';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
@@ -312,7 +313,8 @@ function ViewingRequests() {
                         <div>
                           <div style={{ color: 'var(--success)', fontWeight: 600, marginBottom: '3px' }}>
                             {req.landlordCancelledAt ? 'Chủ trọ đã hủy lịch, chờ hoàn cọc' :
-                              req.postViewingFeedback ? feedbackLabels[req.postViewingFeedback] : 'Đã mở khóa liên hệ'}
+                              req.status === 'DEPOSIT_CONFIRMED' && req.postViewingFeedback === 'MISMATCH_OR_UNAVAILABLE' ? 'Đã đề nghị hoàn cọc · Chờ xét duyệt' :
+                        req.postViewingFeedback ? feedbackLabels[req.postViewingFeedback] : 'Đã mở khóa liên hệ'}
                           </div>
                           <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{req.landlordName}</div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', marginTop: '2px' }}>
@@ -363,7 +365,7 @@ function ViewingRequests() {
                           </button>
                         )}
 
-                        {req.status === 'DEPOSIT_CONFIRMED' && !req.postViewingFeedback && (
+                        {req.status === 'DEPOSIT_CONFIRMED' && !req.landlordCancelledAt && !req.postViewingFeedback && (
                           <button className="btn btn-primary btn-sm" onClick={() => setFeedbackRequest(req)}>
                             Phản hồi sau xem
                           </button>
@@ -429,55 +431,17 @@ function ViewingRequests() {
         </>
       )}
 
-      {/* Cancel Confirmation Modal */}
-      {cancelModalOpen && (
-        <div className="modal-overlay" onClick={() => setCancelModalOpen(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3 style={{ margin: 0 }}>Hủy yêu cầu thuê phòng</h3>
-              <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setCancelModalOpen(false)}><X size={16} /></button>
-            </div>
+      {cancelModalOpen && <FormDialog title="Hủy yêu cầu thuê phòng" size="small" danger
+        context={'Lịch hẹn #' + selectedRequestId} busy={actionLoading} submitLabel="Xác nhận hủy"
+        onClose={() => setCancelModalOpen(false)} onSubmit={handleCancelRequest}>
+        <p>Bạn có chắc muốn hủy yêu cầu thuê phòng này?</p>
+      </FormDialog>}
 
-            <div className="modal-body">
-              <p>Bạn có chắc chắn muốn hủy yêu cầu thuê phòng này không?</p>
-            </div>
-
-            <div className="modal-footer">
-              <button className="btn btn-outline btn-sm" onClick={() => setCancelModalOpen(false)} disabled={actionLoading}>
-                Quay lại
-              </button>
-              <button className="btn btn-danger btn-sm" onClick={handleCancelRequest} disabled={actionLoading}>
-                {actionLoading ? 'Đang xử lý...' : 'Xác nhận hủy'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {deleteModalOpen && (
-        <div className="modal-overlay" onClick={() => setDeleteModalOpen(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3 style={{ margin: 0, color: 'var(--danger)' }}>Xóa lịch sử hẹn</h3>
-              <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setDeleteModalOpen(false)}><X size={16} /></button>
-            </div>
-
-            <div className="modal-body">
-              <p>Bạn có chắc chắn muốn xóa lịch hẹn này khỏi danh sách không? Hành động này không thể hoàn tác.</p>
-            </div>
-
-            <div className="modal-footer">
-              <button className="btn btn-outline btn-sm" onClick={() => setDeleteModalOpen(false)} disabled={actionLoading}>
-                Quay lại
-              </button>
-              <button className="btn btn-danger btn-sm" onClick={handleDeleteRequest} disabled={actionLoading}>
-                {actionLoading ? 'Đang xóa...' : 'Xác nhận xóa'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {deleteModalOpen && <FormDialog title="Xóa lịch sử hẹn" size="small" danger
+        context={'Lịch hẹn #' + selectedRequestId} busy={actionLoading} submitLabel="Xác nhận xóa"
+        onClose={() => setDeleteModalOpen(false)} onSubmit={handleDeleteRequest}>
+        <p>Lịch hẹn sẽ bị xóa khỏi danh sách. Bạn không thể hoàn tác thao tác này.</p>
+      </FormDialog>}
 
       {/* Detail Modal */}
       <ViewingRequestDetailModal

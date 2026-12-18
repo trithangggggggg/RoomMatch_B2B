@@ -17,6 +17,7 @@ class ReportFlowTest {
     @Autowired UserRepository users;
     @Autowired RoomRepository rooms;
     @Autowired ReportService reports;
+    @Autowired ra.demo.service.common.NotificationService notifications;
 
     private User account(String phone, UserRole role) {
         return users.save(User.builder().fullName("Viewing Test").email(phone + "@example.com")
@@ -62,7 +63,31 @@ class ReportFlowTest {
         var receipt = reports.history(tenant.getEmail(), page).getContent().getFirst();
         assertEquals("Giá đúng", receipt.reply());
         assertFalse(receipt.toString().contains("private"));
+        assertTrue(notifications.getNotificationsForUser(owner.getEmail()).isEmpty());
         assertEquals(UserStatus.ACTIVE, users.findById(owner.getId()).orElseThrow().getStatus());
         assertEquals(RoomStatus.DISPLAYING, rooms.findById(room.getId()).orElseThrow().getStatus());
+    }
+
+    @Test void confirmedLockOnlyAffectsTheNamedOwner() {
+        var owner = account("0923310021", UserRole.LANDLORD);
+        var other = account("0923310022", UserRole.LANDLORD);
+        var tenant = account("0923310023", UserRole.TENANT);
+        var admin = account("0923310024", UserRole.ADMIN);
+        var room = rooms.save(Room.builder().landlord(owner).roomName("Test").address("Test")
+                .area(20d).price(2000000d).status(RoomStatus.DISPLAYING).build());
+        var id = reports.createReport(tenant.getEmail(), room.getId(), "Thông tin sai").id();
+        long impact = reports.lockImpact(admin.getEmail(), id);
+        assertEquals(1, impact);
+        reports.resolveReport(admin.getEmail(), id,
+                new ReportService.Decision(ReportStatus.RESOLVED, "public", "private", true, impact));
+        assertEquals(UserStatus.LOCKED, users.findById(owner.getId()).orElseThrow().getStatus());
+        assertEquals(UserStatus.ACTIVE, users.findById(other.getId()).orElseThrow().getStatus());
+        assertEquals(RoomStatus.INACTIVE, rooms.findById(room.getId()).orElseThrow().getStatus());
+        var alerts = notifications.getNotificationsForUser(owner.getEmail());
+        assertEquals(1, alerts.size());
+        assertFalse(alerts.getFirst().getContent().contains("private"));
+        assertFalse(alerts.getFirst().getContent().contains(tenant.getEmail()));
+        assertEquals("public", reports.history(tenant.getEmail(), org.springframework.data.domain.PageRequest.of(0, 10))
+                .getContent().getFirst().reply());
     }
 }

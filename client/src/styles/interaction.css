@@ -86,3 +86,9 @@ form .field-error { color: color-mix(in srgb, var(--danger) 76%, var(--text-head
 @media (prefers-reduced-motion: reduce) {
   .modal-overlay *, form .btn, .swal2-popup { transition: none !important; animation: none !important; }
 }
+
+.rating-picker { display: flex; justify-content: center; }
+.rating-picker button { width: 44px; height: 44px; color: #d8910b; background: transparent; cursor: pointer; border: 0; }
+.review-reply { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; margin-top: 14px; }
+.review-reply textarea { grid-column: 1 / -1; resize: vertical; }
+.review-reply small { color: var(--text-muted); }

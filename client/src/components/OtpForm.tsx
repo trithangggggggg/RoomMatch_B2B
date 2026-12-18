@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import './OtpForm.css';
 
 interface Props {
+  inputId?: string;
   value: string;
   onChange: (value: string) => void;
   onResend: () => Promise<void>;
@@ -13,8 +14,9 @@ interface Props {
   restart?: boolean;
 }
 
-export function OtpForm({ value, onChange, onResend, email, error, busy, expiresIn = 300, resendIn = 60, restart }: Props) {
-  const id = useId();
+export function OtpForm({ inputId, value, onChange, onResend, email, error, busy, expiresIn = 300, resendIn = 60, restart }: Props) {
+  const generatedId = useId();
+  const id = inputId || generatedId;
   const [start, setStart] = useState(Date.now);
   const [elapsed, setElapsed] = useState(0);
   const [failure, setFailure] = useState('');

@@ -13,6 +13,7 @@ public class ReviewRequest {
     @Max(value = 5, message = "Số sao tối đa là 5")
     private Integer rating;
 
+    @jakarta.validation.constraints.Size(max = 1000, message = "Nội dung đánh giá tối đa 1.000 ký tự.")
     private String comment;
 
     private Long contractId;

@@ -308,7 +308,7 @@ export const AdminReports: React.FC = () => {
       )}
 
       {/* Resolve Modal */}
-      {resolveModalOpen && <FormDialog
+      {resolveModalOpen && <FormDialog size="wide"
         title={resolveStatus === 'RESOLVED' ? 'Xác nhận vi phạm' : 'Bác báo cáo'}
         context={'Báo cáo #' + selectedReportId}
         onClose={() => setResolveModalOpen(false)} onSubmit={handleResolveSubmit}

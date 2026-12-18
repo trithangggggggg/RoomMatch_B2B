@@ -82,7 +82,8 @@ export const LandlordReviews: React.FC = () => {
 
   const handleReplySubmit = async (roomId: number, reviewId: number, e: React.FormEvent) => {
     e.preventDefault();
-    const replyContent = replies[reviewId];
+    if (replyLoadingMap[reviewId]) return;
+    const replyContent = replies[reviewId]?.trim();
     if (!replyContent || !replyContent.trim()) {
       showToast('Nội dung phản hồi không được để trống', 'warning');
       return;
@@ -247,17 +248,17 @@ export const LandlordReviews: React.FC = () => {
                               </div>
                             ) : (
                               /* Send reply form */
-                              <form onSubmit={(e) => handleReplySubmit(room.id, rev.id, e)} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '1rem' }}>
-                                <input
-                                  type="text"
+                              <form className="review-reply" onSubmit={(e) => handleReplySubmit(room.id, rev.id, e)}>
+                                        <textarea rows={2} maxLength={1000} aria-label="Trả lời công khai"
                                   className="input-control"
-                                  placeholder="Nhập nội dung phản hồi đánh giá này..."
+                                  placeholder="Trả lời công khai đánh giá này…"
                                   value={replies[rev.id] || ''}
                                   onChange={(e) => handleReplyChange(rev.id, e.target.value)}
                                   disabled={replyLoadingMap[rev.id]}
                                   style={{ flex: 1 }}
                                 />
-                                <button type="submit" className="btn btn-primary btn-sm" style={{ height: '42px', flexShrink: 0 }} disabled={replyLoadingMap[rev.id]}>
+                                <small>{replies[rev.id]?.length || 0}/1000</small>
+                                        <button type="submit" className="btn btn-primary" disabled={replyLoadingMap[rev.id] || !replies[rev.id]?.trim()}>
                                   <Send size={14} /> Gửi
                                 </button>
                               </form>

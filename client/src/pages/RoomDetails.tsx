@@ -1,3 +1,4 @@
+import { FormDialog } from '../components/modals/FormDialog';
 import { ReportRoomDialog } from '../components/modals/ReportRoomDialog';
 import { roomTypeLabels } from '../types/roomType';
 import { TrustBadge } from '../components/Reputation';
@@ -6,7 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
 import { useChat } from '../store/ChatContext';
-import { MapPin, Calendar, ShieldAlert, Star, Phone, User, Send, BadgeCheck, MessageSquare, X } from 'lucide-react';
+import { MapPin, Calendar, ShieldAlert, Star, Phone, User, Send, BadgeCheck, MessageSquare } from 'lucide-react';
 import { AmenityIcon as DynamicIcon } from '../utils/amenityIcons';
 import api from '../apis/axiosClient';
 import { lazy, Suspense } from 'react';
@@ -518,15 +519,9 @@ export const RoomDetails: React.FC = () => {
 
       {/* RENT REQUEST MODAL */}
       {bookingModalOpen && (
-        <div className="modal-overlay" onClick={() => setBookingModalOpen(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Gửi Yêu Cầu Xem / Thuê Phòng</h3>
-              <button type="button" onClick={() => setBookingModalOpen(false)} className="close-btn" aria-label="Đóng"><X size={16} /></button>
-            </div>
-
-            <form onSubmit={handleBookingSubmit}>
-              <div className="modal-body">
+        <FormDialog title="Hẹn xem phòng" context={room.roomName} onSubmit={handleBookingSubmit}
+          busy={bookingLoading} disabled={!viewingTime} submitLabel="Gửi yêu cầu"
+          onClose={() => { setBookingModalOpen(false); setBookingMsg(''); setViewingTime(''); }}>
                 <div className="form-group">
                   <label htmlFor="viewing-time">Thời gian mong muốn xem phòng</label>
                   <input
@@ -552,19 +547,7 @@ export const RoomDetails: React.FC = () => {
                     disabled={bookingLoading}
                   />
                 </div>
-              </div>
-
-              <div className="modal-footer">
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setBookingModalOpen(false)} disabled={bookingLoading}>
-                  Hủy bỏ
-                </button>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={bookingLoading}>
-                  {bookingLoading ? 'Đang gửi...' : 'Gửi yêu cầu'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        </FormDialog>
       )}
 
       {/* REPORT MODAL */}

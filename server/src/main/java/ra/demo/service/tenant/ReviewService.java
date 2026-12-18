@@ -101,13 +101,15 @@ public class ReviewService {
         User landlord = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
 
-        Review review = reviewRepository.findById(reviewId)
+        Review review = reviewRepository.findLockedById(reviewId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đánh giá"));
 
         if (!review.getRoom().getLandlord().getId().equals(landlord.getId())) {
             throw new RuntimeException("Bạn không sở hữu phòng trọ liên quan đến đánh giá này");
         }
 
+        if (review.getReplyContent() != null && !review.getReplyContent().isBlank())
+            throw new ra.demo.exception.CustomException("Đánh giá đã có phản hồi. Vui lòng tải lại.", 409);
         if (request.getReplyContent() == null || request.getReplyContent().isBlank())
             throw new RuntimeException("Vui lòng nhập phản hồi.");
         review.setReplyContent(request.getReplyContent().strip());
@@ -142,7 +144,7 @@ public class ReviewService {
             throw new RuntimeException("Chỉ Admin mới có quyền truy cập");
         }
 
-        Review review = reviewRepository.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy đánh giá"));
+        Review review = reviewRepository.findLockedById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy đánh giá"));
         notifications.sendNotification(review.getTenant(), "Đánh giá đã được kiểm duyệt",
                 "Đánh giá tại " + review.getRoom().getRoomName() + " đã được gỡ.", "/tenant/contracts");
         reviewRepository.delete(review);

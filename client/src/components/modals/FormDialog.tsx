@@ -28,7 +28,7 @@ export function FormDialog({ title, context, children, onClose, onSubmit, submit
     else onClose();
   }
   return createPortal(
-    <div className="modal-overlay trozi-dialog" onClick={e => { if (e.target === e.currentTarget) close(); }}>
+    <div className="modal-overlay trozi-dialog" onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) close(); }}>
       <section className="modal-content" data-size={size} role="dialog" aria-modal="true" aria-labelledby={heading}>
         <div className="modal-header">
           <div>{context && <small>{context}</small>}<h3 id={heading}>{title}</h3></div>
@@ -36,6 +36,7 @@ export function FormDialog({ title, context, children, onClose, onSubmit, submit
         </div>
         <form noValidate onChange={() => { dirty.current = true; }} onSubmit={e => {
           e.preventDefault();
+          e.stopPropagation();
           if (!busy && !disabled && !discard) onSubmit(e);
         }}>
           <div className="modal-body" hidden={discard}>{children}
@@ -43,7 +44,7 @@ export function FormDialog({ title, context, children, onClose, onSubmit, submit
           </div>
           {discard && <div className="modal-body" role="alert">Bỏ nội dung đang nhập? Thay đổi chưa lưu sẽ bị mất.</div>}
           <div className="modal-footer">
-            <button type="button" disabled={busy} className="btn btn-outline" onClick={close}>{discard ? 'Nhập tiếp' : 'Hủy'}</button>
+            <button type="button" disabled={busy} className="btn btn-outline" onClick={close}>{discard ? 'Nhập tiếp' : danger ? 'Quay lại' : 'Hủy'}</button>
             {discard ? <button type="button" className="btn btn-danger" onClick={onClose}>Bỏ thay đổi</button> :
               <button type="submit" className={danger ? 'btn btn-danger' : 'btn btn-primary'} disabled={busy || disabled}>
                 {busy ? <><LoaderCircle className="ui-spin" size={16}/> Đang gửi…</> : <>{submitLabel}<ArrowRight size={16}/></>}

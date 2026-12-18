@@ -80,7 +80,7 @@ export function RegistrationForm({ role }: { role: 'TENANT' | 'LANDLORD' }) {
     >
       {isOtpSent ? (
         <form noValidate key="otp" onSubmit={handleOtpSubmit}>
-          <OtpForm value={otpCode} email={email.trim()} busy={loading} onResend={async () => {
+          <OtpForm inputId={prefix + 'otp'} value={otpCode} email={email.trim()} busy={loading} onResend={async () => {
               setResending(true);
               try { await register(); setSubmitted(false); } finally { setResending(false); }
             }}

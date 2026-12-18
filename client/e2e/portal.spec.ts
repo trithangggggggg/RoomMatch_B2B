@@ -315,3 +315,24 @@ test('password reset preserves leading zero and keeps timer on rejected codes', 
   await expect(page.locator('.otp-form [role=alert]')).toContainText('Mã chưa đúng');
   await expect(page.locator('.otp-digits input')).toHaveValue('012345');
 });
+
+test('private viewing feedback requires confirmation and does not promise a refund', async ({ page }) => {
+  await session(page);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.route('**/api/rental-requests/my-requests*', route => route.fulfill({ json: { content: [{
+    id: 17, room: { id: 8, roomName: 'Phòng thử', address: 'HN', price: 3000000 },
+    createdAt: '2026-12-01', status: 'DEPOSIT_CONFIRMED',
+  }], totalPages: 1 } }));
+  await page.goto('/tenant/requests');
+  await page.getByText('Phản hồi sau xem', { exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText(/Phòng không đúng mô tả/).click();
+  await expect(dialog.getByText(/chưa được hoàn/)).toBeVisible();
+  const submit = dialog.getByText('Gửi phản hồi');
+  await expect(submit).toBeDisabled();
+  await dialog.getByRole('checkbox').check();
+  const sent = page.waitForRequest(req => req.url().endsWith('/17/post-viewing-feedback'));
+  await submit.click();
+  expect((await sent).postData()).toContain('MISMATCH_OR_UNAVAILABLE');
+  await expect(dialog).toBeHidden();
+});

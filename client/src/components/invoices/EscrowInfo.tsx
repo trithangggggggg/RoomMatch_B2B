@@ -1,3 +1,4 @@
+import { DisputeDialog } from '../modals/DisputeDialog';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Swal from 'sweetalert2';
@@ -19,6 +20,9 @@ export interface EscrowFields {
   id: number;
   status: string;
   payoutStatus: string;
+  contractId?: number;
+  totalAmount?: number;
+  viewingDepositCredit?: number;
   payoutBlocked?: boolean;
   contractStartDate?: string;
   earlyPaymentWarning?: boolean;
@@ -62,20 +66,15 @@ export function EscrowInfo({ invoice, detail = false }: {invoice: EscrowFields; 
 export function TenantEscrowActions({ invoice, onDone }: {invoice: EscrowFields; onDone?: () => void}) {
   const { showToast } = useAuth();
   const queries = useQueryClient();
+  const [disputing, setDisputing] = useState(false);
   const [busy, setBusy] = useState(false);
   if (invoice.status !== 'PAID' || invoice.payoutStatus !== 'WAITING_CHECKIN') return null;
   const deadline = Date.parse(invoice.disbursementUnlockAt ?? '');
   if (deadline <= Date.now()) return <small>Đã đến hạn mở khóa. Đang cập nhật…</small>;
 
-  const act = async (dispute: boolean) => {
+  const act = async () => {
     const common = { showCancelButton: true, cancelButtonText: 'Quay lại', focusCancel: true };
-    const result = dispute ? await Swal.fire({
-      ...common, title: 'Khiếu nại và giữ tiền cọc', icon: 'warning',
-      text: 'Sàn sẽ tạm dừng giải ngân và xem xét trong 72 giờ. Hãy mô tả vấn đề khi nhận phòng.',
-      input: 'textarea', inputLabel: 'Lý do khiếu nại', inputAttributes: { maxlength: '1000' },
-      inputValidator: value => !value.trim() ? 'Vui lòng nhập lý do' : undefined,
-      confirmButtonText: 'Gửi khiếu nại',
-    }) : await Swal.fire({
+    const result = await Swal.fire({
       ...common, title: 'Bạn đã nhận phòng đúng mô tả?', icon: 'question',
       text: 'Xác nhận sẽ mở khóa tiền cho chủ trọ ngay. Bạn sẽ không thể yêu cầu giữ tiền sau bước này.',
       confirmButtonText: 'Đã nhận phòng, mở khóa tiền',
@@ -83,9 +82,8 @@ export function TenantEscrowActions({ invoice, onDone }: {invoice: EscrowFields;
     if (!result.isConfirmed) return;
     setBusy(true);
     try {
-      await api.put('/v1/invoices/' + invoice.id + (dispute ? '/dispute' : '/check-in'),
-        dispute ? { reason: result.value.trim() } : {});
-      showToast(dispute ? 'Đã giữ tiền và gửi khiếu nại đến Sàn.' : 'Đã xác nhận nhận phòng.', 'success');
+      await api.put('/v1/invoices/' + invoice.id + '/check-in', {});
+      showToast('Đã xác nhận nhận phòng.', 'success');
       onDone?.();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Không thể cập nhật hóa đơn.', 'error');
@@ -94,7 +92,17 @@ export function TenantEscrowActions({ invoice, onDone }: {invoice: EscrowFields;
     } finally { setBusy(false); }
   };
   return <div className="escrow-actions">
-    <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => act(false)}>Xác nhận đã nhận phòng &amp; đúng mô tả</button>
-    <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => act(true)}>Khiếu nại / Giữ tiền cọc</button>
+    <button className="btn btn-primary btn-sm" disabled={busy} onClick={act}>Xác nhận đã nhận phòng &amp; đúng mô tả</button>
+    <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => setDisputing(true)}>Khiếu nại / Giữ tiền cọc</button>
+    {disputing && <DisputeDialog title="Khiếu nại và giữ tiền cọc"
+      context={'Hóa đơn RMHD' + invoice.id + (invoice.contractId ? ' · Hợp đồng #' + invoice.contractId : '')}
+      explanation={'Sàn sẽ tạm dừng giải ngân' + (invoice.totalAmount != null ? ' ' + money(invoice.totalAmount + (invoice.viewingDepositCredit || 0)) : '') + ' và xem xét trong 72 giờ. Hãy mô tả vấn đề khi nhận phòng.'}
+      close={() => setDisputing(false)} send={async reason => {
+        try {
+          await api.put('/v1/invoices/' + invoice.id + '/dispute', { reason });
+          showToast('Đã giữ tiền và gửi khiếu nại đến Sàn.', 'success');
+          onDone?.();
+        } finally { await queries.invalidateQueries({ queryKey: ['portal', 'invoices'] }); }
+      }}/>}
   </div>;
 }

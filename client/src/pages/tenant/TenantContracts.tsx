@@ -1,3 +1,4 @@
+import { DisputeDialog } from '../../components/modals/DisputeDialog';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch } from '../../components/common/TableControls';
@@ -106,26 +107,7 @@ export const TenantContracts: React.FC = () => {
     }
   };
 
-  const handleDisputeDepositSettlement = async (contract: any) => {
-    const { value: reason, isConfirmed } = await Swal.fire({
-      title: `Khiếu nại khấu trừ cọc HĐ #${contract.id}`,
-      text: `Chủ trọ đề xuất khấu trừ ${(contract.settlementDeductionAmount || 0).toLocaleString('vi-VN')} đ. Hãy nêu rõ lý do không đồng ý để Admin phân xử.`,
-      input: 'textarea',
-      inputPlaceholder: 'Nhập lý do khiếu nại...',
-      showCancelButton: true,
-      confirmButtonText: 'Gửi khiếu nại',
-      cancelButtonText: 'Hủy',
-      confirmButtonColor: '#ef4444',
-      inputValidator: (v) => !v?.trim() ? 'Vui lòng nhập lý do khiếu nại' : null,
-    });
-    if (!isConfirmed || !reason?.trim()) return;
-    try {
-      await api.put(`/v1/contracts/${contract.id}/deposit/tenant-dispute`, { reason: reason.trim() });
-      showToast('Đã gửi khiếu nại thanh lý cọc tới Admin Trozi.', 'info');
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Không thể gửi khiếu nại', 'error');
-    }
-  };
+  const [dispute, setDispute] = useState<{ id: number; settlementDeductionAmount?: number } | null>(null);
 
   const { data, isPending: loading } = usePortalQuery<PortalPage<any>>('contracts', `/v1/contracts/tenant?size=1000`);
   const contracts = data?.content ?? [];
@@ -291,7 +273,7 @@ export const TenantContracts: React.FC = () => {
                           <button
                             className="btn btn-outline btn-sm"
                             style={{ color: '#ef4444', borderColor: '#ef4444' }}
-                            onClick={() => handleDisputeDepositSettlement(contract)}
+                            onClick={() => setDispute(contract)}
                           >
                             <XCircle size={14} /> Khiếu nại
                           </button>
@@ -371,7 +353,13 @@ export const TenantContracts: React.FC = () => {
         onClose={() => setRoommateContractId(null)}
       />
 
-       <ReviewModal
+       {dispute && <DisputeDialog title="Khiếu nại khấu trừ cọc" context={'Hợp đồng #' + dispute.id}
+        explanation={'Chủ trọ đề xuất khấu trừ ' + (dispute.settlementDeductionAmount || 0).toLocaleString('vi-VN') + ' đ. Admin sẽ xem xét lý do bạn không đồng ý trước khi xử lý cọc.'}
+        close={() => setDispute(null)} send={async reason => {
+          await api.put('/v1/contracts/' + dispute.id + '/deposit/tenant-dispute', { reason });
+          showToast('Đã gửi khiếu nại thanh lý cọc tới Admin Trozi.', 'info');
+        }}/>}
+      <ReviewModal
         open={showReviewModal}
         roomId={reviewContract?.roomId}
         contractId={reviewContract?.id}
