@@ -1,10 +1,11 @@
+import { useRoomForm } from '../../hooks/useRoomForm';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
 import { Save, ArrowLeft, MapPin, Trash2 } from 'lucide-react';
 import api from '../../apis/axiosClient';
-import { roomMediaUrl, isRoomVideo, uploadRoomFile } from '../../apis/roomMedia';
+import { roomMediaUrl, isRoomVideo } from '../../apis/roomMedia';
 import { RoomMediaPicker } from '../../components/RoomMediaPicker';
 import { MapPicker } from '../../components/MapPicker';
 import { searchVietnamPlaces } from '../../utils/vietnamGeocoder';
@@ -159,12 +160,10 @@ export const LandlordEditRoom: React.FC = () => {
     setAddress(suggestedAddress);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const editor = useRoomForm();
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!roomName || !address || !area || !price) {
-      showToast('Vui lòng điền đầy đủ thông tin bắt buộc', 'warning');
-      return;
-    }
+    if (saving || (!editor.retry && !editor.validate(e.currentTarget))) return;
 
     setSaving(true);
     try {
@@ -189,29 +188,14 @@ export const LandlordEditRoom: React.FC = () => {
         amenityIds: Array.from(selectedAmenities)
       };
 
-      await api.put(`/rooms/${id}`, payload);
-
-      if (newFiles.length > 0 && id) {
-        const hasExistingCover = existingImages.some(img => img.isCover && !isRoomVideo(img.imageUrl));
-        const firstNewPhoto = hasExistingCover ? null : newFiles.find(file => !file.type.startsWith('video/')) ?? null;
-        for (const [index, file] of newFiles.entries()) {
-          try {
-            await uploadRoomFile(Number(id), file, file === firstNewPhoto);
-          } catch (uploadErr: any) {
-            showToast(
-              `Đã lưu thông tin phòng và tải ${index}/${newFiles.length} tệp mới. ${uploadErr.response?.data?.message || 'Tải tệp thất bại.'}`,
-              'warning'
-            );
-            navigate('/landlord/rooms');
-            return;
-          }
-        }
-      }
-
+      if (!editor.retry) await api.put(`/rooms/${id}`, payload);
+      const hasCover = existingImages.some(img => img.isCover && !isRoomVideo(img.imageUrl));
+      if (!await editor.upload(Number(id), newFiles, hasCover)) return;
       showToast('Cập nhật thông tin phòng thành công!', 'success');
       navigate('/landlord/rooms');
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Cập nhật thất bại', 'error');
+      if (err.response?.data?.fieldErrors) editor.display(err.response.data.fieldErrors);
+      else showToast(err.response?.data?.message || 'Cập nhật thất bại', 'error');
     } finally {
       setSaving(false);
     }
@@ -231,7 +215,11 @@ export const LandlordEditRoom: React.FC = () => {
       </div>
 
       <div style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1rem', boxShadow: 'var(--shadow-sm)' }}>
-        <form onSubmit={handleSubmit}>
+        <form {...editor.props} onSubmit={handleSubmit}>
+          {editor.retry ? <div role="alert">
+            <p>{editor.retry.message}</p>
+            <button className="btn btn-outline" type="button" onClick={() => navigate('/landlord/rooms')}>Đến quản lý phòng</button>
+          </div> : <>
           
           {roomStatus === 'RENTED' && (
             <div style={{
@@ -255,7 +243,7 @@ export const LandlordEditRoom: React.FC = () => {
             <label htmlFor="roomName">Tiêu đề / Tên phòng *</label>
             <input
               type="text"
-              id="roomName"
+              {...editor.field('roomName')} id="roomName"
               className="input-control"
               placeholder="Ví dụ: Phòng trọ cao cấp khép kín ngõ 155 Cầu Giấy"
               value={roomName}
@@ -263,12 +251,13 @@ export const LandlordEditRoom: React.FC = () => {
               disabled={saving}
               required
             />
+              {editor.error('roomName')}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
             <div className="form-group">
               <label htmlFor="roomType">Loại phòng</label>
-              <select id="roomType" className="input-control" value={roomType} onChange={(e) => setRoomType(e.target.value)} disabled={saving}>
+              <select {...editor.field('roomType')} id="roomType" className="input-control" value={roomType} onChange={(e) => setRoomType(e.target.value)} disabled={saving}>
                 <option value="SINGLE">Phòng đơn</option>
                 <option value="DOUBLE">Phòng đôi</option>
                 <option value="STUDIO">Studio</option>
@@ -276,61 +265,66 @@ export const LandlordEditRoom: React.FC = () => {
                 <option value="DORM">Ký túc xá/Sleepbox</option>
                 <option value="HOUSE">Nhà nguyên căn</option>
               </select>
+              {editor.error('roomType')}
             </div>
             
             <div className="form-group">
               <label htmlFor="area">Diện tích (m²) *</label>
               <input
                 type="number"
-                id="area"
+                {...editor.field('area')} id="area"
                 className="input-control"
                 placeholder="Ví dụ: 25"
                 value={area}
                 onChange={(e) => setArea(e.target.value)}
                 disabled={saving}
-                min="0"
+                min="0" step="any"
                 required
               />
+              {editor.error('area')}
             </div>
 
             <div className="form-group">
               <label htmlFor="maxCapacity">Sức chứa (người)</label>
               <input
                 type="number"
-                id="maxCapacity"
+                {...editor.field('maxCapacity')} id="maxCapacity"
                 className="input-control"
                 placeholder="Tối đa"
                 value={maxCapacity}
                 onChange={(e) => setMaxCapacity(e.target.value)}
                 disabled={saving}
-                min="0"
+                min="1"
               />
+              {editor.error('maxCapacity')}
             </div>
 
             <div className="form-group">
               <label htmlFor="floorNumber">Tầng số</label>
               <input
                 type="number"
-                id="floorNumber"
+                {...editor.field('floorNumber')} id="floorNumber"
                 className="input-control"
                 placeholder="Tầng mấy"
                 value={floorNumber}
                 onChange={(e) => setFloorNumber(e.target.value)}
                 disabled={saving}
               />
+              {editor.error('floorNumber')}
             </div>
 
             <div className="form-group">
               <label htmlFor="roomNumber">Số phòng</label>
               <input
                 type="text"
-                id="roomNumber"
+                {...editor.field('roomNumber')} id="roomNumber"
                 className="input-control"
                 placeholder="Ví dụ: P503, P102..."
                 value={roomNumber}
                 onChange={(e) => setRoomNumber(e.target.value)}
                 disabled={saving}
               />
+              {editor.error('roomNumber')}
             </div>
           </div>
 
@@ -342,7 +336,7 @@ export const LandlordEditRoom: React.FC = () => {
             <div className="address-lookup-row" style={{ display: 'flex', gap: '0.5rem' }}>
               <input
                 type="text"
-                id="address"
+                {...editor.field('address')} id="address"
                 className="input-control"
                 placeholder="Số nhà, ngõ ngách, đường, quận huyện, thành phố"
                 value={address}
@@ -363,10 +357,12 @@ export const LandlordEditRoom: React.FC = () => {
                 {isGeocodingAddress ? 'Đang tìm...' : 'Tìm trên bản đồ'}
               </button>
             </div>
+            {editor.error('address')}
           </div>
 
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label>Ghim vị trí trên bản đồ *</label>
+            <label tabIndex={-1} {...editor.field('latitude')}>Ghim vị trí trên bản đồ *</label>
+            {editor.error('latitude')}
             <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
               Tìm kiếm địa chỉ, click ghim trực tiếp trên bản đồ, hoặc dùng vị trí GPS hiện tại.
             </span>
@@ -386,52 +382,59 @@ export const LandlordEditRoom: React.FC = () => {
               <label htmlFor="price">Giá thuê hàng tháng (VNĐ) *</label>
               <input
                 type="number"
-                id="price"
+                {...editor.field('price')} id="price"
                 className="input-control"
                 placeholder="Ví dụ: 3000000"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 disabled={saving || roomStatus === 'RENTED'}
-                min="0"
+                min="0" step="any"
                 required
               />
+              {editor.error('price')}
             </div>
             
             <div className="form-group">
               <label htmlFor="depositAmount">Tiền cọc (VNĐ)</label>
               <input
                 type="number"
-                id="depositAmount"
+                {...editor.field('depositAmount')} id="depositAmount"
                 className="input-control"
                 placeholder="Ví dụ: 3000000"
                 value={depositAmount}
                 onChange={(e) => setDepositAmount(e.target.value)}
                 disabled={saving}
-                min="0"
+                min="0" step="any"
               />
+              {editor.error('depositAmount')}
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.5rem', backgroundColor: 'var(--bg-app)', padding: '1rem', borderRadius: '8px' }}>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label htmlFor="electricityPrice">Giá điện (VNĐ/kWh)</label>
-              <input type="number" id="electricityPrice" className="input-control" placeholder="3500" value={electricityPrice} onChange={(e) => setElectricityPrice(e.target.value)} disabled={saving} min="0" />
+              <input type="number" {...editor.field('electricityPrice')} id="electricityPrice" className="input-control" placeholder="3500" value={electricityPrice} onChange={(e) => setElectricityPrice(e.target.value)} disabled={saving} min="0" step="any" />
+              {editor.error('electricityPrice')}
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label htmlFor="waterPrice">Giá nước (VNĐ/m³)</label>
-              <input type="number" id="waterPrice" className="input-control" placeholder="25000" value={waterPrice} onChange={(e) => setWaterPrice(e.target.value)} disabled={saving} min="0" />
+              <input type="number" {...editor.field('waterPrice')} id="waterPrice" className="input-control" placeholder="25000" value={waterPrice} onChange={(e) => setWaterPrice(e.target.value)} disabled={saving} min="0" step="any" />
+              {editor.error('waterPrice')}
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label htmlFor="internetPrice">Mạng/Tháng (VNĐ)</label>
-              <input type="number" id="internetPrice" className="input-control" placeholder="100000" value={internetPrice} onChange={(e) => setInternetPrice(e.target.value)} disabled={saving} min="0" />
+              <input type="number" {...editor.field('internetPrice')} id="internetPrice" className="input-control" placeholder="100000" value={internetPrice} onChange={(e) => setInternetPrice(e.target.value)} disabled={saving} min="0" step="any" />
+              {editor.error('internetPrice')}
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label htmlFor="cleaningFee">Phí dịch vụ/Tháng</label>
-              <input type="number" id="cleaningFee" className="input-control" placeholder="50000" value={cleaningFee} onChange={(e) => setCleaningFee(e.target.value)} disabled={saving} min="0" />
+              <input type="number" {...editor.field('cleaningFee')} id="cleaningFee" className="input-control" placeholder="50000" value={cleaningFee} onChange={(e) => setCleaningFee(e.target.value)} disabled={saving} min="0" step="any" />
+              {editor.error('cleaningFee')}
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label htmlFor="parkingFee">Gửi xe/Tháng</label>
-              <input type="number" id="parkingFee" className="input-control" placeholder="100000" value={parkingFee} onChange={(e) => setParkingFee(e.target.value)} disabled={saving} min="0" />
+              <input type="number" {...editor.field('parkingFee')} id="parkingFee" className="input-control" placeholder="100000" value={parkingFee} onChange={(e) => setParkingFee(e.target.value)} disabled={saving} min="0" step="any" />
+              {editor.error('parkingFee')}
             </div>
           </div>
 
@@ -439,7 +442,8 @@ export const LandlordEditRoom: React.FC = () => {
           <h3 style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', marginBottom: '1.5rem', marginTop: '2rem', color: 'var(--text-heading)' }}>4. Tiện ích & Mô tả</h3>
 
           <div className="form-group" style={{ marginTop: '1rem' }}>
-            <label>Tiện ích phòng trọ</label>
+            <label tabIndex={-1} {...editor.field('amenityIds')}>Tiện ích phòng trọ</label>
+            {editor.error('amenityIds')}
             <div style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
@@ -469,7 +473,7 @@ export const LandlordEditRoom: React.FC = () => {
             <label htmlFor="description">Mô tả thêm</label>
             <small>Không ghi số điện thoại, liên kết Zalo, Facebook hoặc lời mời giao dịch ngoài Trozi.</small>
             <textarea
-              id="description"
+              {...editor.field('description')} id="description"
               rows={5}
               className="input-control"
               placeholder="Giờ giấc tự do, không chung chủ, có camera an ninh..."
@@ -477,6 +481,7 @@ export const LandlordEditRoom: React.FC = () => {
               onChange={(e) => setDescription(e.target.value)}
               disabled={saving}
             />
+              {editor.error('description')}
           </div>
 
           {/* Section 5: Existing & New Room Media */}
@@ -527,8 +532,9 @@ export const LandlordEditRoom: React.FC = () => {
             )}
           </div>
 
+          </>}
           <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '2rem', padding: '1rem', fontSize: '1.1rem' }} disabled={saving}>
-            <Save size={20} /> {saving ? 'Đang lưu...' : 'Cập nhật thông tin'}
+            <Save size={20} /> {saving ? 'Đang lưu...' : editor.retry ? 'Thử lại tệp chưa tải' : 'Cập nhật thông tin'}
           </button>
         </form>
       </div>

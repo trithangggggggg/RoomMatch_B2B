@@ -92,8 +92,8 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
                 .latitude(request.getLatitude())
                 .longitude(request.getLongitude())
                 .roomType(request.getRoomType() != null ? ra.demo.model.enums.RoomType.valueOf(request.getRoomType()) : null)
-                .maxCapacity(request.getMaxCapacity())
-                .floorNumber(request.getFloorNumber())
+                .maxCapacity(request.getMaxCapacity() == null ? null : request.getMaxCapacity().intValueExact())
+                .floorNumber(request.getFloorNumber() == null ? null : request.getFloorNumber().intValueExact())
                 .roomNumber(request.getRoomNumber())
                 .depositAmount(request.getDepositAmount())
                 .electricityPrice(request.getElectricityPrice())
@@ -139,8 +139,8 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
         room.setLatitude(request.getLatitude() != null ? request.getLatitude() : room.getLatitude());
         room.setLongitude(request.getLongitude() != null ? request.getLongitude() : room.getLongitude());
         room.setRoomType(request.getRoomType() != null ? ra.demo.model.enums.RoomType.valueOf(request.getRoomType()) : null);
-        room.setMaxCapacity(request.getMaxCapacity());
-        room.setFloorNumber(request.getFloorNumber());
+        room.setMaxCapacity(request.getMaxCapacity() == null ? null : request.getMaxCapacity().intValueExact());
+        room.setFloorNumber(request.getFloorNumber() == null ? null : request.getFloorNumber().intValueExact());
         room.setRoomNumber(request.getRoomNumber());
         room.setDepositAmount(request.getDepositAmount());
         room.setElectricityPrice(request.getElectricityPrice());

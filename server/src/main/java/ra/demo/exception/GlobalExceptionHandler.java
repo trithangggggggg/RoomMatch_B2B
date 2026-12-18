@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import ra.demo.model.dto.response.ApiResponse;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @ControllerAdvice
@@ -26,6 +26,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     public ResponseEntity<?> invalidPayload(Exception e) {
+        if (e.getCause() instanceof tools.jackson.core.JacksonException error && !error.getPath().isEmpty()) {
+            String field = error.getPath().getFirst().getPropertyName();
+            if (field != null) {
+                String message = "Sai định dạng. Vui lòng kiểm tra lại giá trị đã nhập.";
+                return ResponseEntity.badRequest().body(Map.of("success", false, "message", message, "fieldErrors", Map.of(field, message)));
+            }
+        }
         return ResponseEntity.badRequest().body(new ApiResponse(false, "Dữ liệu yêu cầu không hợp lệ."));
     }
 
@@ -39,17 +46,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<?> handleValidationExceptions(MethodArgumentNotValidException e) {
-        Map<String, String> errors = new HashMap<>();
-        e.getBindingResult().getAllErrors().forEach(error -> {
-            String fieldName = ((FieldError) error).getField();
-            String errorMessage = error.getDefaultMessage();
-            errors.put(fieldName, errorMessage);
-        });
-        
-        // Return the first validation error message for simplicity
-        String firstError = errors.values().stream().findFirst().orElse("Dữ liệu không hợp lệ");
-        log.warn("Validation error: {}", errors);
-        return ResponseEntity.badRequest().body(new ApiResponse(false, firstError));
+        Map<String, String> errors = new LinkedHashMap<>();
+        for (FieldError error : e.getBindingResult().getFieldErrors()) {
+            errors.putIfAbsent(error.getField(), error.getDefaultMessage());
+        }
+        String message = errors.values().stream().findFirst().orElse("Kiểm tra lại dữ liệu đã nhập.");
+        return ResponseEntity.badRequest().body(Map.of("success", false, "message", message, "fieldErrors", errors));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

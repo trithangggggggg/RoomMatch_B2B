@@ -36,7 +36,7 @@ export function RoomMediaPicker({ files, onChange, disabled, slots = 10 }: {
               const video = videoTypes.includes(file.type);
               const limit = video ? 50 : 10;
               if ((!video && !imageTypes.includes(file.type)) || !file.size || file.size > limit * 1024 * 1024) {
-                setError(`Tệp “${file.name}” không đúng định dạng hoặc dung lượng cho phép.`);
+                setError(`Tệp “${file.name}” không hợp lệ. Chọn ảnh JPEG, PNG, WebP, GIF tối đa 10 MB hoặc video MP4, WebM tối đa 50 MB, không để tệp trống.`);
                 return;
               }
             }
