@@ -1,7 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
-import Swal from 'sweetalert2';
+import { FormDialog } from './FormDialog';
 import { isAxiosError } from 'axios';
 import api from '../../apis/axiosClient';
 import { useAuth } from '../../store/AuthContext';
@@ -26,6 +24,7 @@ export function ViewingFeedbackModal({ id, roomName, appeal, onClose, onSent }: 
   const { showToast } = useAuth();
   const [choice, setChoice] = useState<ViewingFeedback>();
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const title = appeal ? 'Gửi kháng nghị' : 'Phản hồi sau xem phòng';
   const withEvidence = appeal || choice === 'LANDLORD_FORCED_OFF_PLATFORM';
 
@@ -45,13 +44,6 @@ export function ViewingFeedbackModal({ id, roomName, appeal, onClose, onSent }: 
     }
     setBusy(true);
     try {
-      const confirm = await Swal.fire({
-        title: appeal ? 'Gửi kháng nghị?' : 'Gửi phản hồi?',
-        text: appeal ? 'Admin sẽ đối chiếu giải trình và chứng cứ của bạn. Bạn chỉ được gửi một lần.'
-          : feedbackLabels[choice!] + '. Bạn chỉ được phản hồi một lần.',
-        icon: 'question', showCancelButton: true, confirmButtonText: 'Xác nhận gửi', cancelButtonText: 'Xem lại',
-      });
-      if (!confirm.isConfirmed) return;
       const config = { headers: { 'Content-Type': 'multipart/form-data' } };
       if (appeal) await api.put(`/v1/landlord/leakage-alerts/${id}/appeal`, data, config);
       else await api.post(`/v1/rental-requests/${id}/post-viewing-feedback`, data, config);
@@ -64,20 +56,15 @@ export function ViewingFeedbackModal({ id, roomName, appeal, onClose, onSent }: 
     }
   }
 
-  return createPortal(
-    <div className="modal-overlay">
-      <section className="auth-card contract-modal-shell viewing-feedback" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
-        <div className="modal-header contract-modal-header">
-          <h3 id="feedback-title">{title}</h3>
-          <button type="button" className="close-btn" aria-label="Đóng" onClick={onClose} disabled={busy}><X size={16} /></button>
-        </div>
-        <form className="contract-modal-body" onSubmit={submit}>
-          <strong>{roomName}</strong>
+  return (
+    <FormDialog size="wide" title={title} context={roomName} onClose={onClose} onSubmit={submit} busy={busy}
+      submitLabel={appeal ? 'Gửi kháng nghị' : 'Gửi phản hồi'} disabled={!confirmed || (!appeal && !choice)}>
+      <div className="viewing-feedback">
           {!appeal && <fieldset disabled={busy}>
             <legend>Buổi xem phòng của bạn thế nào?</legend>
             {(Object.keys(feedbackLabels) as ViewingFeedback[]).map(key => (
               <label className="feedback-choice" key={key}>
-                <input required type="radio" name="feedback" checked={choice === key} value={key} onChange={() => setChoice(key)} />
+                <input required type="radio" name="feedback" checked={choice === key} value={key} onChange={() => { setChoice(key); setConfirmed(false); }} />
                 {feedbackLabels[key]}
               </label>
             ))}
@@ -92,12 +79,11 @@ export function ViewingFeedbackModal({ id, roomName, appeal, onClose, onSent }: 
               <small>Chỉ Admin được cấp liên kết xem ảnh. Bạn có thể che thông tin riêng tư không liên quan trước khi gửi.</small>
             </label>
           </>}
-          {choice === 'MISMATCH_OR_UNAVAILABLE' && <small>Admin sẽ xem xét yêu cầu hoàn cọc 50.000 đ của bạn.</small>}
-          <button type="submit" className="btn btn-primary" disabled={busy || (!appeal && !choice)}>
-            {busy ? 'Đang xử lý…' : appeal ? 'Gửi kháng nghị' : 'Gửi phản hồi'}
-          </button>
-        </form>
-      </section>
-    </div>, document.body
+          {choice === 'MISMATCH_OR_UNAVAILABLE' && <small>Admin sẽ xem xét yêu cầu hoàn cọc. Khoản cọc chưa được hoàn.</small>}
+          {choice === 'MATCHED_WAITING_CONTRACT' && <small>Bạn có thể tiếp tục trao đổi hợp đồng với chủ trọ.</small>}
+      <label className="report-lock"><input type="checkbox" checked={confirmed} disabled={busy}
+        onChange={e => setConfirmed(e.target.checked)} /> Tôi đã kiểm tra nội dung và hiểu rằng chỉ được gửi một lần.</label>
+      </div>
+    </FormDialog>
   );
 }

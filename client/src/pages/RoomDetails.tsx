@@ -1,3 +1,4 @@
+import { ReportRoomDialog } from '../components/modals/ReportRoomDialog';
 import { roomTypeLabels } from '../types/roomType';
 import { TrustBadge } from '../components/Reputation';
 import { roomMediaUrl } from '../apis/roomMedia';
@@ -67,6 +68,11 @@ export const RoomDetails: React.FC = () => {
       return (await api.get<{ content: Contract[] }>('/v1/contracts/tenant?size=100', { signal })).data.content;
     },
   });
+  useEffect(() => {
+    const anchor = window.location.hash.slice(1);
+    if (reviewsQuery.data && /^review-\d+$/.test(anchor))
+      document.getElementById(anchor)?.scrollIntoView({ block: 'center' });
+  }, [reviewsQuery.data, room]);
   const eligibleContractId = user?.role === 'TENANT' && contracts?.find(c =>
     c.roomId === Number(id) && ['TERMINATED', 'EXPIRED'].includes(c.status) && !c.reviewed
   )?.id;
@@ -79,8 +85,6 @@ export const RoomDetails: React.FC = () => {
 
   // Modal Báo cáo
   const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [reportReason, setReportReason] = useState('');
-  const [reportLoading, setReportLoading] = useState(false);
 
   // Form Đánh giá
   const [newRating, setNewRating] = useState(5);
@@ -119,27 +123,6 @@ export const RoomDetails: React.FC = () => {
       showToast(err.response?.data?.message || 'Gửi yêu cầu thất bại', 'error');
     } finally {
       setBookingLoading(false);
-    }
-  };
-
-  const handleReportSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) {
-      showToast('Vui lòng đăng nhập để gửi báo cáo', 'warning');
-      navigate('/login');
-      return;
-    }
-
-    setReportLoading(true);
-    try {
-      await api.post(`/reports/room/${id}?reason=${encodeURIComponent(reportReason)}`);
-      showToast('Báo cáo vi phạm thành công! Admin sẽ duyệt báo cáo của bạn.', 'success');
-      setReportModalOpen(false);
-      setReportReason('');
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Gửi báo cáo thất bại', 'error');
-    } finally {
-      setReportLoading(false);
     }
   };
 
@@ -367,7 +350,7 @@ export const RoomDetails: React.FC = () => {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {reviews.map(rev => (
-                  <div key={rev.id} className="review-card">
+                  <div key={rev.id} id={`review-${rev.id}`} className="review-card">
                     <div className="review-header">
                       <div className="review-user">
                         <div className="review-avatar">
@@ -460,7 +443,7 @@ export const RoomDetails: React.FC = () => {
                     <Calendar size={16} /> Gửi yêu cầu xem / thuê phòng
                   </button>
                   <button
-                    onClick={() => setReportModalOpen(true)}
+                    onClick={() => user ? setReportModalOpen(true) : navigate('/login')}
                     className="btn btn-outline"
                     style={{ width: '100%' }}
                   >
@@ -585,43 +568,7 @@ export const RoomDetails: React.FC = () => {
       )}
 
       {/* REPORT MODAL */}
-      {reportModalOpen && (
-        <div className="modal-overlay" onClick={() => setReportModalOpen(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Báo Cáo Vi Phạm Tin Đăng</h3>
-              <button type="button" onClick={() => setReportModalOpen(false)} className="close-btn" aria-label="Đóng"><X size={16} /></button>
-            </div>
-
-            <form onSubmit={handleReportSubmit}>
-              <div className="modal-body">
-                <div className="form-group">
-                  <label htmlFor="report-reason">Lý do báo cáo vi phạm</label>
-                  <textarea
-                    id="report-reason"
-                    rows={5}
-                    className="input-control"
-                    placeholder="Mô tả chi tiết vi phạm (ví dụ: thông tin giả mạo, phòng đã cho thuê từ lâu, giá cả không đúng, chủ trọ lừa đảo...)"
-                    value={reportReason}
-                    onChange={(e) => setReportReason(e.target.value)}
-                    disabled={reportLoading}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setReportModalOpen(false)} disabled={reportLoading}>
-                  Hủy bỏ
-                </button>
-                <button type="submit" className="btn btn-danger btn-sm" disabled={reportLoading}>
-                  {reportLoading ? 'Đang gửi...' : 'Gửi báo cáo'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {reportModalOpen && <ReportRoomDialog room={room} onClose={() => setReportModalOpen(false)} />}
     </div>
   );
 };

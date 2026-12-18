@@ -1126,7 +1126,7 @@ html:has(.portal-layout), body:has(.portal-layout) { overflow: hidden; }
 
 /* Prevent iOS Safari datetime-local / date / select inputs from overflowing modals */
 .modal-content {
-  max-width: calc(100vw - 24px);
+  max-width: min(var(--dialog-width, 480px), calc(100vw - 24px));
   box-sizing: border-box;
   overflow: hidden;
 }

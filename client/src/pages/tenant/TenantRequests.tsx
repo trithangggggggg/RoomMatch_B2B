@@ -1,3 +1,4 @@
+import { ReportHistory } from './ReportHistory';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { roomPoster } from '../../apis/roomMedia';
@@ -5,7 +6,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { useChat } from '../../store/ChatContext';
 import { Calendar, ChevronLeft, ChevronRight, X, Phone, Mail, Eye, Trash2, Info, Search } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import api from '../../apis/axiosClient';
 import { ViewingRequestDetailModal } from '../../components/modals/ViewingRequestDetailModal';
 import { ViewingFeedbackModal, feedbackLabels, type ViewingFeedback } from '../../components/modals/ViewingFeedbackModal';
@@ -44,6 +45,11 @@ interface Request {
 }
 
 export const TenantRequests: React.FC = () => {
+  const [params] = useSearchParams();
+  return params.get('tab') === 'reports' ? <ReportHistory /> : <ViewingRequests />;
+};
+
+function ViewingRequests() {
   const { showToast } = useAuth();
   const { startConversationWith } = useChat();
 
@@ -187,6 +193,7 @@ export const TenantRequests: React.FC = () => {
     <div className="tenant-requests animate-fadeIn">
       <div className="portal-title-row">
         <h2>Lịch hẹn xem phòng</h2>
+        <Link to="?tab=reports" className="btn btn-outline">Báo cáo của tôi</Link>
       </div>
       {feedbackRequest && (
         <ViewingFeedbackModal id={feedbackRequest.id} roomName={feedbackRequest.room.roomName}

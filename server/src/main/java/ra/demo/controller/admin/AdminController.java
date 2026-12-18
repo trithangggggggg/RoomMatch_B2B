@@ -230,26 +230,26 @@ public class AdminController {
             @RequestParam(value = "size", defaultValue = "10") int size) {
         try {
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-            Page<Report> reports = reportService.getAllReports(principal.getName(), search, status, pageable);
+            var reports = reportService.getAllReports(principal.getName(), search, status, pageable);
             return ResponseEntity.ok(reports);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
         }
     }
 
+    @GetMapping("/reports/{id}/lock-impact")
+    public long lockImpact(Principal principal, @PathVariable Long id) {
+        return reportService.lockImpact(principal.getName(), id);
+    }
+
     @PutMapping("/reports/{id}")
-    public ResponseEntity<?> resolveReport(
-            Principal principal,
-            @PathVariable Long id,
-            @RequestParam("status") String statusStr,
-            @RequestParam("note") String note,
-            @RequestParam(value = "lockLandlord", required = false) Boolean lockLandlord) {
-        try {
-            Report report = reportService.resolveReport(principal.getName(), id, statusStr, note, lockLandlord);
-            return ResponseEntity.ok(report);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
-        }
+    public ReportService.AdminReport resolveReport(Principal principal, @PathVariable Long id,
+            @RequestBody(required = false) ReportService.Decision body,
+            @RequestParam(required = false) ReportStatus status,
+            @RequestParam(required = false) String note,
+            @RequestParam(defaultValue = "false") boolean lockLandlord) {
+        return reportService.resolveReport(principal.getName(), id, body != null ? body :
+                new ReportService.Decision(status, note, null, lockLandlord, null));
     }
 
     @DeleteMapping("/reports/{id}")

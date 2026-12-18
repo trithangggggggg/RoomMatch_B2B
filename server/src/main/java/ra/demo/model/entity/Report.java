@@ -38,6 +38,15 @@ public class Report {
     @Column(name = "processing_note", columnDefinition = "TEXT")
     private String processingNote;
 
+    @Column(name = "public_reply", columnDefinition = "TEXT")
+    private String publicReply;
+
+    @Column(name = "processed_at")
+    private LocalDateTime processedAt;
+
+    @Column(name = "processed_by")
+    private Long processedBy;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

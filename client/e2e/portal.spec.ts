@@ -242,3 +242,29 @@ test.describe('touch navigation', () => {
       scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2)).toBe(true);
   });
 });
+
+test('report dialog fits the viewport and preserves edits on failure', async ({ page }) => {
+  await session(page);
+  await page.goto('/rooms/8');
+  const trigger = page.getByRole('button', { name: 'Báo cáo vi phạm' });
+  const dialog = page.locator('.trozi-dialog [role=dialog]');
+  for (const [width, height] of [[320,568],[360,640],[390,844],[768,800],[1366,768],[1920,1080]]) {
+    await page.setViewportSize({width, height});
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => dialog.evaluate(el => el.offsetWidth)).toBe(Math.min(width - 24, 480));
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && el.offsetHeight <= innerHeight)).toBeTruthy();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+  await page.route('**/api/reports/room/8', route => route.abort());
+  await trigger.click();
+  await dialog.getByRole('combobox').selectOption('Khác');
+  await dialog.getByRole('textbox').fill('Thông tin sai');
+  await dialog.getByText('Gửi báo cáo').click();
+  await expect(dialog.getByRole('alert')).toContainText('Chưa gửi');
+  await page.keyboard.press('Escape');
+  await dialog.getByText('Nhập tiếp').click();
+  await expect(dialog.getByRole('textbox')).toHaveValue('Thông tin sai');
+});

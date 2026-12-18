@@ -1,3 +1,4 @@
+import { FormDialog } from '../../components/modals/FormDialog';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
@@ -20,6 +21,9 @@ interface Report {
   reason: string;
   status: string;
   processingNote?: string;
+  publicReply?: string;
+  processedAt?: string;
+  processedBy?: number;
   createdAt: string;
 }
 
@@ -44,6 +48,9 @@ export const AdminReports: React.FC = () => {
   const [selectedReportId, setSelectedReportId] = useState<number | null>(initialReport?.id ?? null);
   const [processingNote, setProcessingNote] = useState('');
   const [resolveStatus, setResolveStatus] = useState<'RESOLVED' | 'REJECTED'>('RESOLVED');
+  const [internalNote, setInternalNote] = useState('');
+  const [impact, setImpact] = useState<number | null>(null);
+  const [error, setError] = useState('');
   const [lockLandlord, setLockLandlord] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -102,6 +109,10 @@ export const AdminReports: React.FC = () => {
   };
 
   const handleOpenResolveModal = (id: number, status: 'RESOLVED' | 'REJECTED') => {
+    setImpact(null);
+    setProcessingNote('');
+    setInternalNote('');
+    setError('');
     setSelectedReportId(id);
     setResolveStatus(status);
     setLockLandlord(false);
@@ -111,20 +122,30 @@ export const AdminReports: React.FC = () => {
   const handleResolveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedReportId || !processingNote.trim()) {
-      showToast('Vui lòng nhập ghi chú xử lý', 'warning');
+      setError('Nhập kết quả để gửi cho người báo cáo.');
+      document.getElementById('resolve-note')?.focus();
       return;
     }
 
     setActionLoading(true);
     try {
-      await api.put(`/admin/reports/${selectedReportId}?status=${resolveStatus}&note=${encodeURIComponent(processingNote)}&lockLandlord=${lockLandlord}`);
+      setError('');
+      if (lockLandlord && impact === null) {
+        const { data } = await api.get<number>('/admin/reports/' + selectedReportId + '/lock-impact');
+        setImpact(data);
+        return;
+      }
+      await api.put('/admin/reports/' + selectedReportId, {
+        status: resolveStatus, note: processingNote.trim(), internalNote, lockLandlord, visibleRooms: impact,
+      });
       showToast('Đã xử lý báo cáo vi phạm thành công', 'success');
       setResolveModalOpen(false);
       setProcessingNote('');
       setLockLandlord(false);
       fetchReports();
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Xử lý thất bại', 'error');
+      setImpact(null);
+      setError(err.response?.data?.message || 'Chưa xử lý được báo cáo.');
     } finally {
       setActionLoading(false);
     }
@@ -287,60 +308,26 @@ export const AdminReports: React.FC = () => {
       )}
 
       {/* Resolve Modal */}
-      {resolveModalOpen && (
-        <div className="modal-overlay" onClick={() => setResolveModalOpen(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3 style={{ margin: 0 }}>
-                {resolveStatus === 'RESOLVED' ? 'Xác nhận xử phạt vi phạm' : 'Bác bỏ báo cáo vi phạm'}
-              </h3>
-              <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setResolveModalOpen(false)}><X size={16} /></button>
-            </div>
-            
-            <form onSubmit={handleResolveSubmit}>
-              <div className="modal-body">
-                <div className="form-group">
-                  <label htmlFor="resolve-note">Ghi chú xử lý (Gửi đến báo cáo viên & chủ trọ) *</label>
-                  <textarea
-                    id="resolve-note"
-                    rows={4}
-                    className="input-control"
-                    placeholder="Nhập ghi chú phản hồi chi tiết về hành động của Admin..."
-                    value={processingNote}
-                    onChange={(e) => setProcessingNote(e.target.value)}
-                    disabled={actionLoading}
-                    required
-                  />
-                </div>
-                {resolveStatus === 'RESOLVED' && (
-                  <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1rem', padding: '1rem', backgroundColor: 'var(--bg-muted)', borderRadius: '8px' }}>
-                    <input 
-                      type="checkbox" 
-                      id="lock-landlord" 
-                      checked={lockLandlord}
-                      onChange={(e) => setLockLandlord(e.target.checked)}
-                      disabled={actionLoading}
-                      style={{ width: '1.25rem', height: '1.25rem', cursor: 'pointer' }}
-                    />
-                    <label htmlFor="lock-landlord" style={{ margin: 0, cursor: 'pointer', color: 'var(--danger)', fontWeight: 600 }}>
-                      Khóa tài khoản chủ trọ này ngay lập tức & Ẩn toàn bộ phòng trọ
-                    </label>
-                  </div>
-                )}
-              </div>
-              
-              <div className="modal-footer">
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setResolveModalOpen(false)} disabled={actionLoading}>
-                  Hủy bỏ
-                </button>
-                <button type="submit" className={`btn ${resolveStatus === 'RESOLVED' ? 'btn-primary' : 'btn-danger'} btn-sm`} disabled={actionLoading}>
-                  {actionLoading ? 'Đang gửi...' : 'Xác nhận'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {resolveModalOpen && <FormDialog
+        title={resolveStatus === 'RESOLVED' ? 'Xác nhận vi phạm' : 'Bác báo cáo'}
+        context={'Báo cáo #' + selectedReportId}
+        onClose={() => setResolveModalOpen(false)} onSubmit={handleResolveSubmit}
+        error={error} busy={actionLoading} danger={lockLandlord && impact !== null}
+        submitLabel={lockLandlord ? impact === null ? 'Kiểm tra trước khi khóa' : 'Xác nhận khóa tài khoản' : 'Gửi kết quả'}>
+        <label htmlFor="resolve-note">Phản hồi cho người báo cáo</label>
+        <textarea id="resolve-note" className="input-control" rows={3} maxLength={1000}
+          placeholder="Nêu lý do và hướng xử lý…" value={processingNote} disabled={actionLoading}
+          onChange={e => { setProcessingNote(e.target.value); setError(''); }} />
+        <label htmlFor="internal-note">Ghi chú nội bộ <small>Chỉ admin</small></label>
+        <textarea id="internal-note" className="input-control" rows={2} maxLength={1000}
+          value={internalNote} disabled={actionLoading} onChange={e => setInternalNote(e.target.value)} />
+        {resolveStatus === 'RESOLVED' && <>
+          <small>Chủ trọ nhận cảnh báo riêng, không kèm thông tin người báo cáo.</small>
+          <label className="report-lock"><input type="checkbox" checked={lockLandlord} disabled={actionLoading}
+            onChange={e => { setLockLandlord(e.target.checked); setImpact(null); }} /> Khóa tài khoản chủ trọ</label>
+          {impact !== null && <p role="alert" className="field-error">Chủ trọ sẽ mất quyền truy cập và {impact} tin đang hiển thị sẽ bị ẩn. Bỏ chọn để chỉ gửi cảnh báo.</p>}
+        </>}
+      </FormDialog>}
 
       {/* View Details Modal */}
       {viewReport && (
@@ -372,9 +359,11 @@ export const AdminReports: React.FC = () => {
                   "{viewReport.reason}"
                 </span>
 
-                {viewReport.processingNote && (
+                {viewReport.publicReply && <p>Đã trả lời người báo cáo: {viewReport.publicReply}</p>}
+              {viewReport.processedAt && <small>Admin #{viewReport.processedBy} · {new Date(viewReport.processedAt).toLocaleString('vi-VN')}</small>}
+              {viewReport.processingNote && (
                   <>
-                    <span style={{ color: 'var(--text-muted)' }}>Ghi chú xử lý:</span>
+                    <span style={{ color: 'var(--text-muted)' }}>Ghi chú nội bộ:</span>
                     <span style={{ fontWeight: 600 }}>{viewReport.processingNote}</span>
                   </>
                 )}
