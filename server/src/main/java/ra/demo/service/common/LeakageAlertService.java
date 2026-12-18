@@ -111,8 +111,10 @@ public class LeakageAlertService {
         if (!tenant.getId().equals(request.getTenant().getId())) {
             throw new CustomException("Bạn không sở hữu lịch hẹn này.", 403);
         }
-        if (request.getStatus() != RequestStatus.DEPOSIT_CONFIRMED) {
-            throw new CustomException("Chỉ phản hồi khi lịch hẹn đã được xác nhận cọc.", 409);
+        boolean free = request.getStatus() == RequestStatus.ACCEPTED
+                && request.getHoldStage() == HoldStage.VIEWING && !Instant.now().isBefore(request.getViewingAt());
+        if (!free && request.getStatus() != RequestStatus.DEPOSIT_CONFIRMED) {
+            throw new CustomException("Chỉ phản hồi sau giờ hẹn đã duyệt.", 409);
         }
         if (request.getPostViewingFeedback() != null) throw new CustomException("Bạn đã phản hồi lịch hẹn này.", 409);
         if (feedback == null) throw new CustomException("Vui lòng chọn nội dung phản hồi.");
@@ -133,8 +135,8 @@ public class LeakageAlertService {
             alerts.saveAndFlush(alert);
             notifyAdmins("Cảnh báo né sàn", "Khách báo bị ép giao dịch ngoài sàn tại lịch LH" + requestId, ADMIN_LINK);
         } else if (feedback == ViewingFeedback.MISMATCH_OR_UNAVAILABLE) {
-            notifyAdmins("Đề nghị hoàn cọc xem phòng", "LH" + requestId + " không đúng mô tả hoặc đã hết phòng.",
-                    "/admin/rental-requests?status=DEPOSIT_CONFIRMED");
+            notifyAdmins(free ? "Phản hồi lịch miễn phí" : "Đề nghị hoàn cọc giữ phòng", "LH" + requestId + " không đúng mô tả hoặc đã hết phòng.",
+                    "/admin/rental-requests");
         }
         audit.record(tenant.getEmail(), "VIEWING_FEEDBACK", "RentalRequest", requestId, feedback.name());
     }
@@ -203,7 +205,7 @@ public class LeakageAlertService {
         if (decision == CONFIRMED_VIOLATION) {
             // Same transaction as the wallet refund, including its room, invoice and double-credit checks.
             RentalRequest request = requests.findLockedById(alert.getRentalRequest().getId()).orElseThrow();
-            if (request.getStatus() != RequestStatus.REFUNDED) {
+            if (request.getStatus() != RequestStatus.REFUNDED && request.getHoldStage() != HoldStage.VIEWING) {
                 if (request.getStatus() != RequestStatus.DEPOSIT_CONFIRMED) {
                     throw new CustomException("Cọc không còn được giữ để hoàn trả.", 409);
                 }
@@ -215,7 +217,7 @@ public class LeakageAlertService {
         alert.setResolvedAt(Instant.now());
         audit.record(admin.getEmail(), "RESOLVE_LEAKAGE", "LeakageAlert", id, decision.name());
         String result = decision == CONFIRMED_VIOLATION
-                ? "Đã xác nhận vi phạm và ghi nhận hoàn cọc cho khách." : "Không xác nhận vi phạm.";
+                ? "Đã xác nhận vi phạm. Kiểm tra trạng thái giao dịch trong lịch hẹn." : "Không xác nhận vi phạm.";
         String message = "Lịch LH" + alert.getRentalRequest().getId() + ". " + result;
         notifications.sendNotification(alert.getTenant(), "Kết quả xác minh", message, "/tenant/requests");
         notifications.sendNotification(alert.getLandlord(), "Kết quả xác minh", message, LANDLORD_LINK);
@@ -230,7 +232,7 @@ public class LeakageAlertService {
                 admin ? alert.getEvidenceNote() : null, admin ? evidence.count(alert.getEvidenceUrls()) : 0,
                 alert.getLandlordAppealNote(), alert.getAppealDeadlineAt(), admin ? alert.getAdminNote() : null,
                 alert.getCreatedAt(), alert.getResolvedAt(), request.getStatus(),
-                request.getDepositAmount() == null ? defaultDeposit : request.getDepositAmount(),
+                request.getHoldStage() == HoldStage.VIEWING ? 0d : request.getDepositAmount() == null ? defaultDeposit : request.getDepositAmount(),
                 admin && invoices.existsByViewingRequestId(request.getId()),
                 alert.acceptsAppeal(now), alert.readyForDecision(now));
     }

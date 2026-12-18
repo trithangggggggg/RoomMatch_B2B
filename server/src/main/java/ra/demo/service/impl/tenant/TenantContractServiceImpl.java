@@ -89,6 +89,14 @@ public class TenantContractServiceImpl implements TenantContractService {
                 .filter(req -> !invoiceRepository.existsByViewingRequestId(req.getId()))
                 .findFirst().orElse(null);
 
+        if (credit != null && credit.getHoldStage() != null) {
+            if (credit.getHoldStage() != ra.demo.model.enums.HoldStage.SIGNING ||
+                    !java.time.Instant.now().isBefore(credit.getStageDeadline()))
+                throw new CustomException("Khoản cọc đang chờ đối soát. Vui lòng liên hệ Sàn.", 409);
+            credit.setHoldStage(ra.demo.model.enums.HoldStage.CREDITED);
+            credit.setStageDeadline(null);
+        }
+
         Invoice invoice = Invoice.builder()
                 .contract(contract)
                 .month(startDate.getMonthValue())

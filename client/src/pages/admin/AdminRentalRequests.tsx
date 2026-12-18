@@ -1,3 +1,4 @@
+import { HoldActions, HoldSummary, type HoldInfo } from '../../components/modals/HoldActions';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
@@ -7,7 +8,7 @@ import api from '../../apis/axiosClient';
 import Swal from 'sweetalert2';
 import { feedbackLabels, type ViewingFeedback } from '../../components/modals/ViewingFeedbackModal';
 
-interface RentalRequest {
+interface RentalRequest extends HoldInfo {
   id: number;
   tenant: {
     id: number;
@@ -230,7 +231,8 @@ export const AdminRentalRequests: React.FC = () => {
                       <span className={`card-badge ${getStatusBadgeClass(req.status)}`} style={{ position: 'relative' }}>
                         {getStatusLabel(req.status)}
                       </span>
-                      {req.postViewingFeedback && <div><small>LH{req.id} · {feedbackLabels[req.postViewingFeedback]}</small></div>}
+                      <HoldSummary item={req} />
+                    {req.postViewingFeedback && <div><small>LH{req.id} · {req.holdStage === 'VIEWING' && req.postViewingFeedback === 'MISMATCH_OR_UNAVAILABLE' ? 'Phòng sai mô tả hoặc đã hết' : feedbackLabels[req.postViewingFeedback]}</small></div>}
                       {req.postViewingFeedback === 'MISMATCH_OR_UNAVAILABLE' && req.status === 'DEPOSIT_CONFIRMED' &&
                         <Link to="/admin/wallet">Xem cọc trong ví</Link>}
                     </td>
@@ -239,7 +241,9 @@ export const AdminRentalRequests: React.FC = () => {
                         <button onClick={() => setViewRequest(req)} className="btn btn-outline btn-sm" title="Xem chi tiết">
                           <Eye size={14} /> Chi tiết
                         </button>
-                        {req.status === 'DEPOSIT_SUBMITTED' && (
+                        <HoldActions item={req} role="ADMIN" refresh={fetchRequests} />
+                      {req.holdStage === 'REVIEW' && req.status === 'DEPOSIT_CONFIRMED' && <Link to="/admin/wallet">Đối soát trong ví</Link>}
+                      {req.status === 'DEPOSIT_SUBMITTED' && (
                           <button
                             onClick={() => handleConfirmDeposit(req.id)}
                             className="btn btn-sm"

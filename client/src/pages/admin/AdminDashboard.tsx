@@ -98,7 +98,7 @@ export function AdminDashboard() {
         <Metric queue label="Giao dịch chờ duyệt cọc" path="/admin/rental-requests?status=DEPOSIT_SUBMITTED&size=1" to="/admin/rental-requests?status=DEPOSIT_SUBMITTED" />
       </section>
       <section>
-        <header><h3>Ví cọc xem phòng</h3><Link to="/admin/wallet">Chi tiết ví</Link></header>
+        <header><h3>Ví cọc giữ phòng</h3><Link to="/admin/wallet">Chi tiết ví</Link></header>
         {wallet.failed ? <p role="status">Chưa tải được dữ liệu ví cọc. <button onClick={wallet.retry}>Thử lại</button></p>
           : !wallet.data ? <SkeletonBox height={120} />
           : <>

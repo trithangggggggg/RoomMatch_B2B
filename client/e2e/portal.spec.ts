@@ -440,3 +440,49 @@ test('invoice dispute shows the amount and stays open on network failure', async
   await expect(dialog.getByRole('alert')).toBeVisible();
   await expect(dialog.getByRole('textbox')).toHaveValue('Không nhận được phòng');
 });
+
+test('free viewing on mobile only opens payment after separate hold approval', async ({ page }) => {
+  await session(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  let stage = 'VIEWING';
+  await page.route('**/api/rental-requests/my-requests*', route => route.fulfill({ json: { content: [{
+    id: 17, room: { id: 8, roomName: 'Phòng thử', address: 'HN', price: 3000000 },
+    createdAt: '2026-12-01', status: 'ACCEPTED', holdStage: stage, viewingAt: '2020-01-01T01:00:00Z',
+    viewingDeposit: 65000, stageDeadline: '2099-01-01T00:00:00Z', landlordPhone: '0901234567',
+  }], totalPages: 1 } }));
+  await page.route('**/api/rental-requests/17/hold?action=INTEREST', route => {
+    stage = 'INTERESTED';
+    return route.fulfill({ json: {} });
+  });
+  await page.goto('/tenant/requests');
+  const pay = page.getByRole('button', { name: 'Đặt cọc giữ phòng' });
+  await expect(page.getByText('0901234567')).toBeVisible();
+  await expect(pay).toHaveCount(0);
+  await page.getByRole('button', { name: 'Tôi muốn thuê' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận' }).click();
+  await expect(page.getByText('Chờ duyệt giữ phòng')).toBeVisible();
+  await expect(pay).toHaveCount(0);
+  stage = 'PAYMENT_DUE';
+  await page.reload();
+  await pay.click();
+  await expect(page.getByText('65.000 đ', { exact: true })).toBeVisible();
+});
+
+for (const [role, path, apiPath, status, holdStage, label, action] of [
+  ['LANDLORD', '/landlord/requests', 'rental-requests/landlord', 'ACCEPTED', 'INTERESTED', 'Duyệt giữ phòng', 'APPROVE'],
+  ['ADMIN', '/admin/rental-requests', 'admin/rental-requests', 'DEPOSIT_CONFIRMED', 'REVIEW', 'Gia hạn ký', 'RESUME'],
+]) {
+  test(role + ' confirms a separate hold decision on mobile', async ({ page }) => {
+    await session(page, role);
+    await page.setViewportSize({ width: 375, height: 740 });
+    await page.route('**/api/' + apiPath + '*', route => route.fulfill({ json: { content: [{
+      id: 18, tenant: account, createdAt: '2026-12-01', status, holdStage,
+      room: { id: 8, roomName: 'Phòng thử', price: 3000000, landlord: { fullName: 'Chủ trọ' } },
+    }], totalPages: 1 } }));
+    await page.goto(path);
+    await page.getByRole('button', { name: label, exact: true }).click();
+    const sent = page.waitForRequest(req => req.url().endsWith('/18/hold?action=' + action));
+    await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận' }).click();
+    expect((await sent).method()).toBe('PUT');
+  });
+}

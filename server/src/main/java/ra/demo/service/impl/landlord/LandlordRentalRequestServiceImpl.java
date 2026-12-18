@@ -49,12 +49,13 @@ public class LandlordRentalRequestServiceImpl implements LandlordRentalRequestSe
             throw new CustomException("Lịch đã hủy, chưa duyệt cọc hoặc đã gộp cọc vào hóa đơn.", 409);
         // Keep the deposit in the wallet until an administrator confirms the actual refund.
         request.setLandlordCancelledAt(java.time.LocalDateTime.now());
+        request.setStageDeadline(null);
         reputation.viewingPenalty(request, ReputationEvent.CANCELLED_VIEWING);
         notificationService.sendNotification(request.getTenant(), "Chủ trọ đã hủy lịch LH" + id,
                 "Sàn đang giữ cọc chờ hoàn lại cho bạn.", "/tenant/requests");
         for (var admin : userRepository.findByRole(UserRole.ADMIN))
             notificationService.sendNotification(admin, "Cần hoàn cọc LH" + id,
-                    "Chủ trọ đã hủy lịch xem phòng có cọc.", "/admin/wallet");
+                    "Chủ trọ đã hủy giao dịch có cọc.", "/admin/wallet");
     }
 
     @Override
@@ -94,13 +95,21 @@ public class LandlordRentalRequestServiceImpl implements LandlordRentalRequestSe
             throw new RuntimeException("Yêu cầu này đã được xử lý rồi");
         }
 
+        if (request.getStageDeadline() != null && !java.time.Instant.now().isBefore(request.getStageDeadline()))
+            throw new RuntimeException("Yêu cầu đã hết hạn.");
+        if (newStatus == RequestStatus.ACCEPTED && request.getHoldStage() != null
+                && (request.getRoom().getStatus() != ra.demo.model.enums.RoomStatus.DISPLAYING
+                || !java.time.Instant.now().isBefore(request.getViewingAt())))
+            throw new RuntimeException("Phòng không còn trống hoặc đã qua giờ hẹn. Vui lòng hẹn lại.");
+        request.setStageDeadline(null);
         request.setStatus(newStatus);
 
         if (newStatus == RequestStatus.ACCEPTED) {
             notificationService.sendNotification(
                     request.getTenant(),
-                    "Yêu cầu thuê phòng được chấp nhận",
-                    "Chúc mừng! Chủ trọ đã đồng ý yêu cầu thuê phòng của bạn tại: " + request.getRoom().getRoomName(),
+                    "Đã duyệt lịch xem phòng",
+                    (request.getHoldStage() == null ? "Chủ trọ đã duyệt lịch tại " :
+                            "Xem miễn phí. Mở lịch để xem địa chỉ và liên hệ chủ trọ tại ") + request.getRoom().getRoomName(),
                     "/tenant/requests"
             );
 

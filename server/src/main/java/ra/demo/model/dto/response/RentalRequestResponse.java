@@ -4,6 +4,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import ra.demo.model.enums.HoldStage;
+import java.time.Instant;
 import ra.demo.model.enums.RequestStatus;
 import ra.demo.model.enums.ViewingFeedback;
 
@@ -15,6 +17,9 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class RentalRequestResponse {
     private Long id;
+    private HoldStage holdStage;
+    private Instant stageDeadline;
+    private Instant viewingAt;
     private Double depositAmount;
     private String paymentProofUrl;
     
@@ -30,7 +35,6 @@ public class RentalRequestResponse {
     private String rejectReason;
     private LocalDateTime createdAt;
     
-    // Contact information is restricted until the viewing deposit is confirmed.
     private String landlordName;
     private String landlordPhone;
     private String landlordEmail;

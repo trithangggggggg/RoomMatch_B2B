@@ -1,3 +1,4 @@
+import { HoldActions, HoldSummary, type HoldInfo } from '../../components/modals/HoldActions';
 import { FormDialog } from '../../components/modals/FormDialog';
 import { ReportHistory } from './ReportHistory';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
@@ -15,7 +16,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { format } from 'date-fns';
 import { vi } from 'date-fns/locale';
 
-interface Request {
+interface Request extends HoldInfo {
   id: number;
   room: {
     id: number;
@@ -41,6 +42,11 @@ interface Request {
   landlordName?: string;
   landlordPhone?: string;
   landlordEmail?: string;
+  adminBankAccountName?: string;
+  adminBankAccountNumber?: string;
+  adminBankName?: string;
+  adminBankId?: string;
+  tenant?: { fullName: string };
   postViewingFeedback?: ViewingFeedback;
   landlordCancelledAt?: string;
 }
@@ -58,7 +64,8 @@ function ViewingRequests() {
     str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
 
   const [showPayDepositModal, setShowPayDepositModal] = useState(false);
-  const [selectedRequest, setSelectedRequest] = useState<any>(null);
+  const [paymentId, setPaymentId] = useState<number>();
+  const [now, setNow] = useState(Date.now);
   const [depositStep, setDepositStep] = useState(1);
   const [confirmingDeposit, setConfirmingDeposit] = useState(false);
 
@@ -85,10 +92,18 @@ function ViewingRequests() {
     try {
       setConfirmingDeposit(true);
       await api.put(`/rental-requests/${requestId}/tenant-confirm-deposit`);
-      showToast("Báo cáo chuyển khoản cọc giữ phòng thành công! Vui lòng chờ Admin phê duyệt.", "success");
+      showToast("Đã báo chuyển khoản. Vui lòng chờ Sàn đối soát.", "success");
       setShowPayDepositModal(false);
-    } catch (err: any) {
-      showToast(err.response?.data?.message || "Báo cáo chuyển khoản thất bại", "error");
+      void refetch();
+    } catch {
+      const latest = await refetch();
+      const status = latest.data?.content.find(r => r.id === requestId)?.status;
+      if (status === 'DEPOSIT_CONFIRMED' || status === 'DEPOSIT_SUBMITTED') {
+        setShowPayDepositModal(false);
+        showToast(status === 'DEPOSIT_CONFIRMED' ? 'Sàn đã nhận cọc.' : 'Sàn đang đối soát.', 'success');
+      } else {
+        showToast('Chưa xác nhận được giao dịch. Nếu đã chuyển, giữ biên lai và không chuyển thêm.', 'error');
+      }
     } finally {
       setConfirmingDeposit(false);
     }
@@ -96,6 +111,22 @@ function ViewingRequests() {
 
   const { data, isPending: loading, refetch } = usePortalQuery<PortalPage<Request>>('requests', `/rental-requests/my-requests?size=1000`);
   const requests = data?.content ?? [];
+  const selectedRequest = requests.find(r => r.id === paymentId && r.status === 'ACCEPTED');
+  const checkingPayment = showPayDepositModal && !!selectedRequest;
+  useEffect(() => {
+    if (!checkingPayment) return;
+    void refetch();
+    const timer = window.setInterval(() => { void refetch(); }, 15000);
+    return () => window.clearInterval(timer);
+  }, [checkingPayment, refetch]);
+
+  const canPay = (r: Request) => !r.holdStage || (r.holdStage === 'PAYMENT_DUE' &&
+    !!r.stageDeadline && Date.parse(r.stageDeadline) > now && !!r.viewingDeposit);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), checkingPayment ? 1000 : 15000);
+    return () => window.clearInterval(timer);
+  }, [checkingPayment]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -196,8 +227,12 @@ function ViewingRequests() {
         <h2>Lịch hẹn xem phòng</h2>
         <Link to="?tab=reports" className="btn btn-outline">Báo cáo của tôi</Link>
       </div>
+      <p style={{ fontSize: '0.88rem', marginBottom: '1rem', lineHeight: 1.5 }}>
+        Lịch mới được xem miễn phí. Sau giờ hẹn, chọn “Tôi muốn thuê” nếu bạn đã xem và ưng phòng.{' '}
+        <Link to="/tenant/profile?help=policy&chapter=lich-hen">Cách giữ phòng và hoàn cọc</Link>
+      </p>
       {feedbackRequest && (
-        <ViewingFeedbackModal id={feedbackRequest.id} roomName={feedbackRequest.room.roomName}
+        <ViewingFeedbackModal free={feedbackRequest.status === 'ACCEPTED'} id={feedbackRequest.id} roomName={feedbackRequest.room.roomName}
           onClose={() => setFeedbackRequest(null)}
           onSent={() => { setFeedbackRequest(null); void refetch(); }} />
       )}
@@ -297,7 +332,7 @@ function ViewingRequests() {
                       <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
                         {req.room.price.toLocaleString('vi-VN')} đ/tháng
                       </div>
-                      <div className="table-subtext">Cọc xem: 50.000 đ</div>
+                      <HoldSummary item={req} />
                     </td>
                     <td data-label="Lịch hẹn" className="table-cell-nowrap">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600, color: 'var(--text-heading)' }}>
@@ -309,12 +344,13 @@ function ViewingRequests() {
                     <td data-mobile="wide" data-label="Liên hệ và phản hồi" style={{ minWidth: '210px', maxWidth: '270px', fontSize: '0.83rem' }}>
                       {req.status === 'REJECTED' && req.rejectReason ? (
                         <span style={{ color: 'var(--danger)' }}>Lý do: {req.rejectReason}</span>
-                      ) : req.status === 'DEPOSIT_CONFIRMED' || req.status === 'DISBURSED' ? (
+                      ) : (req.holdStage && ['ACCEPTED','DEPOSIT_SUBMITTED'].includes(req.status)) || req.status === 'DEPOSIT_CONFIRMED' || req.status === 'DISBURSED' ? (
                         <div>
                           <div style={{ color: 'var(--success)', fontWeight: 600, marginBottom: '3px' }}>
                             {req.landlordCancelledAt ? 'Chủ trọ đã hủy lịch, chờ hoàn cọc' :
                               req.status === 'DEPOSIT_CONFIRMED' && req.postViewingFeedback === 'MISMATCH_OR_UNAVAILABLE' ? 'Đã đề nghị hoàn cọc · Chờ xét duyệt' :
-                        req.postViewingFeedback ? feedbackLabels[req.postViewingFeedback] : 'Đã mở khóa liên hệ'}
+                        req.postViewingFeedback && req.holdStage === 'VIEWING' ? 'Đã gửi phản hồi' :
+                            req.postViewingFeedback ? feedbackLabels[req.postViewingFeedback] : 'Đã mở khóa liên hệ'}
                           </div>
                           <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{req.landlordName}</div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', marginTop: '2px' }}>
@@ -331,11 +367,11 @@ function ViewingRequests() {
                           </div>
                         </div>
                       ) : req.status === 'ACCEPTED' ? (
-                        <span style={{ color: 'var(--text-main)' }}>Đặt cọc xem phòng để mở khóa SĐT & địa chỉ.</span>
+                        <span style={{ color: 'var(--text-main)' }}>Lịch cũ áp dụng điều kiện cọc xem phòng trước đây.</span>
                       ) : req.status === 'DEPOSIT_SUBMITTED' ? (
                         <span style={{ color: 'var(--text-main)' }}>Đang chờ Admin xác nhận cọc.</span>
                       ) : req.status === 'REFUNDED' ? (
-                        <span style={{ color: 'var(--text-main)' }}>Đã hoàn cọc xem phòng.</span>
+                        <span style={{ color: 'var(--text-main)' }}>Đã hoàn cọc.</span>
                       ) : req.status === 'CANCELLED' ? (
                         <span style={{ color: 'var(--text-muted)' }}>Bạn đã hủy yêu cầu này</span>
                       ) : (
@@ -346,7 +382,7 @@ function ViewingRequests() {
                       <StatusBadge status={req.status} type="request" />
                     </td>
                     <td data-mobile="actions" style={{ textAlign: 'right' }}>
-                      <div className="table-action-group" style={{ justifyContent: 'flex-end' }}>
+                      <div className="table-action-group" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                         <button
                           className="btn btn-outline btn-sm"
                           onClick={() => handleViewDetail(req.id)}
@@ -371,12 +407,15 @@ function ViewingRequests() {
                           </button>
                         )}
 
-                        {req.status === 'ACCEPTED' && (
+                        <HoldActions item={req} role="TENANT" now={now} refresh={refetch} report={() => setFeedbackRequest(req)} />
+                      {req.status === 'ACCEPTED' && req.holdStage === 'PAYMENT_DUE' && !canPay(req) && <small>Mã hết hạn. Không chuyển thêm.</small>}
+                      {req.status === 'ACCEPTED' && canPay(req) && (
                           <>
                             <button
                               className="btn btn-primary btn-sm"
                               onClick={() => {
-                                setSelectedRequest(req);
+                                setNow(Date.now());
+                              setPaymentId(req.id);
                                 setDepositStep(1);
                                 setShowPayDepositModal(true);
                               }}
@@ -389,7 +428,7 @@ function ViewingRequests() {
                           </>
                         )}
 
-                        {['CANCELLED', 'REJECTED'].includes(req.status) && (
+                        {!req.depositAmount && !req.postViewingFeedback && ['CANCELLED', 'REJECTED'].includes(req.status) && (
                           <button
                             className="btn btn-danger btn-sm"
                             onClick={() => handleOpenDeleteModal(req.id)}
@@ -453,9 +492,9 @@ function ViewingRequests() {
         onStartChat={(partnerId, roomId) => startConversationWith(partnerId, roomId)}
       />
 
-      {showPayDepositModal && selectedRequest && (
+      {showPayDepositModal && selectedRequest && canPay(selectedRequest) && (
         <div className="modal-overlay" onClick={() => setShowPayDepositModal(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px' }}>
+          <div className="modal-content" role="dialog" aria-modal="true" aria-label="Đặt cọc giữ phòng" onClick={e => e.stopPropagation()} style={{ maxWidth: '480px', maxHeight: '90dvh', overflowY: 'auto' }}>
             <div className="modal-header">
               <h3>Đặt cọc giữ phòng {depositStep === 2 ? '— Quét mã QR' : ''}</h3>
               <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setShowPayDepositModal(false)}><X size={16} /></button>
@@ -483,6 +522,8 @@ function ViewingRequests() {
 
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
 
+              <HoldSummary item={selectedRequest} />
+              {selectedRequest.holdStage && <small>Chuyển đúng số tiền và mã lịch trước hạn. Cọc được trừ vào cọc hợp đồng ở kỳ đầu. Nếu đã chuyển, đừng chuyển lần nữa.</small>}
               {/* ===== STEP 1: Thông tin phòng + ngân hàng ===== */}
               {depositStep === 1 && (
                 <>

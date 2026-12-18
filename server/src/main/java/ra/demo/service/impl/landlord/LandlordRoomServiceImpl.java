@@ -227,6 +227,9 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
             }
         }
 
+        if (rentalRequestRepository.findAllByRoom(room).stream().anyMatch(r ->
+                r.paymentOpen() || (r.getHoldStage() != null && r.getStatus() == RequestStatus.DEPOSIT_SUBMITTED)))
+            throw new RuntimeException("Vui lòng chờ hoàn tất đối soát cọc trước khi thay đổi trạng thái phòng.");
         leakageAlerts.landlordChangedStatus(room, newStatus, user);
         room.setStatus(newStatus);
         Room updated = roomRepository.save(room);

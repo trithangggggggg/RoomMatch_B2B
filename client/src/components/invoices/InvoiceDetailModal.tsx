@@ -327,7 +327,7 @@ function InvoiceCharges({ invoice }: {
     charges.push({ label: 'Tiền phát sinh', amount: invoice.additionalFee });
   }
   if (invoice.viewingDepositCredit && invoice.viewingDepositCredit > 0) {
-    charges.push({ label: 'Khấu trừ cọc xem phòng', amount: -invoice.viewingDepositCredit, isCredit: true });
+    charges.push({ label: 'Khấu trừ cọc giữ phòng', amount: -invoice.viewingDepositCredit, isCredit: true });
   }
   if (invoice.tenantCashbackAmount && invoice.tenantCashbackAmount > 0) {
     charges.push({ label: '🎁 Quà dọn phòng Trozi', amount: -invoice.tenantCashbackAmount, isCredit: true });

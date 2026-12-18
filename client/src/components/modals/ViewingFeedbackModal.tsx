@@ -16,11 +16,12 @@ interface Props {
   id: number;
   roomName: string;
   appeal?: boolean;
+  free?: boolean;
   onClose: () => void;
   onSent: () => void;
 }
 
-export function ViewingFeedbackModal({ id, roomName, appeal, onClose, onSent }: Props) {
+export function ViewingFeedbackModal({ id, roomName, free, appeal, onClose, onSent }: Props) {
   const { showToast } = useAuth();
   const [choice, setChoice] = useState<ViewingFeedback>();
   const [busy, setBusy] = useState(false);
@@ -62,10 +63,10 @@ export function ViewingFeedbackModal({ id, roomName, appeal, onClose, onSent }: 
       <div className="viewing-feedback">
           {!appeal && <fieldset disabled={busy}>
             <legend>Buổi xem phòng của bạn thế nào?</legend>
-            {(Object.keys(feedbackLabels) as ViewingFeedback[]).map(key => (
+            {(Object.keys(feedbackLabels) as ViewingFeedback[]).filter(key => !free || key !== 'MATCHED_WAITING_CONTRACT').map(key => (
               <label className="feedback-choice" key={key}>
                 <input required type="radio" name="feedback" checked={choice === key} value={key} onChange={() => { setChoice(key); setConfirmed(false); }} />
-                {feedbackLabels[key]}
+                {free && key === 'MISMATCH_OR_UNAVAILABLE' ? 'Phòng sai mô tả hoặc đã hết' : feedbackLabels[key]}
               </label>
             ))}
           </fieldset>}
@@ -79,7 +80,7 @@ export function ViewingFeedbackModal({ id, roomName, appeal, onClose, onSent }: 
               <small>Chỉ Admin được cấp liên kết xem ảnh. Bạn có thể che thông tin riêng tư không liên quan trước khi gửi.</small>
             </label>
           </>}
-          {choice === 'MISMATCH_OR_UNAVAILABLE' && <small>Admin sẽ xem xét yêu cầu hoàn cọc. Khoản cọc chưa được hoàn.</small>}
+          {!free && choice === 'MISMATCH_OR_UNAVAILABLE' && <small>Admin sẽ xem xét yêu cầu hoàn cọc. Khoản cọc chưa được hoàn.</small>}
           {choice === 'MATCHED_WAITING_CONTRACT' && <small>Bạn có thể tiếp tục trao đổi hợp đồng với chủ trọ.</small>}
       <label className="report-lock"><input type="checkbox" checked={confirmed} disabled={busy}
         onChange={e => setConfirmed(e.target.checked)} /> Tôi đã kiểm tra nội dung và hiểu rằng chỉ được gửi một lần.</label>

@@ -314,7 +314,7 @@ export const AdminWallet: React.FC = () => {
           <small>Chờ tất toán {money(data?.pendingDepositReleaseAmount)} · Đã tất toán {money(data?.releasedContractDepositAmount)}</small>
         </div>
         <div>
-          <dt>Cọc xem phòng đang giữ</dt>
+          <dt>Cọc giữ phòng đang giữ</dt>
           <dd>{money(data?.holdingDepositAmount)}</dd>
           <small>Chờ duyệt {money(data?.pendingDepositAmount)} · Đã hoàn {money(data?.refundedDepositAmount)}</small>
         </div>
@@ -340,7 +340,7 @@ export const AdminWallet: React.FC = () => {
           boxShadow: 'var(--shadow-sm)'
         }}>
           <h3 style={{ fontSize: '1.05rem', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <TrendingUp size={18} style={{ color: 'var(--primary)' }} /> Thống kê Phí Sàn & Cọc xem phòng Theo Tháng ({selectedYear})
+            <TrendingUp size={18} style={{ color: 'var(--primary)' }} /> Thống kê Phí Sàn & Cọc giữ phòng Theo Tháng ({selectedYear})
           </h3>
           <div style={{ height: '220px', width: '100%' }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -360,7 +360,7 @@ export const AdminWallet: React.FC = () => {
                 <Legend verticalAlign="bottom" height={36} iconType="circle" />
                 <Bar dataKey="netPlatformRevenue" name="Doanh thu ròng" fill="#087c28" radius={[4, 4, 0, 0]} barSize={22} />
                 <Bar dataKey="tenantCashbackAmount" name="Quà dọn phòng" fill="#8b5cf6" radius={[4, 4, 0, 0]} barSize={22} />
-                <Bar dataKey="confirmedAmount" name="Cọc xem phòng đã duyệt" fill="#0ea5e9" radius={[4, 4, 0, 0]} barSize={22} />
+                <Bar dataKey="confirmedAmount" name="Cọc giữ phòng đã duyệt" fill="#0ea5e9" radius={[4, 4, 0, 0]} barSize={22} />
                 <Bar dataKey="pendingAmount" name="Cọc chờ duyệt" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={22} />
               </BarChart>
             </ResponsiveContainer>
@@ -374,7 +374,7 @@ export const AdminWallet: React.FC = () => {
         <button aria-pressed={activeTab==='contractDeposits'} className={'btn '+(activeTab==='contractDeposits'?'btn-primary':'btn-outline')} onClick={()=>setActiveTab('contractDeposits')}>
           Cọc hợp đồng đang giữ ({data?.heldDeposits?.filter(d => d.depositCustodyStatus !== 'RELEASED').length ?? 0})
         </button>
-        <button aria-pressed={activeTab==='viewingDeposits'} className={'btn '+(activeTab==='viewingDeposits'?'btn-primary':'btn-outline')} onClick={()=>setActiveTab('viewingDeposits')}>Cọc xem phòng {money(data?.viewingDeposit)}</button>
+        <button aria-pressed={activeTab==='viewingDeposits'} className={'btn '+(activeTab==='viewingDeposits'?'btn-primary':'btn-outline')} onClick={()=>setActiveTab('viewingDeposits')}>Cọc giữ phòng {money(data?.viewingDeposit)}</button>
       </nav>
       {activeTab === 'invoices' ? <SettlementTable items={data?.firstInvoices ?? []} submit={submit} busy={busy || loading}
         onReview={(id,beforeStart) => setReview({id,beforeStart})}/> :

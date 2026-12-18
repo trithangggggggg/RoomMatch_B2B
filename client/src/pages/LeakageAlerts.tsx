@@ -97,7 +97,7 @@ export default function LeakageAlerts() {
 
   async function review(item: Alert, decision?: Decision) {
     const violation = decision === 'CONFIRMED_VIOLATION';
-    const refund = item.depositStatus === 'REFUNDED'
+    const refund = item.depositAmount === 0 ? 'Lịch miễn phí, chỉ ghi nhận vi phạm.' : item.depositStatus === 'REFUNDED'
       ? 'Cọc đã được hoàn. Không chuyển tiền thêm.'
       : `Xác nhận bạn đã chuyển hoàn ${amount(item)} cho khách của lịch LH${item.rentalRequestId}. Thao tác này ghi nhận hoàn cọc trong ví.`;
     const result = await Swal.fire({
@@ -140,7 +140,7 @@ export default function LeakageAlerts() {
       {rows.map(item => {
         const expired = item.status === 'APPEAL_PENDING' && item.canResolve;
         const refunded = item.depositStatus === 'REFUNDED';
-        const canRefund = refunded || (item.depositStatus === 'DEPOSIT_CONFIRMED' && !item.depositCredited);
+        const canRefund = item.depositAmount === 0 || refunded || (item.depositStatus === 'DEPOSIT_CONFIRMED' && !item.depositCredited);
         return (
           <article className="leakage-card" key={item.id}>
             <div className="leakage-row">
@@ -165,7 +165,7 @@ export default function LeakageAlerts() {
               {item.canResolve && <>
                 <button className="btn btn-outline" disabled={busy} onClick={() => review(item, 'FALSE_POSITIVE')}>Không vi phạm</button>
                 <button className="btn btn-danger" disabled={busy || !canRefund} onClick={() => review(item, 'CONFIRMED_VIOLATION')}>
-                  {refunded ? 'Xác nhận vi phạm (đã hoàn cọc)' : `Vi phạm và hoàn ${amount(item)}`}
+                  {item.depositAmount === 0 ? 'Xác nhận vi phạm' : refunded ? 'Xác nhận vi phạm (đã hoàn cọc)' : `Vi phạm và hoàn ${amount(item)}`}
                 </button>
                 {!canRefund && <small>Cọc đã được khấu trừ hoặc giải ngân. Cần đối soát trước khi hoàn.</small>}
               </>}

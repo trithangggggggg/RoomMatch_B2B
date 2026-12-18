@@ -1,3 +1,4 @@
+import { HoldSummary } from './HoldActions';
 import React from 'react';
 import { RoomSummaryCard } from '../common/RoomSummaryCard';
 import { StatusBadge } from '../common/StatusBadge';
@@ -68,6 +69,7 @@ export const ViewingRequestDetailModal: React.FC<ViewingRequestDetailModalProps>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <strong>Trạng thái:</strong>
                   <StatusBadge status={requestDetail.status} type="request" />
+                    <HoldSummary item={requestDetail} />
                 </div>
 
                 {requestDetail.status === 'REJECTED' && requestDetail.rejectReason && (

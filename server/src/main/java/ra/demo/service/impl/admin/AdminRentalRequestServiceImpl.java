@@ -87,13 +87,17 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
     @Override
     @Transactional
     public void adminRefundDeposit(String email, Long id, String reason, boolean verifiedMismatch) {
+        Room room = roomRepository.findForMediaUpdate(rentalRequestRepository.roomIdFor(id).orElseThrow()).orElseThrow();
         RentalRequest request = rentalRequestRepository.findLockedById(id)
                 .orElseThrow(() -> new ra.demo.exception.CustomException("Không tìm thấy cọc",404));
         if (request.getStatus() != RequestStatus.DEPOSIT_CONFIRMED && request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED)
             throw new ra.demo.exception.CustomException("Cọc không thể hoàn",409);
         if (invoices.existsByViewingRequestId(id))
             throw new ra.demo.exception.CustomException("Cọc đã khấu trừ trên hóa đơn kỳ đầu. Không thể hoàn lần hai.",409);
-        Room room = roomRepository.findForMediaUpdate(request.getRoom().getId()).orElseThrow();
+
+        if (request.getHoldStage() != null && !contracts.findByRoomIdAndStatus(room.getId(),
+                ra.demo.model.enums.ContractStatus.PENDING_CONFIRM).isEmpty())
+            throw new ra.demo.exception.CustomException("Cần đóng dự thảo hợp đồng trước khi hoàn tiền.", 409);
         if (verifiedMismatch) {
             if (request.getStatus() != RequestStatus.DEPOSIT_CONFIRMED
                     || request.getPostViewingFeedback() != ra.demo.model.enums.ViewingFeedback.MISMATCH_OR_UNAVAILABLE
@@ -103,6 +107,7 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
             audit.record(email, "VERIFIED_MISMATCH", "RentalRequest", id, reason);
         }
         request.setStatus(RequestStatus.REFUNDED);
+        request.setStageDeadline(null);
         request.setRejectReason(reason);
         if (request.getDepositAmount() == null) request.setDepositAmount(fallback);
         if (room.getStatus() == RoomStatus.TEMPORARILY_HIDDEN
@@ -114,22 +119,32 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
         }
         rentalRequestRepository.save(request);
         audit.record(email, "REFUND_DEPOSIT", "RentalRequest", id, reason);
-        String message = "Đã hoàn cọc xem phòng " + room.getRoomName() + ". " + reason;
+        String message = "Đã hoàn cọc cho phòng " + room.getRoomName() + ". " + reason;
         notificationService.sendNotification(request.getTenant(), "Hoàn cọc", message, "/tenant/requests");
         notificationService.sendNotification(room.getLandlord(), "Hoàn cọc", message, "/landlord/requests");
     }
 
     private RentalRequestResponse confirm(String email, Long id, Double amount) {
+        Room room = roomRepository.findForMediaUpdate(rentalRequestRepository.roomIdFor(id).orElseThrow()).orElseThrow();
         RentalRequest request = rentalRequestRepository.findLockedById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
 
         double expected = request.getDepositAmount() == null ? fallback : request.getDepositAmount();
-        if (amount != null && (!Double.isFinite(amount) || amount != expected || request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED)) return null;
-        if (request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED) {
+        boolean due = amount != null && request.paymentOpen();
+        if (amount != null && (!Double.isFinite(amount) || amount != expected ||
+                (!due && request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED))) {
+            if (request.getHoldStage() == ra.demo.model.enums.HoldStage.PAYMENT_DUE
+                    || request.getHoldStage() == ra.demo.model.enums.HoldStage.VERIFYING)
+                for (User admin : userRepository.findByRole(UserRole.ADMIN))
+                    notificationService.sendNotification(admin, "Cần đối soát cọc LH" + id,
+                            "Giao dịch sai số tiền hoặc quá hạn. Kiểm tra sao kê trước khi xử lý.", "/admin/rental-requests");
+            return null;
+        }
+        if (!due && request.getStatus() != RequestStatus.DEPOSIT_SUBMITTED) {
             throw new RuntimeException("Yêu cầu này chưa được khai báo đặt cọc");
         }
 
-        Room room = roomRepository.findForMediaUpdate(request.getRoom().getId()).orElseThrow();
+
         if (room.getStatus() != RoomStatus.DISPLAYING) {
             throw new RuntimeException("Không thể duyệt cọc vì phòng hiện không còn ở trạng thái Đang hiển thị.");
         }
@@ -137,6 +152,10 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
         request.setDepositAmount(expected);
         audit.record(email, "CONFIRM_DEPOSIT", "RentalRequest", id, "LH" + id);
         request.setStatus(RequestStatus.DEPOSIT_CONFIRMED);
+        if (request.getHoldStage() != null) {
+            request.setHoldStage(ra.demo.model.enums.HoldStage.SIGNING);
+            request.setStageDeadline(java.time.Instant.now().plus(java.time.Duration.ofDays(1)));
+        }
         request.setDepositConfirmedAt(java.time.LocalDateTime.now());
         RentalRequest saved = rentalRequestRepository.save(request);
 
@@ -157,6 +176,7 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
                  otherReq.getStatus() == RequestStatus.ACCEPTED)) {
                 
                 otherReq.setStatus(RequestStatus.REJECTED);
+                otherReq.setStageDeadline(null);
                 otherReq.setRejectReason("Phòng đã được đặt cọc bởi khách thuê khác.");
                 rentalRequestRepository.save(otherReq);
                 

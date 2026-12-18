@@ -65,7 +65,7 @@ public class SettlementService {
 
     private RentalRequest credit(Invoice invoice, RequestStatus expected) {
         var request = requests.findLockedById(invoice.getViewingRequestId())
-                .orElseThrow(() -> new CustomException("Không tìm thấy cọc xem phòng", 409));
+                .orElseThrow(() -> new CustomException("Không tìm thấy cọc giữ phòng", 409));
         var contract = invoice.getContract();
         if (request.getStatus() != expected || !request.getTenant().getId().equals(contract.getTenant().getId())
                 || !request.getRoom().getId().equals(contract.getRoom().getId()))

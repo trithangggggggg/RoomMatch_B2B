@@ -1,3 +1,4 @@
+import { HoldActions, HoldSummary, type HoldInfo } from '../../components/modals/HoldActions';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch, requestStatuses } from '../../components/common/TableControls';
@@ -11,7 +12,7 @@ import { ViewingRequestDetailModal } from '../../components/modals/ViewingReques
 import { StatusBadge } from '../../components/common/StatusBadge';
 import Swal from 'sweetalert2';
 
-interface Request {
+interface Request extends HoldInfo {
   id: number;
   room: {
     id: number;
@@ -67,7 +68,7 @@ export const LandlordRequests: React.FC = () => {
     await startConversationWith(tenantId, roomId);
   };
 
-  const { data, isPending: loading } = usePortalQuery<PortalPage<Request>>('requests', `/rental-requests/landlord?size=1000`);
+  const { data, isPending: loading, refetch } = usePortalQuery<PortalPage<Request>>('requests', `/rental-requests/landlord?size=1000`);
   const requests = data?.content ?? [];
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export const LandlordRequests: React.FC = () => {
 
   const cancelPaid = async (id: number) => {
     const result = await Swal.fire({
-      title: 'Hủy lịch đã cọc LH' + id + '?', icon: 'warning',
+      title: 'Hủy giao dịch đã cọc LH' + id + '?', icon: 'warning',
       text: 'Bạn sẽ bị trừ 5 điểm uy tín. Admin sẽ đối soát để hoàn cọc cho khách.',
       showCancelButton: true, cancelButtonText: 'Giữ lịch', confirmButtonText: 'Hủy lịch', focusCancel: true,
     });
@@ -107,7 +108,7 @@ export const LandlordRequests: React.FC = () => {
   const handleAccept = async (id: number) => {
     try {
       await api.put(`/rental-requests/${id}/status?status=ACCEPTED`);
-      showToast('Đã chấp nhận yêu cầu thuê trọ', 'success');
+      showToast('Đã duyệt lịch xem phòng', 'success');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Thao tác thất bại', 'error');
     }
@@ -259,7 +260,7 @@ export const LandlordRequests: React.FC = () => {
                         <Calendar size={14} style={{ color: 'var(--primary)' }} />
                         <span>{fmtTime(req.preferredViewingTime)}</span>
                       </div>
-                      <div className="table-subtext">Cọc xem phòng: 50.000 đ</div>
+                      <HoldSummary item={req} />
                     </td>
                     <td style={{ maxWidth: '220px', fontSize: '0.83rem', color: 'var(--text-muted)' }}>
                       {req.message || '—'}
@@ -290,9 +291,10 @@ export const LandlordRequests: React.FC = () => {
                             </button>
                           )}
 
-                          {req.status === 'DEPOSIT_CONFIRMED' && (req.landlordCancelledAt
+                          <HoldActions item={req} role="LANDLORD" refresh={refetch} />
+                      {req.status === 'DEPOSIT_CONFIRMED' && req.holdStage !== 'CREDITED' && (req.landlordCancelledAt
                             ? <small>Đã hủy, chờ hoàn cọc</small>
-                            : <button className="btn btn-outline btn-sm" disabled={actionLoading} onClick={() => cancelPaid(req.id)}>Hủy lịch đã cọc</button>)}
+                            : <button className="btn btn-outline btn-sm" disabled={actionLoading} onClick={() => cancelPaid(req.id)}>Hủy giữ phòng</button>)}
                           {req.status === 'PENDING' ? (
                             <>
                               <button 
@@ -312,7 +314,7 @@ export const LandlordRequests: React.FC = () => {
                                 <X size={14} /> Từ chối
                               </button>
                             </>
-                          ) : ['CANCELLED','REJECTED'].includes(req.status) && (
+                          ) : !req.depositAmount && ['CANCELLED','REJECTED'].includes(req.status) && (
                             <button
                               className="btn btn-danger btn-sm"
                               style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
@@ -371,6 +373,12 @@ export const LandlordRequests: React.FC = () => {
                         {fmtShort(req.preferredViewingTime)}
                       </span>
                       <StatusBadge status={req.status} type="request" />
+                    </div>
+                    <HoldSummary item={req} />
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                      <HoldActions item={req} role="LANDLORD" refresh={refetch} />
+                      {req.status === 'DEPOSIT_CONFIRMED' && req.holdStage !== 'CREDITED' && !req.landlordCancelledAt &&
+                        <button className="btn btn-outline btn-sm" disabled={actionLoading} onClick={() => cancelPaid(req.id)}>Hủy giữ phòng</button>}
                     </div>
                     {req.status === 'PENDING' && (
                       <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }} onClick={e => e.stopPropagation()}>

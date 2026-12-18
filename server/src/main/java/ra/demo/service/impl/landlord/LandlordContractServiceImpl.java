@@ -98,6 +98,18 @@ public class LandlordContractServiceImpl implements LandlordContractService {
             throw new CustomException("Vui lòng đề nghị khách thuê bổ sung số CMND/CCCD trong hồ sơ trước khi lập hợp đồng.");
         }
 
+        for (var booking : rentalRequestRepository.findAllByRoom(room)) {
+            if (booking.getStatus() == RequestStatus.DEPOSIT_CONFIRMED) {
+                if (!booking.getTenant().getId().equals(tenant.getId()) || booking.getLandlordCancelledAt() != null
+                        || booking.getHoldStage() == ra.demo.model.enums.HoldStage.REVIEW)
+                    throw new CustomException("Phòng đang giữ cọc hoặc chờ đối soát.", 409);
+            } else if (booking.paymentOpen() || booking.getStatus() == RequestStatus.DEPOSIT_SUBMITTED
+                    || (booking.getHoldStage() != null && booking.getTenant().getId().equals(tenant.getId())
+                    && (booking.getStatus() == RequestStatus.PENDING || booking.getStatus() == RequestStatus.ACCEPTED))) {
+                throw new CustomException("Hãy hoàn tất bước giữ phòng trước khi lập hợp đồng.", 409);
+            }
+        }
+
         identities.requireRecipient(room.getLandlord());
         Contract contract = Contract.builder()
                 .room(room)

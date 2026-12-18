@@ -16,6 +16,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class ContactAccessService {
+    private static final List<RequestStatus> APPROVED = List.of(RequestStatus.ACCEPTED, RequestStatus.DEPOSIT_SUBMITTED);
     private static final List<RequestStatus> PAID = List.of(RequestStatus.DEPOSIT_CONFIRMED, RequestStatus.DISBURSED);
     private final RentalRequestRepository requests;
     private final ContractRepository contracts;
@@ -26,11 +27,13 @@ public class ContactAccessService {
         if (viewer.getRole() == UserRole.ADMIN || viewer.getId().equals(room.getLandlord().getId())) return true;
         return viewer.getRole() == UserRole.TENANT &&
                 (requests.existsByTenantIdAndRoomIdAndStatusIn(viewer.getId(), room.getId(), PAID)
+                || requests.existsByTenantIdAndRoomIdAndHoldStageIsNotNullAndStatusIn(viewer.getId(), room.getId(), APPROVED)
                 || contracts.existsByTenantIdAndRoomIdAndStatus(viewer.getId(), room.getId(), ContractStatus.ACTIVE));
     }
 
     public boolean canShareInChat(Long tenantId, Long landlordId) {
         return requests.existsByTenantIdAndRoomLandlordIdAndStatusIn(tenantId, landlordId, PAID)
+                || requests.existsByTenantIdAndRoomLandlordIdAndHoldStageIsNotNullAndStatusIn(tenantId, landlordId, APPROVED)
                 || contracts.existsByTenantIdAndLandlordIdAndStatus(tenantId, landlordId, ContractStatus.ACTIVE);
     }
 }

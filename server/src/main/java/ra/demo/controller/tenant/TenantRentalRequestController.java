@@ -28,6 +28,16 @@ public class TenantRentalRequestController {
     @Autowired
     private CommonRentalRequestService commonRentalRequestService;
 
+    @Autowired private ra.demo.service.common.ViewingHoldService holds;
+
+    @PutMapping("/{id}/hold")
+    @PreAuthorize("hasAnyRole('TENANT', 'LANDLORD', 'ADMIN')")
+    public void changeHold(Principal principal, @PathVariable Long id,
+                           @RequestParam ra.demo.service.common.ViewingHoldService.Action action,
+                           @RequestParam(required = false) String time) {
+        holds.act(principal.getName(), id, action, time);
+    }
+
     @PostMapping("/{roomId}")
     @PreAuthorize("hasRole('TENANT')")
     public ResponseEntity<?> createRentalRequest(

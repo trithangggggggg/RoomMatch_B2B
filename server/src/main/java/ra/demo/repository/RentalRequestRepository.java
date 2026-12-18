@@ -27,6 +27,16 @@ public interface RentalRequestRepository extends JpaRepository<RentalRequest, Lo
     List<RentalRequest> findDueForFeedback(@Param("status") RequestStatus status, @Param("cutoff") String cutoff);
 
 
+    @Query("select r.room.id from RentalRequest r where r.id = :id")
+    java.util.Optional<Long> roomIdFor(@Param("id") Long id);
+
+    @Query("select r.id from RentalRequest r where r.stageDeadline <= :now and r.status in :statuses")
+    List<Long> dueIds(@Param("now") java.time.Instant now, @Param("statuses") List<RequestStatus> statuses);
+
+    long countByTenantAndHoldStageIsNotNullAndStatusIn(User tenant, List<RequestStatus> statuses);
+    boolean existsByTenantIdAndRoomIdAndHoldStageIsNotNullAndStatusIn(Long tenantId, Long roomId, List<RequestStatus> statuses);
+    boolean existsByTenantIdAndRoomLandlordIdAndHoldStageIsNotNullAndStatusIn(Long tenantId, Long landlordId, List<RequestStatus> statuses);
+
     Page<RentalRequest> findAllByTenant(User tenant, Pageable pageable);
 
     @Query("SELECT r FROM RentalRequest r WHERE r.room.landlord = :landlord AND (:status IS NULL OR r.status = :status)")

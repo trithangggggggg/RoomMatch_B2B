@@ -5,6 +5,8 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import ra.demo.model.enums.HoldStage;
+import java.time.Instant;
 import ra.demo.model.enums.RequestStatus;
 import ra.demo.model.enums.ViewingFeedback;
 
@@ -21,6 +23,11 @@ public class RentalRequest {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Enumerated(EnumType.STRING)
+    @Column(length = 24)
+    private HoldStage holdStage;
+    private Instant stageDeadline;
+    private Instant viewingAt;
     private Double depositAmount;
     private LocalDateTime depositConfirmedAt;
     private LocalDateTime landlordCancelledAt;
@@ -53,6 +60,16 @@ public class RentalRequest {
 
     @Column(name = "reject_reason")
     private String rejectReason;
+
+    public boolean paymentOpen() {
+        return status == RequestStatus.ACCEPTED && holdStage == HoldStage.PAYMENT_DUE
+                && stageDeadline != null && Instant.now().isBefore(stageDeadline);
+    }
+
+    public boolean blocksNewHold() {
+        return status == RequestStatus.DEPOSIT_SUBMITTED || status == RequestStatus.DEPOSIT_CONFIRMED
+                || (status == RequestStatus.ACCEPTED && (holdStage == null || paymentOpen()));
+    }
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

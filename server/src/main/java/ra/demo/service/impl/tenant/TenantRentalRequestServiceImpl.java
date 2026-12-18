@@ -47,7 +47,7 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
     @Override
     @Transactional
     public RentalRequest createRequest(String email, Long roomId, RentalRequestDto dto) {
-        User tenant = userRepository.findByEmail(email)
+        User tenant = userRepository.findLockedByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
 
         if (invoices.existsByContractTenantIdAndFalseClaimRestrictionThroughGreaterThanEqual(
@@ -67,7 +67,11 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
             throw new RuntimeException("Phòng trọ này hiện tại không khả dụng để thuê");
         }
 
-        if (rentalRequestRepository.existsByTenantAndRoomAndStatus(tenant, room, RequestStatus.PENDING)) {
+        var active = List.of(RequestStatus.PENDING, RequestStatus.ACCEPTED, RequestStatus.DEPOSIT_SUBMITTED);
+        if (rentalRequestRepository.countByTenantAndHoldStageIsNotNullAndStatusIn(tenant, active) >= 5)
+            throw new RuntimeException("Bạn có 5 lịch đang mở. Hãy kết thúc lịch không còn nhu cầu trước khi đặt thêm.");
+        if (rentalRequestRepository.findAllByRoom(room).stream().anyMatch(r ->
+                r.getTenant().getId().equals(tenant.getId()) && active.contains(r.getStatus()))) {
             throw new RuntimeException("Bạn đang có một yêu cầu thuê chờ xử lý cho phòng trọ này rồi.");
         }
 
@@ -76,6 +80,9 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
                 .room(room)
                 .message(dto.getMessage())
                 .preferredViewingTime(dto.getPreferredViewingTime())
+                .viewingAt(ra.demo.service.common.ViewingHoldService.futureTime(dto.getPreferredViewingTime()))
+                .holdStage(ra.demo.model.enums.HoldStage.VIEWING)
+                .stageDeadline(java.time.Instant.now().plus(java.time.Duration.ofDays(1)))
                 .status(RequestStatus.PENDING)
                 .build();
 
@@ -83,8 +90,8 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
 
         notificationService.sendNotification(
                 room.getLandlord(),
-                "Yêu cầu thuê phòng mới",
-                "Người thuê " + tenant.getFullName() + " đã gửi yêu cầu thuê / xem phòng cho: " + room.getRoomName(),
+                "Lịch xem phòng mới",
+                "Người thuê " + tenant.getFullName() + " đã gửi lịch xem miễn phí cho phòng " + room.getRoomName(),
                 "/landlord/requests"
         );
 
@@ -140,6 +147,8 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
             throw new RuntimeException("Chỉ có thể xóa lịch hẹn đã hủy hoặc đã bị từ chối. Không thể xóa giao dịch đang hoạt động hoặc đã phát sinh đặt cọc.");
         }
 
+        if (request.getPostViewingFeedback() != null || request.getDepositAmount() != null)
+            throw new RuntimeException("Cần lưu lịch sử để đối soát giao dịch và phản hồi.");
         rentalRequestRepository.delete(request);
     }
 
@@ -149,6 +158,7 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
         User tenant = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
 
+        roomRepository.findForMediaUpdate(rentalRequestRepository.roomIdFor(id).orElseThrow()).orElseThrow();
         RentalRequest request = rentalRequestRepository.findLockedById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy yêu cầu thuê phòng"));
 
@@ -164,15 +174,20 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
             throw new RuntimeException("Phòng này hiện đã được đặt cọc hoặc không còn trống để giao dịch.");
         }
 
-        roomRepository.findForMediaUpdate(request.getRoom().getId()).orElseThrow();
+        if (request.getHoldStage() != null && !request.paymentOpen())
+            throw new RuntimeException("Chỉ chuyển tiền khi chủ trọ đã duyệt giữ phòng và mã còn hạn.");
         boolean anotherDepositPending = rentalRequestRepository.findAllByRoom(request.getRoom()).stream()
                 .anyMatch(other -> !other.getId().equals(request.getId()) &&
-                        (other.getStatus() == RequestStatus.DEPOSIT_SUBMITTED || other.getStatus() == RequestStatus.DEPOSIT_CONFIRMED));
+                        (other.getStatus() == RequestStatus.DEPOSIT_SUBMITTED || other.getStatus() == RequestStatus.DEPOSIT_CONFIRMED || other.paymentOpen()));
         if (anotherDepositPending) {
             throw new RuntimeException("Phòng này hiện đang có khách thuê khác chờ xác nhận cọc giữ chỗ.");
         }
 
-        request.setDepositAmount(adminViewingDeposit);
+        if (request.getHoldStage() == null) request.setDepositAmount(adminViewingDeposit);
+        else {
+            request.setHoldStage(ra.demo.model.enums.HoldStage.VERIFYING);
+            request.setStageDeadline(null);
+        }
         request.setStatus(RequestStatus.DEPOSIT_SUBMITTED);
         RentalRequest saved = rentalRequestRepository.save(request);
 

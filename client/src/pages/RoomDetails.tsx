@@ -430,7 +430,7 @@ export const RoomDetails: React.FC = () => {
 
                 {!room.landlordContactUnlocked && (
                   <small style={{ display: 'block', marginTop: 12, color: 'var(--text-muted)' }}>
-                    Đặt cọc xem phòng 50.000 đ để mở khóa SĐT &amp; địa chỉ chi tiết
+                    Xem miễn phí. Số điện thoại và địa chỉ hiện khi chủ trọ duyệt lịch.
                   </small>
                 )}
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem' }}>
@@ -470,7 +470,8 @@ export const RoomDetails: React.FC = () => {
           busy={bookingLoading} disabled={!viewingTime} submitLabel="Gửi yêu cầu"
           onClose={() => { setBookingModalOpen(false); setBookingMsg(''); setViewingTime(''); }}>
                 <div className="form-group">
-                  <label htmlFor="viewing-time">Thời gian mong muốn xem phòng</label>
+                  <p>Xem phòng miễn phí. Chỉ cọc khi bạn muốn thuê sau khi xem và chủ trọ duyệt giữ phòng.</p>
+              <label htmlFor="viewing-time">Thời gian xem (giờ Việt Nam)</label>
                   <input
                     type="datetime-local"
                     id="viewing-time"

@@ -57,10 +57,12 @@ public class CommonRentalRequestServiceImpl implements CommonRentalRequestServic
         User viewer = SecurityUtils.currentUserOrNull();
         boolean admin = viewer != null && viewer.getRole() == UserRole.ADMIN;
         boolean owner = viewer != null && landlord != null && viewer.getId().equals(landlord.getId());
+        boolean approved = request.getHoldStage() != null && (request.getStatus() == RequestStatus.ACCEPTED
+                || request.getStatus() == RequestStatus.DEPOSIT_SUBMITTED);
         boolean paid = request.getStatus() == RequestStatus.DISBURSED
                 || request.getStatus() == RequestStatus.DEPOSIT_CONFIRMED;
-        boolean exposeLandlordContact = admin || owner || paid;
-        boolean exposeTenantContact = admin || paid || (viewer != null && request.getTenant() != null
+        boolean exposeLandlordContact = admin || owner || approved || paid;
+        boolean exposeTenantContact = admin || approved || paid || (viewer != null && request.getTenant() != null
                 && viewer.getId().equals(request.getTenant().getId()));
 
         RentalRequestResponse.LandlordInfo landlordInfo = null;
@@ -96,6 +98,7 @@ public class CommonRentalRequestServiceImpl implements CommonRentalRequestServic
                 .preferredViewingTime(exposeTenantContact ? request.getPreferredViewingTime()
                         : ContactLeakageFilter.mask(request.getPreferredViewingTime()))
                 .status(request.getStatus())
+                .holdStage(request.getHoldStage()).stageDeadline(request.getStageDeadline()).viewingAt(request.getViewingAt())
                 .landlordCancelledAt(request.getLandlordCancelledAt())
                 .postViewingFeedback(owner && !admin ? null : request.getPostViewingFeedback())
                 .rejectReason(exposeLandlordContact ? request.getRejectReason() : ContactLeakageFilter.mask(request.getRejectReason()))
@@ -118,6 +121,7 @@ public class CommonRentalRequestServiceImpl implements CommonRentalRequestServic
                     .build());
         }
 
+        if (request.getHoldStage() != null && !request.paymentOpen()) return builder.build();
         PlatformBankService.BankInfo bank = platformBankService.getBankInfo();
         builder.adminBankName(bank.bankName())
                .adminBankId(bank.bankId())

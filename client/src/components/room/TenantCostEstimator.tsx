@@ -97,7 +97,7 @@ export const TenantCostEstimator: React.FC<TenantCostEstimatorProps> = ({
               <strong>{fmt(moveInTotal)}</strong>
             </div>
             <p className="tenant-estimator-note">
-              Cọc xem phòng <strong>50.000 đ</strong> (nếu đặt lịch qua Sàn) được khấu trừ 100% vào tiền cọc hợp đồng — không mất thêm.
+              Xem phòng <strong>miễn phí</strong>. Nếu bạn đặt cọc giữ phòng, kiểm tra phần khấu trừ trên hóa đơn kỳ đầu.
             </p>
           </div>
         </div>

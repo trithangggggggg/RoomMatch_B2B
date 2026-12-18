@@ -65,6 +65,7 @@ class PaymentFlowTest {
     @Test void refund() {
         var room = Room.builder().id(9L).status(RoomStatus.TEMPORARILY_HIDDEN).build();
         var req = RentalRequest.builder().room(room).status(RequestStatus.DEPOSIT_CONFIRMED).build();
+        when(requests.roomIdFor(1L)).thenReturn(Optional.of(9L));
         when(requests.findLockedById(1L)).thenReturn(Optional.of(req));
         when(rooms.findForMediaUpdate(9L)).thenReturn(Optional.of(room));
         deposits.adminRefundDeposit("admin",1L,"Hủy");
@@ -89,6 +90,7 @@ class PaymentFlowTest {
         var tenant = User.builder().fullName("Tenant").build();
         var request = RentalRequest.builder().id(1L).tenant(tenant).room(room)
                 .status(RequestStatus.DEPOSIT_SUBMITTED).depositAmount(50000d).build();
+        when(requests.roomIdFor(1L)).thenReturn(Optional.of(9L));
         when(requests.findLockedById(1L)).thenReturn(Optional.of(request));
         when(rooms.findForMediaUpdate(9L)).thenReturn(Optional.of(room));
         when(requests.save(request)).thenReturn(request);

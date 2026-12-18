@@ -78,7 +78,7 @@ export function EscrowReview({ invoice, busy, submit, onClose, beforeStart }: {
           <strong>Hạn xử lý {localTime(invoice.slaDeadlineAt)}</strong>
           <p>{invoice.disputeReason}</p>
         </div>}
-        <p>Sàn đang giữ <strong>{money(gross)}</strong>, gồm {money(invoice.viewingDepositCredit)} cọc xem phòng.</p>
+        <p>Sàn đang giữ <strong>{money(gross)}</strong>, gồm {money(invoice.viewingDepositCredit)} cọc giữ phòng.</p>
         {invoice.tenantCashbackAmount > 0 && <p>Đã trừ quà dọn phòng {money(invoice.tenantCashbackAmount)}. Khoản quà không hoàn bằng tiền mặt.</p>}
         {invoice.payoutBlocked && <p className="escrow-note escrow-warning">Tài khoản nhận tiền bị khóa. Không chuyển tiền cho chủ trọ khi chưa đối soát.</p>}
         {fullOnly ? <p>Hoàn toàn bộ tiền kỳ đầu và chấm dứt hợp đồng.</p> :
