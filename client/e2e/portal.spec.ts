@@ -161,6 +161,20 @@ for (const [path, action, confirm, endpoint] of [
   });
 }
 
+test('room contact card stays clear of footer services across the tablet breakpoint', async ({ page }) => {
+  await page.goto('/rooms/8');
+  const contact = page.locator('.detail-sidebar .sidebar-card').last();
+  await expect(contact).toBeVisible();
+  for (const width of [320, 390, 768, 964, 1024, 1025, 1366]) {
+    await page.setViewportSize({ width, height: 910 });
+    await page.locator('.footer-services').scrollIntoViewIfNeeded();
+    const card = await contact.boundingBox();
+    const footer = await page.locator('.footer-services').boundingBox();
+    expect(card!.y + card!.height, 'Contact card at ' + width + 'px').toBeLessThanOrEqual(footer!.y);
+    await expect(page.locator('.detail-sidebar')).toHaveCSS('top', width <= 1024 ? '0px' : '80px');
+  }
+});
+
 test('tenant submits one viewing request for a displayed room', async ({ page }) => {
   await session(page);
   await page.setViewportSize({ width: 390, height: 844 });
