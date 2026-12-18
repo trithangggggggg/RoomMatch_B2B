@@ -130,12 +130,6 @@ export const TenantContracts: React.FC = () => {
     currentPage * ITEMS_PER_PAGE
   );
 
-  const handleReviewSuccess = () => {
-    showToast("Đánh giá thành công", "success");
-
-    setShowReviewModal(false);
-    setReviewContract(null);
-  };
 
   if (loading) {
     return <TableSkeleton />;
@@ -367,7 +361,6 @@ export const TenantContracts: React.FC = () => {
           setShowReviewModal(false);
           setReviewContract(null);
         }}
-        onSuccess={handleReviewSuccess}
       />
     </div>
   );

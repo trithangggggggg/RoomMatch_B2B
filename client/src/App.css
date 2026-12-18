@@ -530,10 +530,10 @@
 .modal-header > button:last-child,
 .modal-close-btn,
 .concierge-close-btn {
-  width: 32px !important;
-  height: 32px !important;
-  min-width: 32px;
-  min-height: 32px !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px;
+  min-height: 44px !important;
   padding: 0 !important;
   border-radius: 50% !important;
   border: 1px solid var(--border-color) !important;

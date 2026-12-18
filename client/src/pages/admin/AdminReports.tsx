@@ -5,7 +5,7 @@ import { useAuth } from '../../store/AuthContext';
 import { Eye, Check, X, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import api from '../../apis/axiosClient';
-import Swal from 'sweetalert2';
+import { ModerationDeleteDialog } from './ModerationDeleteDialog';
 
 interface Report {
   id: number;
@@ -35,7 +35,8 @@ export const AdminReports: React.FC = () => {
 
   // Pagination & Search
   const [params, setParams] = useSearchParams();
-  const pendingOnly = params.get('status') === 'PENDING';
+  const status = params.get('status') || '';
+  const filter = ['PENDING', 'RESOLVED', 'REJECTED'].includes(status) ? status : '';
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const latestRequest = React.useRef(0);
@@ -62,7 +63,7 @@ export const AdminReports: React.FC = () => {
     setLoading(true);
     try {
       let query = `/admin/reports?page=${page}&size=10`;
-      if (pendingOnly) query += '&status=PENDING';
+      if (filter) query += '&status=' + filter;
       if (appliedSearch) query += `&search=${encodeURIComponent(appliedSearch)}`;
       const res = await api.get(query);
       if (request !== latestRequest.current) return;
@@ -75,7 +76,7 @@ export const AdminReports: React.FC = () => {
     } finally {
       if (request === latestRequest.current) setLoading(false);
     }
-  }, [page, pendingOnly, appliedSearch, showToast]);
+  }, [page, filter, appliedSearch, showToast]);
 
   useEffect(() => {
     fetchReports();
@@ -88,24 +89,10 @@ export const AdminReports: React.FC = () => {
     if (page === 0 && search === appliedSearch) void fetchReports();
   };
 
-  const handleDeleteReport = async (id: number) => {
-    const result = await Swal.fire({
-      title: 'Xác nhận xóa',
-      text: 'Bạn có chắc muốn xóa vĩnh viễn báo cáo này khỏi cơ sở dữ liệu?',
-      icon: 'error',
-      showCancelButton: true,
-      confirmButtonText: 'Xóa',
-      cancelButtonText: 'Hủy'
-    });
-    if (!result.isConfirmed) return;
-    
-    try {
-      await api.delete(`/admin/reports/${id}`);
-      setReports(prev => prev.filter(r => r.id !== id));
-      showToast('Đã xóa báo cáo', 'success');
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Xóa báo cáo thất bại', 'error');
-    }
+  const [deleting, setDeleting] = useState<number | null>(null);
+  const handleDeleteReport = (id: number) => {
+    setViewReport(null);
+    setDeleting(id);
   };
 
   const handleOpenResolveModal = (id: number, status: 'RESOLVED' | 'REJECTED') => {
@@ -162,8 +149,8 @@ export const AdminReports: React.FC = () => {
 
   const getStatusLabel = (status: string) => {
     switch (status) {
-      case 'RESOLVED': return 'Đã xử lý';
-      case 'REJECTED': return 'Đã từ chối';
+      case 'RESOLVED': return 'Đã xác nhận vi phạm';
+      case 'REJECTED': return 'Đã bác báo cáo';
       case 'PENDING': return 'Chờ xử lý';
       default: return 'Đã đóng';
     }
@@ -175,6 +162,12 @@ export const AdminReports: React.FC = () => {
 
   return (
     <div>
+      {deleting !== null && <ModerationDeleteDialog id={deleting} resource="reports"
+        onClose={() => setDeleting(null)} onDeleted={() => {
+          showToast('Đã xóa báo cáo', 'success');
+          if (reports.length === 1 && page > 0) setPage(page - 1);
+          else void fetchReports();
+        }}/>}
       <div className="portal-title-row">
         <h2>Giải quyết báo cáo vi phạm</h2>
       </div>
@@ -188,11 +181,17 @@ export const AdminReports: React.FC = () => {
         borderRadius: '12px',
         border: '1px solid var(--border-color)'
       }}>
-        <label><input type="checkbox" checked={pendingOnly} onChange={e => {
-          setPage(0);
-          setParams(e.target.checked ? { status: 'PENDING' } : {});
-        }} /> Chỉ báo cáo chờ xử lý</label>
-        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.5rem', flex: 1, minWidth: '280px' }}>
+        <select className="input-control" style={{ width: 'auto' }} aria-label="Trạng thái báo cáo"
+          value={filter} onChange={e => {
+            setPage(0);
+            setParams(e.target.value ? { status: e.target.value } : {});
+          }}>
+          <option value="">Tất cả trạng thái</option>
+          <option value="PENDING">Chờ xử lý</option>
+          <option value="RESOLVED">Đã xác nhận vi phạm</option>
+          <option value="REJECTED">Đã bác báo cáo</option>
+        </select>
+        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.5rem', flex: 1, minWidth: 'min(100%, 280px)' }}>
           <div style={{ position: 'relative', width: '100%', maxWidth: '400px' }}>
             <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input
@@ -252,13 +251,13 @@ export const AdminReports: React.FC = () => {
                           className="btn btn-primary btn-sm"
                           style={{ backgroundColor: 'var(--success)' }}
                         >
-                          <Check size={14} /> Duyệt phạt
+                          <Check size={14} /> Xác nhận vi phạm
                         </button>
                         <button 
                           onClick={() => handleOpenResolveModal(rep.id, 'REJECTED')} 
-                          className="btn btn-danger btn-sm"
+                          className="btn btn-outline btn-sm"
                         >
-                          <X size={14} /> Bỏ qua
+                          <X size={14} /> Bác báo cáo
                         </button>
                       </div>
                     ) : (
@@ -314,6 +313,7 @@ export const AdminReports: React.FC = () => {
         onClose={() => setResolveModalOpen(false)} onSubmit={handleResolveSubmit}
         error={error} busy={actionLoading} danger={lockLandlord && impact !== null}
         submitLabel={lockLandlord ? impact === null ? 'Kiểm tra trước khi khóa' : 'Xác nhận khóa tài khoản' : 'Gửi kết quả'}>
+        <small>{(reports.find(r => r.id === selectedReportId) ?? initialReport)?.room.roomName}</small>
         <label htmlFor="resolve-note">Phản hồi cho người báo cáo</label>
         <textarea id="resolve-note" className="input-control" rows={3} maxLength={1000}
           placeholder="Nêu lý do và hướng xử lý…" value={processingNote} disabled={actionLoading}
@@ -335,10 +335,10 @@ export const AdminReports: React.FC = () => {
           <div className="modal-content" style={{ maxWidth: '420px' }}>
             <div className="modal-header">
               <h3>Chi tiết Báo cáo #{viewReport.id}</h3>
-              <button onClick={() => setViewReport(null)} className="modal-close-btn"><X size={20} /></button>
+              <button onClick={() => setViewReport(null)} aria-label="Đóng" className="modal-close-btn"><X size={20} /></button>
             </div>
             <div className="modal-body">
-              <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(78px, 32%) minmax(0,1fr)', gap: '1rem', marginBottom: '1rem' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Người báo cáo:</span>
                 <span style={{ fontWeight: 600 }}>{viewReport.reporter.fullName}</span>
                 

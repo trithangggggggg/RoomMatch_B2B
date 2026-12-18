@@ -336,3 +336,42 @@ test('private viewing feedback requires confirmation and does not promise a refu
   expect((await sent).postData()).toContain('MISMATCH_OR_UNAVAILABLE');
   await expect(dialog).toBeHidden();
 });
+
+test('admin can reject a report without a lock option and sends separate notes', async ({ page }) => {
+  await session(page, 'ADMIN');
+  await page.setViewportSize({ width: 390, height: 680 });
+  const report = { id: 54, status: 'PENDING', reporter: account, room: { id: 8, roomName: 'Phòng A' },
+    reason: 'Sai giá', createdAt: '2026-12-01' };
+  await page.route('**/api/admin/reports?*', route => route.fulfill({ json: { content: [report], totalPages: 1 } }));
+  await page.goto('/admin/reports?status=PENDING');
+  await page.getByRole('button', { name: 'Bác báo cáo' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await dialog.locator('#resolve-note').fill('Đã kiểm tra giá');
+  await dialog.locator('#internal-note').fill('Nội bộ');
+  const write = page.waitForRequest(req => req.url().endsWith('/admin/reports/54') && req.method() === 'PUT');
+  await dialog.getByText('Gửi kết quả').click();
+  expect((await write).postDataJSON()).toEqual({
+    status: 'REJECTED', note: 'Đã kiểm tra giá', internalNote: 'Nội bộ', lockLandlord: false, visibleRooms: null,
+  });
+});
+
+test('invoice dispute shows the amount and stays open on network failure', async ({ page }) => {
+  await session(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route('**/api/v1/invoices/tenant*', route => route.fulfill({ json: { content: [{
+    id: 52, contractId: 6, totalAmount: 950000, viewingDepositCredit: 50000, month: 11, year: 2026,
+    roomName: 'Phòng A', status: 'PAID', paymentRecipient: 'PLATFORM', payoutStatus: 'WAITING_CHECKIN',
+    disbursementUnlockAt: '2099-01-01',
+  }], totalPages: 1 } }));
+  await page.route('**/api/v1/invoices/52/dispute', route => route.abort());
+  await page.goto('/tenant/invoices');
+  await page.getByText('Khiếu nại / Giữ tiền cọc').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Hợp đồng #6');
+  await expect(dialog).toContainText('1.000.000');
+  await dialog.getByRole('textbox').fill('Không nhận được phòng');
+  await dialog.getByText('Gửi khiếu nại').click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('textbox')).toHaveValue('Không nhận được phòng');
+});

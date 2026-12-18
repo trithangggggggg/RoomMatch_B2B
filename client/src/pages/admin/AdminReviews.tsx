@@ -4,7 +4,7 @@ import { useAuth } from '../../store/AuthContext';
 import { Search, ChevronLeft, ChevronRight, Eye, Trash2, X, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../../apis/axiosClient';
-import Swal from 'sweetalert2';
+import { ModerationDeleteDialog } from './ModerationDeleteDialog';
 
 interface Review {
   id: number;
@@ -71,29 +71,20 @@ export const AdminReviews: React.FC = () => {
     if (page === 0 && search === appliedSearch) void fetchReviews();
   };
 
-  const handleDeleteReview = async (id: number) => {
-    const result = await Swal.fire({
-      title: 'Xác nhận xóa',
-      text: 'Bạn có chắc muốn xóa đánh giá này? Dữ liệu không thể khôi phục.',
-      icon: 'error',
-      showCancelButton: true,
-      confirmButtonText: 'Xóa',
-      cancelButtonText: 'Hủy'
-    });
-    if (!result.isConfirmed) return;
-    
-    try {
-      await api.delete(`/admin/reviews/${id}`);
-      setReviews(prev => prev.filter(r => r.id !== id));
-      showToast('Đã xóa đánh giá', 'success');
-      setViewReview(null);
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Xóa đánh giá thất bại', 'error');
-    }
+  const [deleting, setDeleting] = useState<number | null>(null);
+  const handleDeleteReview = (id: number) => {
+    setViewReview(null);
+    setDeleting(id);
   };
 
   return (
     <div>
+      {deleting !== null && <ModerationDeleteDialog id={deleting} resource="reviews"
+        onClose={() => setDeleting(null)} onDeleted={() => {
+          showToast('Đã xóa đánh giá', 'success');
+          if (reviews.length === 1 && page > 0) setPage(page - 1);
+          else void fetchReviews();
+        }}/>}
       <div className="portal-title-row">
         <h2>Quản lý đánh giá (Reviews)</h2>
       </div>
@@ -109,7 +100,7 @@ export const AdminReviews: React.FC = () => {
         borderRadius: '12px',
         border: '1px solid var(--border-color)'
       }}>
-        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.5rem', flex: 2, minWidth: '280px' }}>
+        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.5rem', flex: 2, minWidth: 'min(100%, 280px)' }}>
           <div style={{ position: 'relative', width: '100%' }}>
             <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input
@@ -219,10 +210,10 @@ export const AdminReviews: React.FC = () => {
           <div className="modal-content" style={{ maxWidth: '480px' }}>
             <div className="modal-header">
               <h3>Chi tiết Đánh giá #{viewReview.id}</h3>
-              <button onClick={() => setViewReview(null)} className="modal-close-btn"><X size={20} /></button>
+              <button onClick={() => setViewReview(null)} aria-label="Đóng" className="modal-close-btn"><X size={20} /></button>
             </div>
             <div className="modal-body">
-              <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(78px, 32%) minmax(0,1fr)', gap: '1rem', marginBottom: '1rem' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Người đánh giá:</span>
                 <div>
                   <div style={{ fontWeight: 600 }}>{viewReview.tenant.fullName}</div>

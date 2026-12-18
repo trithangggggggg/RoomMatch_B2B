@@ -74,8 +74,8 @@ export const LandlordEditRoom: React.FC = () => {
         setRoomNumber(room.roomNumber || '');
 
         setAddress(room.address || '');
-        if (room.latitude) setLatitude(room.latitude);
-        if (room.longitude) setLongitude(room.longitude);
+        if (room.latitude != null) setLatitude(room.latitude);
+        if (room.longitude != null) setLongitude(room.longitude);
 
         setPrice(room.price != null ? String(room.price) : '');
         setDepositAmount(room.depositAmount != null ? String(room.depositAmount) : '');

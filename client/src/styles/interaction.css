@@ -1,12 +1,14 @@
-body:has(.modal-overlay) { overflow: hidden; }
+html:has(.modal-overlay), body:has(.modal-overlay) { overflow: hidden; }
 body .modal-overlay {
+  height: var(--dialog-height, 100dvh);
+  top: var(--dialog-top, 0px);
   padding: 12px;
   background: rgb(6 23 19 / 48%);
   backdrop-filter: blur(4px);
   z-index: 10000;
 }
 .modal-overlay :is(.modal-content, .contract-modal-shell) {
-  max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+  max-height: calc(var(--dialog-height, 100dvh) - 24px - env(safe-area-inset-bottom));
   border-radius: 18px;
   border: 1px solid var(--border-color);
   box-shadow: 0 20px 70px rgb(5 28 19 / 20%);
@@ -89,6 +91,29 @@ form .field-error { color: color-mix(in srgb, var(--danger) 76%, var(--text-head
 
 .rating-picker { display: flex; justify-content: center; }
 .rating-picker button { width: 44px; height: 44px; color: #d8910b; background: transparent; cursor: pointer; border: 0; }
-.review-reply { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; margin-top: 14px; }
-.review-reply textarea { grid-column: 1 / -1; resize: vertical; }
-.review-reply small { color: var(--text-muted); }
+form.review-reply { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; margin-top: 14px; }
+form.review-reply textarea { grid-column: 1 / -1; resize: vertical; }
+form.review-reply small { color: var(--text-muted); }
+
+.modal-overlay .modal-content, .modal-overlay .modal-content > form:not(.contract-modal-body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.modal-overlay .modal-header > div { min-width: 0; }
+.modal-overlay .modal-header small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.modal-overlay .modal-content > .modal-body { overflow-y: auto; }
+.trozi-dialog .modal-body:not([hidden]) { grid-template-columns: minmax(0,1fr); }
+.trozi-dialog { z-index: 11000; }
+.trozi-dialog .modal-footer > .btn { min-height: 44px; }
+.trozi-dialog .btn-danger { color: white; background: #b92332; }
+[data-theme=dark] :is(.modal-overlay, .report-history, .room-editor, .swal2-popup) {
+  --text-main: #d9e3e6;
+  --text-muted: #afbacd;
+}
+@media (pointer: coarse) {
+  .modal-overlay .btn, .portal-layout td[data-mobile=actions] .btn, .portal-layout .mobile-filters button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

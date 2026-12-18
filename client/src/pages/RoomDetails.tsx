@@ -1,3 +1,4 @@
+import { ReviewModal } from '../components/review/ReviewModal';
 import { FormDialog } from '../components/modals/FormDialog';
 import { ReportRoomDialog } from '../components/modals/ReportRoomDialog';
 import { roomTypeLabels } from '../types/roomType';
@@ -7,7 +8,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext';
 import { useChat } from '../store/ChatContext';
-import { MapPin, Calendar, ShieldAlert, Star, Phone, User, Send, BadgeCheck, MessageSquare } from 'lucide-react';
+import { MapPin, Calendar, ShieldAlert, Star, Phone, User, BadgeCheck, MessageSquare } from 'lucide-react';
 import { AmenityIcon as DynamicIcon } from '../utils/amenityIcons';
 import api from '../apis/axiosClient';
 import { lazy, Suspense } from 'react';
@@ -88,9 +89,7 @@ export const RoomDetails: React.FC = () => {
   const [reportModalOpen, setReportModalOpen] = useState(false);
 
   // Form Đánh giá
-  const [newRating, setNewRating] = useState(5);
-  const [newComment, setNewComment] = useState('');
-  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   useEffect(() => {
     if (roomQuery.isError && !room) {
       showToast('Không thể tải chi tiết phòng', 'error');
@@ -127,23 +126,6 @@ export const RoomDetails: React.FC = () => {
     }
   };
 
-  const handleReviewSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setReviewLoading(true);
-    try {
-      await api.post(`/reviews/room/${id}`, {
-        contractId: eligibleContractId,
-        rating: newRating,
-        comment: newComment
-      });
-      showToast('Gửi đánh giá thành công!', 'success');
-      setNewComment('');
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Đánh giá thất bại', 'error');
-    } finally {
-      setReviewLoading(false);
-    }
-  };
 
   const formatPrice = (p: number) => p.toLocaleString('vi-VN') + ' đ/tháng';
 
@@ -298,48 +280,13 @@ export const RoomDetails: React.FC = () => {
 
             {/* Review Input for Rented Tenant */}
             {eligibleContractId && (
-              <form onSubmit={handleReviewSubmit} style={{
-                backgroundColor: 'var(--bg-app)',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--radius-lg)',
-                padding: '1.5rem',
-                marginBottom: '1.5rem'
-              }}>
-                <h4 style={{ marginBottom: '1rem', fontSize: '1rem' }}>Viết đánh giá của bạn</h4>
-
-                <div className="form-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '1rem' }}>
-                  <label style={{ margin: 0, fontSize: '0.85rem' }}>Số sao:</label>
-                  <div style={{ display: 'flex', gap: '0.25rem' }}>
-                    {[1, 2, 3, 4, 5].map(star => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setNewRating(star)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: star <= newRating ? 'var(--warning)' : 'var(--text-muted)', padding: '2px', transition: 'transform 150ms ease' }}
-                      >
-                        <Star size={22} fill={star <= newRating ? 'var(--warning)' : 'none'} />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="comment">Nhận xét của bạn</label>
-                  <textarea
-                    id="comment"
-                    rows={3}
-                    className="input-control"
-                    placeholder="Chia sẻ trải nghiệm thuê phòng của bạn..."
-                    value={newComment}
-                    onChange={(e) => setNewComment(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <button type="submit" className="btn btn-primary btn-sm" disabled={reviewLoading}>
-                  <Send size={14} /> {reviewLoading ? 'Đang gửi...' : 'Gửi đánh giá'}
+              <>
+                <button className="btn btn-primary" onClick={() => setReviewOpen(true)}>
+                  <Star size={16}/> Viết đánh giá
                 </button>
-              </form>
+                <ReviewModal open={reviewOpen} roomId={room.id} contractId={eligibleContractId}
+                  onClose={() => setReviewOpen(false)}/>
+              </>
             )}
 
             {reviewsQuery.isPending ? <SkeletonBox height={96} /> :

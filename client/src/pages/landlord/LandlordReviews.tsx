@@ -14,7 +14,6 @@ interface Review {
   id: number;
   tenant: {
     fullName: string;
-    email: string;
   };
   rating: number;
   comment: string;
@@ -215,7 +214,7 @@ export const LandlordReviews: React.FC = () => {
                               <div>
                                 <span style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{rev.tenant.fullName}</span>
                                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                  {rev.tenant.email} • {new Date(rev.createdAt).toLocaleDateString('vi-VN')}
+                                  {new Date(rev.createdAt).toLocaleDateString('vi-VN')}
                                 </div>
                               </div>
                               <div style={{ display: 'flex' }}>
