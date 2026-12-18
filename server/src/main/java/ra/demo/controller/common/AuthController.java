@@ -71,10 +71,19 @@ public class AuthController {
         }
     }
 
+    private void deviceCookie(HttpServletRequest request, HttpServletResponse response, String token) {
+        if (token != null) {
+            response.addHeader("Set-Cookie", ResponseCookie.from("trozi_device", token)
+                    .httpOnly(true).secure(request.isSecure() || frontendRedirect.startsWith("https://"))
+                    .sameSite("Lax").path("/api/auth/login").maxAge(30L * 86400).build().toString());
+        }
+    }
+
     @PostMapping("/register/verify-otp")
-    public ResponseEntity<?> verifyRegisterOtp(@Valid @RequestBody VerifyRegisterOtpRequest request) {
+    public ResponseEntity<?> verifyRegisterOtp(@Valid @RequestBody VerifyRegisterOtpRequest request,
+            HttpServletRequest http, HttpServletResponse response) {
         try {
-            userService.verifyRegisterOtp(request);
+            deviceCookie(http, response, userService.verifyRegisterOtp(request));
             return ResponseEntity.ok(new ApiResponse(true, "Xác thực tài khoản thành công."));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));
@@ -91,11 +100,7 @@ public class AuthController {
                 }
             }
             JwtResponse jwtResponse = userService.login(loginRequest);
-            if (loginRequest.getDeviceCookie() != null) {
-                response.addHeader("Set-Cookie", ResponseCookie.from("trozi_device", loginRequest.getDeviceCookie())
-                        .httpOnly(true).secure(request.isSecure() || frontendRedirect.startsWith("https://"))
-                        .sameSite("Lax").path("/api/auth/login").maxAge(30L * 86400).build().toString());
-            }
+            deviceCookie(request, response, loginRequest.getDeviceCookie());
             if ("XMLHttpRequest".equals(request.getHeader("X-Requested-With"))) {
                 refreshCookie(request, response, jwtResponse.getRefreshToken());
                 jwtResponse.setRefreshToken(null);

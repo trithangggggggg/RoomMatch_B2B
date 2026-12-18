@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeyRound, LockKeyhole, Mail, Phone, UserRound } from 'lucide-react';
+import { LockKeyhole, Mail, Phone, UserRound } from 'lucide-react';
+import { OtpForm } from '../../components/OtpForm';
 import { useAuth } from '../../store/AuthContext';
 import { AccountField, AuthLayout, SocialLogin, SubmitButton } from './AuthLayout';
 import { focusFirstError, phoneError, registrationEmailError } from './authValidation';
@@ -27,6 +28,9 @@ export function RegistrationForm({ role }: { role: 'TENANT' | 'LANDLORD' }) {
     password: !password.trim() ? 'Nhập mật khẩu.' : password.length < 8 ? 'Cần ít nhất 8 ký tự.' : '',
     confirm: !confirmPassword ? 'Nhập lại mật khẩu.' : password !== confirmPassword ? 'Mật khẩu chưa khớp.' : '',
   };
+  const [resending, setResending] = useState(false);
+  const [failure, setFailure] = useState('');
+  const register = () => registerUser({ fullName: fullName.trim(), email: email.trim(), phoneNumber: phoneNumber.trim(), password, role });
   const otpError = /^\d{6}$/.test(otpCode) ? '' : 'Nhập đủ 6 chữ số của mã OTP.';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -35,7 +39,7 @@ export function RegistrationForm({ role }: { role: 'TENANT' | 'LANDLORD' }) {
     if (focusFirstError(event.currentTarget, errors, prefix)) return;
     setLoading(true);
     try {
-      await registerUser({ fullName: fullName.trim(), email: email.trim(), phoneNumber: phoneNumber.trim(), password, role });
+      await register();
       setSubmitted(false);
       setIsOtpSent(true);
     } catch {
@@ -48,13 +52,13 @@ export function RegistrationForm({ role }: { role: 'TENANT' | 'LANDLORD' }) {
   async function handleOtpSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitted(true);
-    if (focusFirstError(event.currentTarget, { otp: otpError }, prefix)) return;
+    if (otpError || loading || resending) return;
     setLoading(true);
     try {
       await verifyRegisterOtp(email.trim(), otpCode);
       navigate('/login');
-    } catch {
-      // AuthContext displays the verification error.
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : 'Chưa xác minh được mã.');
     } finally {
       setLoading(false);
     }
@@ -76,16 +80,15 @@ export function RegistrationForm({ role }: { role: 'TENANT' | 'LANDLORD' }) {
     >
       {isOtpSent ? (
         <form noValidate key="otp" onSubmit={handleOtpSubmit}>
-          <p role="status">Mã gồm 6 chữ số đã được gửi tới <strong>{email}</strong>. Nếu chưa thấy email, hãy kiểm tra thư rác.</p>
-          <AccountField
-            error={submitted ? otpError : ''}
-            id={prefix + 'otp'} label="Mã OTP" icon={KeyRound} placeholder="Nhập 6 chữ số"
-            autoComplete="one-time-code" inputMode="numeric" maxLength={6} autoFocus
-            value={otpCode} onChange={e => setOtpCode(e.target.value)} disabled={loading}
-          />
-          <SubmitButton loading={loading}>{loading ? 'Đang xác thực…' : 'Xác thực tài khoản'}</SubmitButton>
+          <OtpForm value={otpCode} email={email.trim()} busy={loading} onResend={async () => {
+              setResending(true);
+              try { await register(); setSubmitted(false); } finally { setResending(false); }
+            }}
+            onChange={value => { setOtpCode(value); setFailure(''); }}
+            error={failure || (submitted ? otpError : '')}/>
+          <SubmitButton loading={loading || resending}>{loading ? 'Đang xác thực…' : 'Xác thực tài khoản'}</SubmitButton>
           <button className="account-edit" type="button" disabled={loading}
-            onClick={() => { setSubmitted(false); setIsOtpSent(false); setOtpCode(''); }}>
+            onClick={() => { setSubmitted(false); setIsOtpSent(false); setFailure(''); setOtpCode(''); }}>
             Quay lại sửa thông tin
           </button>
         </form>

@@ -51,6 +51,7 @@ public class ActionOtpService {
 
     private void process(User user, OtpPurpose purpose, String code, String... fields) {
         boolean next = purpose == OtpPurpose.VERIFY_NEW_EMAIL;
+        String destination = next ? fields[0] : user.getEmail();
         String key = user.getId() + ":" + purpose;
         String binding = mac.sign(key, mac.stamp(user), mac.sign(fields));
         ActionChallenge row = challenges.findById(key).orElseGet(ActionChallenge::new);
@@ -59,14 +60,14 @@ public class ActionOtpService {
                 && binding.equals(row.getBinding());
 
         if (code != null && !code.isBlank()) {
-            if (!active) throw new OtpPrompt("Mã không còn hiệu lực. Hãy yêu cầu mã mới.", next);
+            if (!active) throw new OtpPrompt("Mã không còn hiệu lực. Hãy yêu cầu mã mới.", next, row, destination);
             if (!mac.matches(row.getDigest(), mac.sign("otp", binding, code))) {
                 row.setAttempts(row.getAttempts() + 1);
                 if (row.getAttempts() >= 5) {
                     row.setDigest(null);
-                    throw new OtpPrompt("Đã nhập sai 5 lần. Hãy yêu cầu mã mới.", next);
+                    throw new OtpPrompt("Đã nhập sai 5 lần. Hãy yêu cầu mã mới.", next, row, destination);
                 }
-                throw new OtpPrompt("Mã chưa đúng. Còn " + (5 - row.getAttempts()) + " lần thử.", next);
+                throw new OtpPrompt("Mã chưa đúng. Còn " + (5 - row.getAttempts()) + " lần thử.", next, row, destination);
             }
             row.setDigest(null);
             return;
@@ -74,13 +75,13 @@ public class ActionOtpService {
 
         if (row.getSentAt() != null && now.isBefore(row.getSentAt().plusSeconds(60))) {
             throw new OtpPrompt(active ? "Dùng mã vừa gửi hoặc đợi 60 giây để gửi lại."
-                    : "Vui lòng đợi 60 giây trước khi gửi mã mới.", next);
+                    : "Vui lòng đợi 60 giây trước khi gửi mã mới.", next, row, destination);
         }
         if (row.getWindowStart() == null || !now.isBefore(row.getWindowStart().plusSeconds(900))) {
             row.setWindowStart(now);
             row.setSent(0);
         }
-        if (row.getSent() >= 5) throw new OtpPrompt("Đã đạt giới hạn 5 mã trong 15 phút.", next);
+        if (row.getSent() >= 5) throw new OtpPrompt("Đã đạt giới hạn 5 mã trong 15 phút.", next, row, destination);
 
         String otp = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
         row.setActionKey(key);
@@ -98,13 +99,13 @@ public class ActionOtpService {
             case LOGIN_DEVICE -> "đăng nhập trên trình duyệt mới";
             case CHANGE_PASSWORD -> "đổi mật khẩu";
             case CHANGE_BANK -> "đổi tài khoản nhận tiền sang " + fields[0] + " ••••" +
-                    fields[1].substring(fields[1].length() - 4) + " (" + fields[2] + ")";
+                    fields[1].substring(fields[1].length() - 4);
             case CHANGE_EMAIL -> "đổi email sang " + fields[0];
             case VERIFY_NEW_EMAIL -> "xác minh email mới";
             default -> throw new IllegalArgumentException("Thao tác không hỗ trợ.");
         };
-        mail.sendCode(next ? fields[0] : user.getEmail(), action, otp);
+        mail.sendCode(destination, purpose, action, otp);
         if (purpose == OtpPurpose.REGISTER || purpose == OtpPurpose.RESET_PASSWORD) return;
-        throw new OtpPrompt(next ? "Nhập mã vừa gửi đến email mới." : "Nhập mã vừa gửi đến email tài khoản.", next);
+        throw new OtpPrompt(next ? "Nhập mã vừa gửi đến email mới." : "Nhập mã vừa gửi đến email tài khoản.", next, row, destination);
     }
 }

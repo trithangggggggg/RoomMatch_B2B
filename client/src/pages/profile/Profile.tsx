@@ -1,3 +1,4 @@
+import { OtpForm } from '../../components/OtpForm';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
@@ -247,13 +248,12 @@ export const Profile: React.FC = () => {
   };
 
   // Handlers for Forgot Password
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendOtp = async () => {
     setOtpLoading(true);
     try {
       await api.post('/auth/forgot-password', { email: user?.email });
       setOtpSent(true);
-      showToast('Mã OTP đã được gửi đến email của bạn!', 'success');
+      showToast('Hãy kiểm tra email và thư rác để lấy mã.', 'success');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Không thể gửi mã xác nhận', 'error');
     } finally {
@@ -263,7 +263,7 @@ export const Profile: React.FC = () => {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!otpCode || !newOtpPassword || !confirmOtpPassword) {
+    if (otpCode.length !== 6 || !newOtpPassword || !confirmOtpPassword) {
       showToast('Vui lòng điền đầy đủ thông tin', 'warning');
       return;
     }
@@ -853,31 +853,14 @@ export const Profile: React.FC = () => {
                 <div style={{ textAlign: 'center', padding: '2rem', backgroundColor: 'var(--bg-app)', borderRadius: '12px', border: '1px dashed var(--border-color)' }}>
                   <Mail size={48} color="var(--text-muted)" style={{ marginBottom: '1rem' }} />
                   <p style={{ marginBottom: '1.5rem' }}>Nhấn nút bên dưới để nhận mã OTP về email của bạn.</p>
-                  <button onClick={handleSendOtp} className="btn btn-warning" style={{ backgroundColor: '#f59e0b', color: '#fff', border: 'none' }} disabled={otpLoading}>
+                  <button type="button" onClick={handleSendOtp} className="btn btn-primary" disabled={otpLoading}>
                     {otpLoading ? 'Đang gửi...' : 'Gửi mã xác thực OTP'}
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleResetPassword}>
-                  <div style={{ backgroundColor: 'var(--primary-light)', color: 'var(--primary)', padding: '0.75rem', borderRadius: '6px', fontSize: '0.85rem', fontWeight: 500, marginBottom: '1.25rem' }}>
-                    Mã OTP đã gửi đến <strong>{user?.email}</strong>. Hãy kiểm tra hộp thư hoặc Console server.
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="otpCode">Mã OTP (6 chữ số)</label>
-                    <input
-                      type="text"
-                      id="otpCode"
-                      className="input-control"
-                      placeholder="123456"
-                      maxLength={6}
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      disabled={otpLoading}
-                      required
-                    />
-                  </div>
-
+                <form noValidate onSubmit={handleResetPassword}>
+                  <OtpForm email={user?.email} value={otpCode} onChange={setOtpCode} busy={otpLoading}
+                    onResend={async () => { await api.post('/auth/forgot-password', { email: user?.email }); }}/>
                   <div className="form-group">
                     <label htmlFor="newOtpPassword">Mật khẩu mới</label>
                     <input
@@ -907,7 +890,7 @@ export const Profile: React.FC = () => {
                   </div>
 
                   <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem' }}>
-                    <button type="button" className="btn btn-outline" onClick={() => setOtpSent(false)} disabled={otpLoading}>
+                    <button type="button" className="btn btn-outline" onClick={() => { setOtpSent(false); setOtpCode(""); setNewOtpPassword(""); setConfirmOtpPassword(""); }} disabled={otpLoading}>
                       Gửi lại mã
                     </button>
                     <button type="submit" className="btn btn-primary" disabled={otpLoading}>

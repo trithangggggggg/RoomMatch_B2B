@@ -4,7 +4,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.mail.SimpleMailMessage;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.Multipart;
+import jakarta.mail.Session;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -37,14 +40,30 @@ class AccountOtpTest {
                 .password(passwords.encode("testpassword")).build());
     }
 
+    @BeforeEach void fakeMail() {
+        when(mail.createMimeMessage()).thenAnswer(invocation -> new MimeMessage(Session.getInstance(new java.util.Properties())));
+    }
+
     private String code(String destination) {
-        var captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        var captor = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mail, atLeastOnce()).send(captor.capture());
         var message = captor.getValue();
-        assertEquals(destination, message.getTo()[0]);
-        var matcher = java.util.regex.Pattern.compile(": ([0-9]{6})").matcher(message.getText());
-        assertTrue(matcher.find());
-        return matcher.group(1);
+        try {
+            message.saveChanges();
+            assertEquals(destination, message.getAllRecipients()[0].toString());
+            Multipart mixed = (Multipart) message.getContent();
+            Multipart alternatives = (Multipart) mixed.getBodyPart(0).getContent();
+            var plain = alternatives.getBodyPart(0).getContent().toString();
+            var html = alternatives.getBodyPart(1).getContent().toString();
+            var matcher = java.util.regex.Pattern.compile(": ([0-9]{6})").matcher(plain);
+            assertTrue(matcher.find());
+            assertTrue(html.contains(matcher.group(1)));
+            assertTrue(html.contains("trozi-logo.png"));
+            assertFalse(message.getSubject().contains(matcher.group(1)));
+            return matcher.group(1);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
     }
 
     @Test void resetStoresOnlyDigestCountsAttemptsAndConsumesOnce() {
@@ -54,7 +73,7 @@ class AccountOtpTest {
         service.forgotPassword(forgot);
         String correct = code(user.getEmail());
         assertThrows(OtpPrompt.class, () -> service.forgotPassword(forgot));
-        verify(mail, times(1)).send(any(SimpleMailMessage.class));
+        verify(mail, times(1)).send(any(MimeMessage.class));
         String key = user.getId() + ":RESET_PASSWORD";
         assertEquals(43, challenges.findById(key).orElseThrow().getDigest().length());
         var reset = new VerifyOtpRequest();
@@ -70,6 +89,27 @@ class AccountOtpTest {
         assertThrows(OtpPrompt.class, () -> service.verifyOtp(reset));
     }
 
+    @Test void landlordRegistrationTrustsOnlyTheVerifyingBrowser() {
+        var request = new RegisterRequest();
+        request.setEmail("host1022@example.com");
+        request.setPhoneNumber("0910088022");
+        request.setRole("LANDLORD");
+        request.setFullName("Test Account");
+        request.setPassword("TestPass@123");
+        service.register(request);
+        var verification = new VerifyRegisterOtpRequest();
+        verification.setEmail(request.getEmail());
+        verification.setOtpCode(code(request.getEmail()));
+        var login = new LoginRequest();
+        login.setEmail(request.getEmail());
+        login.setPassword(request.getPassword());
+        login.setDeviceCookie(service.verifyRegisterOtp(verification));
+        assertNotNull(service.login(login).getToken());
+        verify(mail, times(1)).send(any(MimeMessage.class));
+        login.setDeviceCookie(null);
+        assertThrows(OtpPrompt.class, () -> service.login(login));
+    }
+
     @Test void registerOtpCannotBeReusedForPasswordReset() {
         var request = new RegisterRequest();
         request.setEmail("tenant1021@example.com");
@@ -83,7 +123,14 @@ class AccountOtpTest {
         var verify = new VerifyRegisterOtpRequest();
         verify.setEmail(request.getEmail());
         verify.setOtpCode(registration);
-        service.verifyRegisterOtp(verify);
+        assertNull(service.verifyRegisterOtp(verify));
+        var login = new LoginRequest();
+        login.setEmail(request.getEmail());
+        login.setPassword(request.getPassword());
+        assertNotNull(service.login(login).getToken());
+        login.setEmail(request.getPhoneNumber());
+        assertNotNull(service.login(login).getToken());
+        verify(mail, times(1)).send(any(MimeMessage.class));
         assertEquals(UserStatus.ACTIVE, users.findById(pending.getId()).orElseThrow().getStatus());
         assertThrows(RuntimeException.class, () -> service.verifyRegisterOtp(verify));
         var reset = new VerifyOtpRequest();
@@ -98,7 +145,7 @@ class AccountOtpTest {
         var request = new ForgotPasswordRequest();
         request.setEmail(user.getEmail());
         doThrow(new org.springframework.mail.MailAuthenticationException("sensitive details"))
-                .when(mail).send(any(SimpleMailMessage.class));
+                .when(mail).send(any(MimeMessage.class));
         var error = assertThrows(IllegalStateException.class, () -> service.forgotPassword(request));
         assertFalse(error.getMessage().contains("sensitive details"));
         assertFalse(challenges.existsById(user.getId() + ":RESET_PASSWORD"));
@@ -207,7 +254,7 @@ class AccountOtpTest {
         for (int i = 0; i < 2; i++) {
             assertThrows(OtpPrompt.class, () -> service.changePassword(user.getEmail(), req));
         }
-        verify(mail, times(1)).send(any(SimpleMailMessage.class));
+        verify(mail, times(1)).send(any(MimeMessage.class));
         String correct = code(user.getEmail());
         req.setOtpCode(correct.equals("000000") ? "000001" : "000000");
         for (int i = 0; i < 5; i++) {

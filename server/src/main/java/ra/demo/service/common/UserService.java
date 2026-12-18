@@ -11,7 +11,7 @@ public interface UserService {
     void logout(String refreshToken);
     void forgotPassword(ForgotPasswordRequest request);
     void verifyOtp(VerifyOtpRequest request);
-    void verifyRegisterOtp(VerifyRegisterOtpRequest request);
+    String verifyRegisterOtp(VerifyRegisterOtpRequest request);
     User getProfile(String email);
     User updateProfile(String email, ProfileUpdateRequest request);
     User updateAvatar(String email, org.springframework.web.multipart.MultipartFile avatar);

@@ -1,0 +1,11 @@
+.otp-form { display: grid; gap: 10px; min-width: 0; color: var(--text-heading); font-size: .88rem; overflow-wrap: anywhere; }
+.otp-digits { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); position: relative; gap: clamp(4px,1.4vw,9px); }
+.otp-digits > input { position: absolute; inset: 0; width: 100%; height: 100%; cursor: text; opacity: 0; font-size: 18px; }
+.otp-digits span {
+  display: grid; place-items: center; height: 48px; border-radius: 10px;
+  font: 650 1.32rem/1 monospace; border: 1px solid var(--border-color); background: var(--bg-input);
+}
+.otp-digits:focus-within [data-active=true] { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent); }
+.otp-digits input[aria-invalid=true] ~ span { border-color: var(--danger); }
+.otp-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.otp-tools button { background: none; border: 0; color: var(--primary); cursor: pointer; min-height: 44px; font-weight: 650; }

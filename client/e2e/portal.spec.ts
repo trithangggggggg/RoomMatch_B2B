@@ -115,7 +115,7 @@ test('tenant dashboard scrolls after closing the drawer', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
 });
 
-test('login requires the email challenge before saving tokens', async ({ page }) => {
+test('challenged login requires the email challenge before saving tokens', async ({ page }) => {
   await page.route('**/api/auth/login', route => {
     const body = route.request().postDataJSON();
     return body.otpCode === '123456'
@@ -126,10 +126,10 @@ test('login requires the email challenge before saving tokens', async ({ page })
   await page.locator('#email').fill(account.email);
   await page.locator('#password').fill('example-password');
   await page.locator('form button[type=submit]').click();
-  await expect(page.locator('.swal2-input')).toBeVisible();
+  await expect(page.locator('.otp-digits input')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBeNull();
-  await page.locator('.swal2-input').fill('123456');
-  await page.locator('.swal2-confirm').click();
+  await page.locator('.otp-digits input').fill('123456');
+  await page.locator('.trozi-dialog button[type=submit]').click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('accessToken'))).toBe('verified');
 });
 
@@ -297,4 +297,21 @@ test('room editor validates fields and retries uploads on the same draft', async
   await expect(page).toHaveURL(/landlord\/rooms$/);
   expect(drafts).toBe(1);
   expect(uploads).toBe(3);
+});
+
+test('password reset preserves leading zero and keeps timer on rejected codes', async ({ page }) => {
+  await page.route('**/api/auth/verify-otp', route => {
+    expect(route.request().postDataJSON().otpCode).toBe('012345');
+    return route.fulfill({ status: 400, json: { message: 'Mã chưa đúng' } });
+  });
+  await page.goto('/forgot-password');
+  await page.locator('#email').fill('hello@example.com');
+  await page.getByText('Gửi mã xác minh', { exact: true }).click();
+  await page.locator('.otp-digits input').fill('012 345');
+  await page.locator('#password').fill('new-password');
+  await page.locator('#confirm').fill('new-password');
+  await expect(page.getByText(/Gửi lại mã/)).toBeDisabled();
+  await page.getByRole('button', { name: 'Đổi mật khẩu', exact:true }).click();
+  await expect(page.locator('.otp-form [role=alert]')).toContainText('Mã chưa đúng');
+  await expect(page.locator('.otp-digits input')).toHaveValue('012345');
 });

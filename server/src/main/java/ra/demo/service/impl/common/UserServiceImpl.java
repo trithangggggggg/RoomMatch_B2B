@@ -164,7 +164,7 @@ public class UserServiceImpl implements UserService {
                 || !authentication.getName().equals(user.getEmail())) {
             throw new RuntimeException("Thông tin đăng nhập đã thay đổi. Vui lòng thử lại.");
         }
-        if (localDemo.matchesLogin(user)) {
+        if (user.getRole() == UserRole.TENANT || localDemo.matchesLogin(user)) {
             // Never turn a demo exception into portable device trust.
             request.setDeviceCookie(null);
         } else if (user.getRole() == UserRole.ADMIN || !actionOtp.trusted(user, request.getDeviceCookie())) {
@@ -248,13 +248,14 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(noRollbackFor = OtpPrompt.class)
-    public void verifyRegisterOtp(VerifyRegisterOtpRequest request) {
+    public String verifyRegisterOtp(VerifyRegisterOtpRequest request) {
         User user = userRepository.findLockedByEmail(request.getEmail())
                 .filter(account -> account.getStatus() == UserStatus.PENDING)
                 .orElseThrow(() -> new RuntimeException("Mã xác thực không đúng hoặc đã hết hạn."));
         actionOtp.require(user, OtpPurpose.REGISTER, request.getOtpCode());
         user.setStatus(UserStatus.ACTIVE);
         userRepository.save(user);
+        return user.getRole() == UserRole.LANDLORD ? actionOtp.remember(user) : null;
     }
 
     @Override
