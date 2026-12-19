@@ -68,11 +68,11 @@ public class LandlordContractServiceImpl implements LandlordContractService {
             throw new CustomException("Ngày kết thúc hợp đồng phải sau ngày bắt đầu", 400);
         }
 
-        if (request.getMonthlyRent() == null || request.getMonthlyRent() <= 0) {
+        if (request.getMonthlyRent() == null || !Double.isFinite(request.getMonthlyRent()) || request.getMonthlyRent() <= 0) {
             throw new CustomException("Giá thuê hàng tháng phải lớn hơn 0", 400);
         }
 
-        if (request.getDepositAmount() == null || request.getDepositAmount() < 0) {
+        if (request.getDepositAmount() == null || !Double.isFinite(request.getDepositAmount()) || request.getDepositAmount() < 0) {
             throw new CustomException("Tiền đặt cọc không được là số âm", 400);
         }
 
@@ -138,6 +138,7 @@ public class LandlordContractServiceImpl implements LandlordContractService {
                 .waterPrice(request.getWaterPrice())
                 .build();
 
+        ra.demo.service.common.ContractDocument.prepare(contract, request);
         cashback.prepareDraft(contract, request.isCommercialFeesEnabled());
         contract = contractRepository.save(contract);
 

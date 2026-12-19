@@ -39,6 +39,14 @@ public class ContractResponse {
     private Double monthlyRent;
     private boolean commercialFeesEnabled;
     private ContractStatus status;
+    private String documentStyle;
+    private String documentTitle;
+    private String customTerms;
+    private String landlordInk;
+    private java.util.List<String> documentPages;
+    private String tenantInk;
+    private java.time.Instant landlordSignedAt;
+    private java.time.Instant tenantSignedAt;
     private String notes;
 
     private String landlordDob;

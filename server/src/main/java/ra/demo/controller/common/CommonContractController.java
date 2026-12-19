@@ -18,7 +18,7 @@ public class CommonContractController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('LANDLORD', 'TENANT', 'ADMIN')")
     public ResponseEntity<ContractResponse> getContractDetails(@PathVariable Long id, Authentication authentication) {
-        return ResponseEntity.ok(commonContractService.getContractDetails(id, authentication.getName()));
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(commonContractService.getContractDetails(id, authentication.getName()));
     }
 }
 

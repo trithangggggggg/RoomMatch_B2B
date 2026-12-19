@@ -41,7 +41,7 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
 
     @Override
     @Transactional(readOnly = true)
-    public Page<RentalRequestResponse> getAdminRequests(String email, String search, RequestStatus status, Pageable pageable) {
+    public Page<RentalRequestResponse> getAdminRequests(String email, String search, RequestStatus status, ra.demo.model.enums.HoldStage stage, Pageable pageable) {
         User admin = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
 
@@ -49,7 +49,7 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
             throw new RuntimeException("Chỉ Admin mới có quyền truy cập");
         }
 
-        return rentalRequestRepository.searchAllRequestsForAdmin(search, status, pageable)
+        return rentalRequestRepository.searchAllRequestsForAdmin(search, status, stage, pageable)
                 .map(commonRentalRequestService::mapToResponse);
     }
 

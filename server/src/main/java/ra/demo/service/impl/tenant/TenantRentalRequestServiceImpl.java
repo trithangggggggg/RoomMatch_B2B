@@ -79,9 +79,9 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
                 .tenant(tenant)
                 .room(room)
                 .message(dto.getMessage())
-                .preferredViewingTime(dto.getPreferredViewingTime())
-                .viewingAt(ra.demo.service.common.ViewingHoldService.futureTime(dto.getPreferredViewingTime()))
-                .holdStage(ra.demo.model.enums.HoldStage.VIEWING)
+                .preferredViewingTime(dto.isDirectHold() ? null : dto.getPreferredViewingTime())
+                .viewingAt(dto.isDirectHold() ? null : ra.demo.service.common.ViewingHoldService.futureTime(dto.getPreferredViewingTime()))
+                .holdStage(dto.isDirectHold() ? ra.demo.model.enums.HoldStage.INTERESTED : ra.demo.model.enums.HoldStage.VIEWING)
                 .stageDeadline(java.time.Instant.now().plus(java.time.Duration.ofDays(1)))
                 .status(RequestStatus.PENDING)
                 .build();
@@ -90,8 +90,8 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
 
         notificationService.sendNotification(
                 room.getLandlord(),
-                "Lịch xem phòng mới",
-                "Người thuê " + tenant.getFullName() + " đã gửi lịch xem miễn phí cho phòng " + room.getRoomName(),
+                dto.isDirectHold() ? "Yêu cầu giữ phòng trực tiếp" : "Lịch xem phòng mới",
+                "Người thuê " + tenant.getFullName() + (dto.isDirectHold() ? " muốn giữ ngay phòng " : " đã gửi lịch xem miễn phí cho phòng ") + room.getRoomName(),
                 "/landlord/requests"
         );
 

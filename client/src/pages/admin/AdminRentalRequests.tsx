@@ -46,6 +46,7 @@ export const AdminRentalRequests: React.FC = () => {
   const [appliedSearch, setAppliedSearch] = useState('');
   const latestRequest = React.useRef(0);
   const [params, setParams] = useSearchParams();
+  const stage = params.get('stage') || '';
   const statusFilter = params.get('status') || '';
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -86,6 +87,7 @@ export const AdminRentalRequests: React.FC = () => {
     try {
       let query = `/admin/rental-requests?page=${page}&size=10`;
       if (appliedSearch) query += `&search=${encodeURIComponent(appliedSearch)}`;
+      if (stage) query += '&stage=' + encodeURIComponent(stage);
       if (statusFilter) query += `&status=${statusFilter}`;
       const res = await api.get(query);
       if (request !== latestRequest.current) return;
@@ -98,7 +100,7 @@ export const AdminRentalRequests: React.FC = () => {
     } finally {
       if (request === latestRequest.current) setLoading(false);
     }
-  }, [page, statusFilter, appliedSearch, showToast]);
+  }, [page, stage, statusFilter, appliedSearch, showToast]);
 
   useEffect(() => {
     fetchRequests();
@@ -172,11 +174,18 @@ export const AdminRentalRequests: React.FC = () => {
         <div className="form-group" style={{ flex: 1, minWidth: '180px', marginBottom: 0 }}>
           <select
             className="input-control"
-            value={statusFilter}
-            onChange={(e) => { setParams(e.target.value ? { status: e.target.value } : {}); setPage(0); }}
+            aria-label="Lọc yêu cầu" value={stage ? 'stage-' + stage : statusFilter}
+            onChange={(e) => { setParams(e.target.value.startsWith('stage-') ? { stage: e.target.value.slice(6) } : e.target.value ? { status: e.target.value } : {}); setPage(0); }}
           >
             <option value="">-- Tất cả trạng thái --</option>
-            <option value="PENDING">Chờ xử lý</option>
+            <optgroup label="Giữ phòng">
+                <option value="stage-INTERESTED">Chờ duyệt giữ phòng</option>
+                <option value="stage-PAYMENT_DUE">Chờ chuyển cọc</option>
+                <option value="stage-VERIFYING">Kiểm tra chuyển khoản</option>
+                <option value="stage-SIGNING">Chờ ký hợp đồng</option>
+                <option value="stage-REVIEW">Cần đối soát</option>
+              </optgroup>
+              <option value="PENDING">Chờ xử lý</option>
             <option value="ACCEPTED">Chủ trọ đồng ý</option>
             <option value="REJECTED">Bị từ chối</option>
             <option value="CANCELLED">Đã hủy</option>
@@ -210,7 +219,7 @@ export const AdminRentalRequests: React.FC = () => {
                 {requests.map(req => (
                   <tr key={req.id}>
                     <td data-mobile="title">
-                      <span style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{req.tenant.fullName}</span>
+                      <small>LH{req.id} · </small><span style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{req.tenant.fullName}</span>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>SĐT: {req.tenant.phoneNumber}</div>
                     </td>
                     <td data-label="Phòng trọ">
@@ -221,7 +230,7 @@ export const AdminRentalRequests: React.FC = () => {
                     </td>
                     <td data-label="Lịch hẹn">
                       <div style={{ fontWeight: 500 }}>
-                        {req.preferredViewingTime ? new Date(req.preferredViewingTime).toLocaleString('vi-VN') : 'Sớm nhất có thể'}
+                        {req.holdStage && !req.viewingAt ? 'Đặt trực tiếp' : req.preferredViewingTime ? new Date(req.preferredViewingTime).toLocaleString('vi-VN') : 'Sớm nhất có thể'}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                         Gửi lúc: {new Date(req.createdAt).toLocaleString('vi-VN')}

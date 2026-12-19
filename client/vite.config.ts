@@ -9,6 +9,6 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] })
   ],
   define: {
-    global: 'window',
+    global: 'globalThis',
   },
 })

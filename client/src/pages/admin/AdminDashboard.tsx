@@ -77,6 +77,18 @@ export function AdminDashboard() {
       <div><Link to="/admin/amenities">Thêm tiện ích</Link>
         <Link className="btn btn-outline btn-sm" to="/admin/users" state={{ create: true }}>Tạo tài khoản</Link></div>
     </header>
+    <section>
+      <header><h3>Theo dõi giữ phòng</h3><Link to="/admin/rental-requests">Tất cả yêu cầu</Link></header>
+      <div className="hold-queues">
+        {[
+          ['INTERESTED', 'Chờ chủ trọ duyệt'], ['PAYMENT_DUE', 'Chờ chuyển cọc'],
+          ['VERIFYING', 'Kiểm tra chuyển khoản'], ['SIGNING', 'Chờ ký'], ['REVIEW', 'Cần đối soát'],
+        ].map(([stage, label]) => {
+          const path = '/admin/rental-requests?stage=' + stage;
+          return <Metric key={stage} queue={stage === 'REVIEW' || stage === 'VERIFYING'} label={label} path={path + '&size=1'} to={path} />;
+        })}
+      </div>
+    </section>
     <DisputeSummary items={wallet.data?.firstInvoices} />
     <div className="admin-overview-grid">
       <section>

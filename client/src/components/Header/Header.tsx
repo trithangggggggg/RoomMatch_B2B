@@ -110,10 +110,10 @@ export const Header: React.FC = () => {
         <header className="context-mobile-header">
           {path === '/' ? (
             <><Link className="navbar-brand" to="/"><img src="/trozi-logo.png" alt="Trozi" className="trozi-mobile-logo" /><span className="trozi-mobile-slogan">Tìm trọ khó, có Trozi</span></Link>
-              <nav><Link to={user?.role === 'LANDLORD' ? '/landlord/dashboard' : '/register/landlord'}>Đăng tin</Link><Link to={user ? getPortalLink() : '/login'}>{user ? 'Tài khoản' : 'Đăng nhập'}</Link></nav></>
+              <nav><Link to={user?.role === 'LANDLORD' ? '/landlord/dashboard' : '/register/landlord'}>Đăng tin</Link><Link to={user ? '/' + user.role.toLowerCase() + '/profile' : '/login'}>{user ? 'Cài đặt' : 'Đăng nhập'}</Link></nav></>
           ) : isDetail || path === '/rooms' ? (
             <><Link aria-label="Quay lại" to={isDetail ? '/rooms' + location.search : '/'}><ArrowLeft size={20}/></Link>
-              <strong>{isDetail ? 'Chi tiết phòng' : new URLSearchParams(location.search).get('search') || 'Tìm phòng trọ'}</strong><Link to={user ? getPortalLink() : '/login'}>{user ? 'Tài khoản' : 'Đăng nhập'}</Link></>
+              <strong>{isDetail ? 'Chi tiết phòng' : new URLSearchParams(location.search).get('search') || 'Tìm phòng trọ'}</strong><Link to={user ? '/' + user.role.toLowerCase() + '/profile' : '/login'}>{user ? 'Cài đặt' : 'Đăng nhập'}</Link></>
           ) : (
             <><strong>{path === '/tenant/requests' ? 'Yêu cầu của tôi' : 'Chủ trọ • ' + (user?.fullName || '')}</strong>
               <Link to={path === '/tenant/requests' ? '/rooms' : user?.ekycStatus === 'VERIFIED' ? '/landlord/rooms/new' : '/landlord/profile'}>{path === '/tenant/requests' ? 'Tìm phòng' : 'Thêm phòng'}</Link></>
@@ -312,7 +312,7 @@ export const Header: React.FC = () => {
                       )}
                       
                       <button onClick={() => { navigate(user.role === 'ADMIN' ? '/admin/profile' : user.role === 'LANDLORD' ? '/landlord/profile' : '/tenant/profile'); setUserDropdownOpen(false); }} className="dropdown-item">
-                        <User size={16} /> Hồ sơ cá nhân
+                        <User size={16} /> Cài đặt
                       </button>
                       
                       <div style={{ borderTop: '1px solid var(--border-light)', margin: '0.25rem 0' }} />

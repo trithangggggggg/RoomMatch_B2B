@@ -132,7 +132,7 @@ export default function HelpCenter({ mode, role }: { mode: Mode; role: Role }) {
   return <div className="help-center" tabIndex={-1} ref={start}>
     <nav className="hc-nav" aria-label="Điều hướng trợ giúp">
       <div className="hc-return">
-        <Link to="." className="hc-back"><ArrowLeft size={17}/>{role === 'ADMIN' ? 'Cài đặt' : 'Hồ sơ cá nhân'}</Link>
+        <Link to="." className="hc-back"><ArrowLeft size={17}/>Cài đặt</Link>
         {role !== 'ADMIN' && <button className="hc-chat" onClick={() => openChat()}>
           <MessageSquare size={17}/>Tin nhắn{unreadTotal > 0 && ' (' + unreadTotal + ')'}
         </button>}

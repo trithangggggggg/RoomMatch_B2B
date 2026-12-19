@@ -1,0 +1,37 @@
+.agreement-dialog .auth-card,
+.auth-card.contract-modal-shell:has(.agreement-editor) { text-align: left; }
+.contract-paper h2 { text-wrap: balance; }
+@media (max-width: 600px) {
+  .agreement-dialog .auth-card { padding: 8px; }
+  .contract-paper > div:first-child { font-size: .92em; text-wrap: balance; }
+}
+body:has(.agreement-dialog) .chat-widget-container .chat-float-btn { display: none; }
+
+.document-fields,.ink-form { display:grid; gap:14px; min-width:0; border:1px solid var(--border-color); padding:16px; border-radius:14px; font-size:14px; background:var(--bg-card); color:var(--text-heading) }
+.document-fields legend { padding:0 6px; font-weight:700 }
+.document-fields label { display:grid; gap:6px; min-width:0 }
+.document-fields input,.document-fields textarea { width:100%; min-width:0; max-width:100% }
+.document-fields small { line-height:1.5 }
+.document-styles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.document-styles button { display:grid; justify-items:center; gap:4px; padding:10px 2px; border:1px solid var(--border-color); border-radius:10px; color:inherit; background:transparent; cursor:pointer; font-size:13px }
+.document-styles button[aria-pressed=true] { background:var(--primary-light); border-color:var(--primary); color:var(--primary) }
+.document-styles span { font-size:22px }
+.ink-form { margin:16px auto 0; max-width:620px }
+.ink-form>div:first-child,.document-fields>div:not(.document-styles) { display:flex; gap:8px; align-items:center; justify-content:space-between }
+.ink-pad { background:white; touch-action:none; user-select:none; cursor:crosshair; position:relative; border:1px dashed #83998d; border-radius:10px }
+.ink-pad svg { max-width:none!important; aspect-ratio:3/1; pointer-events:none }
+.ink-pad span { pointer-events:none; position:absolute; inset:0; display:grid; place-items:center; text-align:center; color:#50635a; padding:8px }
+.ink-form label { display:flex; gap:8px; align-items:flex-start; line-height:1.5 }
+.ink-form input { flex:none; width:17px; height:17px; accent-color:var(--primary) }
+.agreement-bar,.agreement-bar>div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:space-between }
+.agreement-bar { padding:12px 16px; border-bottom:1px solid var(--border-color) }
+.agreement-bar h3 { font-size:16px; margin:0 }
+.agreement-scroll { flex:1; overflow:auto; overscroll-behavior:contain; padding:clamp(8px,3vw,28px); background:#e5e9e7 }
+@media(max-width:600px){.agreement-dialog { padding:6px!important } .agreement-dialog .auth-card { height:96dvh!important; max-height:96dvh!important } .agreement-bar { padding:10px; } }
+
+@media(max-width:680px){
+  .agreement-editor>div>div[style*="grid-template-columns"] { grid-template-columns: minmax(0,1fr)!important; }
+  .agreement-editor .form-group { grid-column: auto!important; min-width:0 }
+  .agreement-editor .form-group input,.agreement-editor select { min-width:0; width:100%; min-height:40px }
+  .agreement-editor>div:last-child { flex-wrap:wrap }
+}

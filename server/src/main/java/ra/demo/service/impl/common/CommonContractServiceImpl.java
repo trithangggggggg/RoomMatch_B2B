@@ -20,6 +20,7 @@ public class CommonContractServiceImpl implements CommonContractService {
     private final UserRepository userRepository;
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ContractResponse getContractDetails(Long contractId, String userEmail) {
         Contract contract = contractRepository.findById(contractId)
                 .orElseThrow(() -> new CustomException("Không tìm thấy hợp đồng", 404));
@@ -36,7 +37,14 @@ public class CommonContractServiceImpl implements CommonContractService {
             throw new CustomException("Bạn không có quyền xem hợp đồng này", 403);
         }
 
-        return isAdmin || isTenant ? ContractMapper.forTenantOrAdmin(contract) : ContractMapper.forLandlord(contract);
+        ContractResponse result = isAdmin || isTenant ? ContractMapper.forTenantOrAdmin(contract) : ContractMapper.forLandlord(contract);
+        if (contract.getDocumentStyle() != null) {
+            result.setDocumentPages(java.util.List.copyOf(contract.getDocumentPages()));
+            result.setCustomTerms(contract.getCustomTerms());
+            result.setLandlordInk(contract.getLandlordInk());
+            result.setTenantInk(contract.getTenantInk());
+        }
+        return result;
     }
 }
 

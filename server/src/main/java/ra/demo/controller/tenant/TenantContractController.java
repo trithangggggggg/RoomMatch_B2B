@@ -31,13 +31,16 @@ public class TenantContractController {
         return ResponseEntity.ok(tenantContractService.getTenantContracts(userId, pageable));
     }
 
+    public record Signature(String ink) {}
+
     @PutMapping("/tenant/{id}/confirm")
     @PreAuthorize("hasRole('TENANT')")
     public ResponseEntity<ContractResponse> confirmContract(
+            @RequestBody(required = false) Signature signature,
             @PathVariable Long id,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         Long userId = userDetails.getUser().getId();
-        return ResponseEntity.ok(tenantContractService.confirmContract(userId, id));
+        return ResponseEntity.ok(tenantContractService.confirmContract(userId, id, signature == null ? null : signature.ink()));
     }
 
     @PutMapping("/tenant/{id}/reject")

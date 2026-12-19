@@ -319,6 +319,47 @@ class CashbackIntegrationTest {
         assertFalse(log.getDetails().contains(shared));
     }
 
+    @Test
+    void uploadedAgreementIsPrivateAndRequiresBothSignatures() throws Exception {
+        policy(true,true);
+        var client = tenant();
+        var landlord = owner();
+        var room = room(landlord);
+        var bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(160, 200, 1), "jpeg", bytes);
+        String page = java.util.Base64.getEncoder().encodeToString(bytes.toByteArray());
+        String ink = "10,20 20,50 30,60 45,70 100,10";
+        var payload = """
+            {"roomId":%d,"tenantEmailOrPhone":"%s","startDate":"%s","endDate":"%s",
+             "depositAmount":2500000,"monthlyRent":2500000,"commercialFeesEnabled":true,
+             "documentStyle":"modern","documentTitle":"Test","documentPages":["%s"],"landlordInk":"%s"}
+            """.formatted(room.getId(),client.getEmail(),start,start.plusYears(1),page,ink);
+        mvc.perform(post("/api/v1/contracts/landlord").header("Authorization",auth(landlord))
+                .contentType("application/json").content(payload)).andExpect(status().isOk());
+        em.flush();
+        Contract c = em.createQuery("from Contract c where c.room=:room",Contract.class)
+                .setParameter("room",room).getSingleResult();
+        String path = "/api/v1/contracts/" + c.getId();
+        var adminToken = auth(user(UserRole.ADMIN));
+        mvc.perform(patch("/api/v1/contracts/admin/" + c.getId() + "/notes").header("Authorization", adminToken)
+                .contentType("application/json").content("{\"notes\":\"private\"}")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/contracts/admin").param("status", "PENDING_CONFIRM")
+                .param("search", c.getId().toString()).header("Authorization", adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].notes").value("private"))
+                .andExpect(jsonPath("$.content[0].landlordInk").doesNotExist())
+                .andExpect(jsonPath("$.content[0].tenantCmnd").doesNotExist());
+        mvc.perform(get(path).header("Authorization",auth(tenant()))).andExpect(status().isForbidden());
+        mvc.perform(get(path).header("Authorization",auth(client))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.notes").doesNotExist())
+                .andExpect(jsonPath("$.documentPages[0]").isNotEmpty()).andExpect(jsonPath("$.landlordInk").value(ink));
+        String confirm = "/api/v1/contracts/tenant/" + c.getId() + "/confirm";
+        mvc.perform(put(confirm).header("Authorization",auth(client))).andExpect(status().isBadRequest());
+        mvc.perform(put(confirm).header("Authorization",auth(client)).contentType("application/json")
+                .content("{\"ink\":\"" + ink + "\"}")).andExpect(status().isOk());
+        assertEquals(ink,c.getTenantInk());
+        assertNotNull(c.getTenantSignedAt());
+    }
+
     @ParameterizedTest
     @ValueSource(strings={"device","ip","different"})
     void compareCreateAndSignRequestsWithoutExposingRawSignals(String match) throws Exception {

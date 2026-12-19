@@ -42,7 +42,7 @@ export const chapters = [
     id: 'danh-tinh', title: 'Xác minh danh tính và dữ liệu cá nhân',
     summary: 'Thông tin xác minh, hồ sơ hiển thị và chứng cứ khiếu nại phục vụ các mục đích khác nhau.',
     clauses: [
-      ['Hồ sơ xác minh', 'Chủ trọ cần hoàn tất xác minh danh tính trước khi đăng tin. Vào Hồ sơ cá nhân, chọn Xác minh (eKYC), kiểm tra dữ liệu và tải ảnh đúng mặt giấy tờ theo yêu cầu. Ảnh cần rõ, đủ góc, thông tin đọc được và khớp với người gửi.'],
+      ['Hồ sơ xác minh', 'Chủ trọ cần hoàn tất xác minh danh tính trước khi đăng tin. Vào Cài đặt, chọn Xác minh (eKYC), kiểm tra dữ liệu và tải ảnh đúng mặt giấy tờ theo yêu cầu. Ảnh cần rõ, đủ góc, thông tin đọc được và khớp với người gửi.'],
       ['Chờ xét hoặc bị từ chối', 'Kiểm tra trạng thái trong mục xác minh. Khi hồ sơ cần bổ sung, đọc lý do, sửa đúng trường hoặc ảnh có vấn đề rồi gửi lại. Không thay giấy tờ của mình bằng giấy tờ của người khác để vượt qua bước kiểm tra.'],
       ['Thông tin hiển thị', 'Tên, ảnh đại diện và đánh giá có thể xuất hiện trên màn hình người khác. Không dùng ảnh giấy tờ, số tài khoản hay địa chỉ riêng làm ảnh đại diện. Khi chia sẻ ảnh chụp màn hình, che thông tin của người không liên quan.'],
       ['Liên hệ và địa chỉ', 'Tin công khai có thể chỉ hiển thị khu vực và ẩn liên hệ trực tiếp. Với lịch mới, chủ trọ duyệt lịch là hai bên xem được thông tin liên hệ. Chỉ sử dụng thông tin được mở để trao đổi về việc xem và thuê phòng, tránh phát tán sang nhóm công khai.'],
@@ -62,8 +62,9 @@ export const chapters = [
   },
   {
     id: 'lich-hen', title: 'Xem miễn phí và cọc giữ phòng',
-    summary: 'Bạn có thể xem nhiều phòng miễn phí. Chỉ chuyển cọc cho phòng bạn muốn thuê sau khi đã xem và được chủ trọ duyệt giữ phòng.',
+    summary: 'Bạn có thể xem nhiều phòng miễn phí. Chỉ chuyển cọc cho phòng bạn muốn thuê sau khi chủ trọ duyệt giữ phòng.',
     clauses: [
+      ['Đặt ngay khi đã chọn được phòng', 'Bạn có thể chọn Đặt ngay trên tin đăng để gửi yêu cầu trực tiếp, bỏ qua lịch xem. Tùy chọn này tính vào giới hạn 5 yêu cầu. Chủ trọ có 24 giờ để duyệt. Bạn có thể hủy trong lúc chờ. Sau khi duyệt, kiểm tra địa chỉ, giá thuê, chi phí, ngày bàn giao và điều kiện hoàn trước khi cọc trong 30 phút. Nếu chưa chắc chắn, hãy hẹn xem miễn phí trước.'],
       ['Ví dụ khi xem ba phòng', 'Bạn hẹn xem A, B và C. Tổng phí xem là 0 đ. A quá xa, B chưa phù hợp, bạn chọn Không phù hợp ở hai lịch này. Nếu thích C, chọn Tôi muốn thuê trên lịch C. Chỉ lịch C mới cần cọc khi chủ trọ duyệt giữ phòng và bạn quyết định tiếp tục.'],
       ['Đặt lịch miễn phí', 'Chọn Hẹn xem phòng, nhập ngày giờ theo giờ Việt Nam và gửi lời nhắn. Mỗi tài khoản có tối đa 5 lịch mới đang chờ duyệt, đã duyệt hoặc chờ đối soát chuyển khoản cùng lúc. Đóng lịch không còn nhu cầu để đặt lịch khác. Mỗi phòng chỉ cần một lịch đang mở.'],
       ['Khi nào được xem địa chỉ và số điện thoại?', 'Chủ trọ cần duyệt trong 24 giờ và trước giờ hẹn. Sau khi duyệt, mở Chi tiết trong Yêu cầu đã gửi để xem địa chỉ, liên hệ và nhắn tin. Chỉ dùng thông tin này cho việc xem và thuê phòng. Nếu chưa được duyệt, đừng đến khi chưa xác nhận lịch.'],
@@ -93,6 +94,8 @@ export const chapters = [
     id: 'hop-dong', title: 'Lập và xác nhận hợp đồng',
     summary: 'Kiểm tra đúng hai bên, phòng, ngày bắt đầu, ngày kết thúc và các nghĩa vụ trước khi xác nhận.',
     clauses: [
+      ['Mẫu và tài liệu riêng', 'Chủ trọ có thể tùy chỉnh tiêu đề, bố cục và điều khoản hoặc tải PDF tối đa 8 trang, 5 MB. Trozi lưu bản ảnh của các trang đã xem trước. Chữ ký và thông tin thanh toán nằm trên bản tổng hợp kèm theo. Đối chiếu số tiền và thời hạn giữa các trang trước khi ký. Nếu có khác biệt, yêu cầu chủ trọ lập lại.'],
+      ['Ký bằng nét vẽ', 'Nếu chủ trọ đã ký bằng nét vẽ, người thuê cần mở dự thảo, đọc toàn bộ nội dung rồi vẽ chữ ký và xác nhận. Trozi lưu nét vẽ và thời điểm ký trên hợp đồng. Đây là thao tác xác nhận trong tài khoản, không cung cấp chứng thư số. Khi cần sửa, từ chối dự thảo và đề nghị gửi lại.'],
       ['Chuẩn bị hợp đồng', 'Chủ trọ cập nhật ngân hàng nhận tiền và thông tin phòng. Khi lập hợp đồng, chọn đúng người thuê và lịch xem liên quan. Đối chiếu giá thuê, tiền cọc, kỳ trả tiền, dịch vụ đi kèm và các điều kiện bàn giao đã trao đổi.'],
       ['Kiểm tra trước khi ký', 'Người thuê mở hợp đồng chờ xác nhận và đọc toàn bộ nội dung. Nếu ngày nhận phòng, số phòng hoặc chi phí chưa đúng, trao đổi lại và dùng chức năng từ chối khi cần. Không ký trước chỉ để giữ phòng rồi trông chờ việc sửa sau.'],
       ['Điều kiện xác nhận', 'Chỉ người thuê của hợp đồng đang chờ mới có thể xác nhận. Nếu phòng đã có hợp đồng khác hiệu lực hoặc một lịch bị hủy đang chờ hoàn cọc, hệ thống có thể ngăn xác nhận. Kiểm tra trạng thái mới nhất trước khi thử lại.'],

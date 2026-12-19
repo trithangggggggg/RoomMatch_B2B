@@ -228,7 +228,7 @@ function ViewingRequests() {
         <Link to="?tab=reports" className="btn btn-outline">Báo cáo của tôi</Link>
       </div>
       <p style={{ fontSize: '0.88rem', marginBottom: '1rem', lineHeight: 1.5 }}>
-        Lịch mới được xem miễn phí. Sau giờ hẹn, chọn “Tôi muốn thuê” nếu bạn đã xem và ưng phòng.{' '}
+        Xem miễn phí hoặc đặt ngay từ tin đăng. Chỉ chuyển cọc khi chủ trọ đã duyệt giữ phòng.{' '}
         <Link to="/tenant/profile?help=policy&chapter=lich-hen">Cách giữ phòng và hoàn cọc</Link>
       </p>
       {feedbackRequest && (
@@ -337,7 +337,7 @@ function ViewingRequests() {
                     <td data-label="Lịch hẹn" className="table-cell-nowrap">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600, color: 'var(--text-heading)' }}>
                         <Calendar size={14} style={{ color: 'var(--primary)' }} />
-                        <span>{formatViewingTime(req.preferredViewingTime)}</span>
+                        <span>{req.holdStage && !req.viewingAt ? 'Đặt trực tiếp' : formatViewingTime(req.preferredViewingTime)}</span>
                       </div>
                       <div className="table-subtext">Gửi: {new Date(req.createdAt).toLocaleDateString('vi-VN')}</div>
                     </td>

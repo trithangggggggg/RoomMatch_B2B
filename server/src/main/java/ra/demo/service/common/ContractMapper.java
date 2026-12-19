@@ -14,6 +14,20 @@ public final class ContractMapper {
         return map(contract, true);
     }
 
+    public static ContractResponse forAdminList(Contract contract) {
+        ContractResponse result = map(contract, false);
+        result.setNotes(contract.getAdminNotes());
+        result.setLandlordCmnd(null);
+        result.setTenantCmnd(null);
+        result.setLandlordDob(null);
+        result.setTenantDob(null);
+        result.setTenantHktt(null);
+        result.setLandlordHktt(null);
+        result.setLandlordCmndDate(null);
+        result.setLandlordCmndPlace(null);
+        return result;
+    }
+
     public static ContractResponse forLandlord(Contract contract) {
         ContractResponse response = map(contract, false);
         response.setRoommates(contract.getRoommates() == null ? List.of() : contract.getRoommates().stream()
@@ -30,13 +44,13 @@ public final class ContractMapper {
                 .id(contract.getId())
                 .roomId(contract.getRoom().getId())
                 .roomName(contract.getRoom().getRoomName())
-                .roomAddress(contract.getRoom().getAddress())
+                .roomAddress(contract.getSignedRoomAddress() != null ? contract.getSignedRoomAddress() : contract.getRoom().getAddress())
                 .landlordId(contract.getLandlord().getId())
-                .landlordName(contract.getLandlord().getFullName())
-                .landlordPhone(contract.getLandlord().getPhoneNumber())
+                .landlordName(contract.getSignedLandlordName() != null ? contract.getSignedLandlordName() : contract.getLandlord().getFullName())
+                .landlordPhone(contract.getSignedLandlordPhone() != null ? contract.getSignedLandlordPhone() : contract.getLandlord().getPhoneNumber())
                 .tenantId(contract.getTenant().getId())
-                .tenantName(contract.getTenant().getFullName())
-                .tenantPhone(contract.getTenant().getPhoneNumber())
+                .tenantName(contract.getSignedTenantName() != null ? contract.getSignedTenantName() : contract.getTenant().getFullName())
+                .tenantPhone(contract.getSignedTenantPhone() != null ? contract.getSignedTenantPhone() : contract.getTenant().getPhoneNumber())
                 .tenantEmail(contract.getTenant().getEmail())
                 .startDate(contract.getStartDate())
                 .endDate(contract.getEndDate())
@@ -53,6 +67,10 @@ public final class ContractMapper {
                 .monthlyRent(contract.getMonthlyRent())
                 .commercialFeesEnabled(contract.isCommercialFeesEnabled())
                 .status(contract.getStatus())
+                .documentStyle(contract.getDocumentStyle())
+                .documentTitle(contract.getDocumentTitle())
+                .landlordSignedAt(contract.getLandlordSignedAt())
+                .tenantSignedAt(contract.getTenantSignedAt())
                 .notes(contract.getNotes())
                 .landlordDob(contract.getLandlordDob())
                 .landlordHktt(contract.getLandlordHktt())

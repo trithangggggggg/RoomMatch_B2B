@@ -59,8 +59,12 @@ public interface RentalRequestRepository extends JpaRepository<RentalRequest, Lo
     @Query("SELECT r FROM RentalRequest r WHERE " +
            "(:search IS NULL OR LOWER(r.tenant.fullName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
            "OR LOWER(r.room.roomName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))) " +
-           "AND (:status IS NULL OR r.status = :status)")
-    Page<RentalRequest> searchAllRequestsForAdmin(@Param("search") String search, @Param("status") RequestStatus status, Pageable pageable);
+           "AND (:status IS NULL OR r.status = :status) " +
+           "AND (:stage IS NULL OR (r.holdStage = :stage AND r.landlordCancelledAt IS NULL " +
+           "AND r.status IN (ra.demo.model.enums.RequestStatus.PENDING, ra.demo.model.enums.RequestStatus.ACCEPTED, " +
+           "ra.demo.model.enums.RequestStatus.DEPOSIT_SUBMITTED, ra.demo.model.enums.RequestStatus.DEPOSIT_CONFIRMED)))")
+    Page<RentalRequest> searchAllRequestsForAdmin(@Param("search") String search, @Param("status") RequestStatus status,
+            @Param("stage") ra.demo.model.enums.HoldStage stage, Pageable pageable);
 
     long countByStatus(RequestStatus status);
 

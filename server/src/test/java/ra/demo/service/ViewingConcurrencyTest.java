@@ -156,6 +156,24 @@ class ViewingConcurrencyTest {
         assertFalse(contacts.canShareInChat(a.getId(), owner.getId()));
     }
 
+    @Test void directBookingRequiresOwnerApprovalAndNoViewing() {
+        var owner = account("0923300051", UserRole.LANDLORD);
+        var tenant = account("0923300052", UserRole.TENANT);
+        var room = rooms.save(Room.builder().landlord(owner).roomName("Direct").address("Test")
+                .area(20d).price(2000000d).status(RoomStatus.DISPLAYING).build());
+        var dto = new RentalRequestDto();
+        dto.setDirectHold(true);
+        var r = tenants.createRequest(tenant.getEmail(), room.getId(), dto);
+        assertNull(r.getViewingAt());
+        assertFalse(r.paymentOpen());
+        assertThrows(RuntimeException.class, () -> tenants.tenantConfirmDeposit(tenant.getEmail(), r.getId()));
+        assertThrows(RuntimeException.class, () -> landlords.updateRequestStatus(owner.getEmail(), r.getId(), "ACCEPTED", null));
+        holds.act(owner.getEmail(), r.getId(), APPROVE, null);
+        assertTrue(requests.findById(r.getId()).orElseThrow().paymentOpen());
+        assertTrue(requests.searchAllRequestsForAdmin("Direct", null, HoldStage.PAYMENT_DUE,
+                org.springframework.data.domain.Pageable.unpaged()).stream().anyMatch(x -> x.getId().equals(r.getId())));
+    }
+
     @Test void notificationIsOnlyPublishedAfterCommit() {
         User user = account("0923300013", UserRole.TENANT);
         for (boolean rollback : new boolean[]{true, false}) {

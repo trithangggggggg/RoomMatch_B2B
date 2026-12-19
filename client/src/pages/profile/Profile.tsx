@@ -366,7 +366,7 @@ export const Profile: React.FC = () => {
   return (
     <div className={isAdmin ? "admin-settings" : "profile-container"}>
       <div className="portal-title-row">
-        {isAdmin ? <header><h2>Cài đặt</h2><p>Quản lý hồ sơ, bảo mật tài khoản và thông tin vận hành của công ty.</p></header> : <h2>Hồ sơ cá nhân</h2>}
+        {isAdmin ? <header><h2>Cài đặt</h2><p>Quản lý hồ sơ, bảo mật tài khoản và thông tin vận hành của công ty.</p></header> : <h2>Cài đặt</h2>}
       </div>
 
       <nav className="help-entry" aria-label="Trợ giúp và chính sách">
@@ -378,7 +378,7 @@ export const Profile: React.FC = () => {
         
         {isAdmin ? (
           <nav className="admin-settings-nav" aria-label="Danh mục cài đặt">
-            <button aria-pressed={['info', 'avatar', 'ekyc'].includes(activeTab)} onClick={() => setActiveTab('info')}>Hồ sơ cá nhân</button>
+            <button aria-pressed={['info', 'avatar', 'ekyc'].includes(activeTab)} onClick={() => setActiveTab('info')}>Thông tin cá nhân</button>
             <button aria-pressed={['password', 'forgot-password'].includes(activeTab)} onClick={() => setActiveTab('password')}>Bảo mật tài khoản</button>
             <button aria-pressed={activeTab === 'company'} onClick={() => setActiveTab('company')}>Thông tin công ty &amp; vận hành</button>
           </nav>

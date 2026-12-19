@@ -75,7 +75,9 @@ public class ViewingHoldService {
             review(r, "Người thuê đề nghị xem xét hoàn cọc");
             message = "Người thuê đề nghị Sàn xem xét hoàn cọc.";
         } else {
-            require(r.getStatus() == ACCEPTED && r.getHoldStage() != null);
+            boolean direct = owner && r.getStatus() == PENDING && r.getHoldStage() == INTERESTED
+                    && r.getStageDeadline() != null && now.isBefore(r.getStageDeadline());
+            require(direct || (r.getStatus() == ACCEPTED && r.getHoldStage() != null));
             if (owner) require(r.getHoldStage() == INTERESTED);
             else require(r.getHoldStage() == VIEWING || r.getHoldStage() == INTERESTED);
             message = switch (action) {
@@ -101,6 +103,7 @@ public class ViewingHoldService {
                 }
                 case REJECT -> {
                     r.setStatus(REJECTED);
+                    r.setStageDeadline(null);
                     r.setRejectReason("Chủ trọ từ chối giữ phòng. Bạn chưa phải trả phí.");
                     yield r.getRejectReason();
                 }
@@ -109,6 +112,7 @@ public class ViewingHoldService {
                             requests.findAllByRoom(room).stream().anyMatch(RentalRequest::blocksNewHold))
                         throw new CustomException("Phòng không còn trống hoặc có khách khác đang thanh toán.", 409);
                     require(Double.isFinite(amount) && amount > 0);
+                    r.setStatus(ACCEPTED);
                     r.setHoldStage(PAYMENT_DUE);
                     r.setDepositAmount(amount);
                     r.setStageDeadline(now.plus(Duration.ofMinutes(30)));
@@ -142,7 +146,7 @@ public class ViewingHoldService {
             message = "Quá 24 giờ chưa ký. Sàn sẽ rà soát khoản cọc, vui lòng không chuyển thêm.";
             review(r, "Quá hạn ký hợp đồng");
         } else if (r.getStatus() == PENDING || (r.getStatus() == ACCEPTED && r.getHoldStage() == PAYMENT_DUE)) {
-            message = r.getStatus() == PENDING ? "Hết hạn duyệt lịch xem." :
+            message = r.getStatus() == PENDING ? "Hết hạn duyệt yêu cầu." :
                     "Đã hết hạn cọc. Nếu đã chuyển, hãy gửi biên lai cho Sàn để đối soát.";
             r.setStatus(REJECTED);
             r.setRejectReason(message);

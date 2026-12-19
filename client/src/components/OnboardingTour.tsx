@@ -33,7 +33,7 @@ function getSteps(role: 'TENANT' | 'LANDLORD', isVerified: boolean): TourStep[] 
       },
       {
         selector: '.portal-sidebar a[href="/landlord/profile"]',
-        title: '1. Hồ sơ cá nhân & Xác thực eKYC (Bắt buộc)',
+        title: '1. Cài đặt & Xác thực eKYC (Bắt buộc)',
         description:
           'Đây là nơi bạn tải ảnh CCCD để xác thực chủ trọ và cập nhật số tài khoản ngân hàng nhận tiền cọc/tiền phòng. Sau khi được duyệt tích xanh, bạn sẽ mở khóa quyền đăng tin.',
         warning: isVerified
@@ -113,7 +113,7 @@ function getSteps(role: 'TENANT' | 'LANDLORD', isVerified: boolean): TourStep[] 
     },
     {
       selector: '.portal-sidebar a[href="/tenant/profile"]',
-      title: '6. Hồ sơ cá nhân & Xác thực eKYC',
+      title: '6. Cài đặt & Xác thực eKYC',
       description:
         'Cập nhật số điện thoại, thông tin cá nhân và xác minh CCCD (eKYC) để tăng độ tin cậy khi đặt lịch và đủ điều kiện ký hợp đồng thuê phòng.',
       actionLabel: isVerified ? undefined : 'Cập nhật hồ sơ ngay',

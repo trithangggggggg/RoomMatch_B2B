@@ -17,15 +17,16 @@ public class AdminContractServiceImpl implements AdminContractService {
     private final ContractRepository contractRepository;
 
     @Override
-    public Page<ContractResponse> getAdminContracts(Pageable pageable) {
-        return contractRepository.findAll(pageable).map(ContractMapper::forTenantOrAdmin);
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public Page<ContractResponse> getAdminContracts(ra.demo.model.enums.ContractStatus status, String search, Pageable pageable) {
+        return contractRepository.searchForAdmin(status, search, pageable).map(ContractMapper::forAdminList);
     }
 
     @Override
     @org.springframework.transaction.annotation.Transactional
     public void updateNotes(Long id, String notes) {
-        Contract contract = contractRepository.findById(id).orElseThrow(() ->
+        Contract contract = contractRepository.findLockedById(id).orElseThrow(() ->
                 new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
-        contract.setNotes(notes);
+        contract.setAdminNotes(notes);
     }
 }

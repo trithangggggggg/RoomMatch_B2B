@@ -26,17 +26,20 @@ export function printElement(element: HTMLElement | null, title = 'Hợp đồng
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <title>${title}</title>
+  <title></title>
   <style>
     body { font-family: 'Times New Roman', Times, serif; color: #111827; margin: 20px; line-height: 1.5; }
+    .contract-paper p { margin: 0; }
     table { border-collapse: collapse; width: 100%; }
     th, td { padding: 6px 8px; }
     @media print { body { margin: 0; } }
   </style>
 </head>
-<body>${element.innerHTML}</body>
+<body></body>
 </html>`);
   doc.close();
+  doc.title = title;
+  doc.body.appendChild(doc.importNode(element, true));
 
   const cleanup = () => {
     if (iframe.parentNode) {
@@ -44,9 +47,9 @@ export function printElement(element: HTMLElement | null, title = 'Hợp đồng
     }
   };
 
-  setTimeout(() => {
+  void Promise.allSettled(Array.from(doc.images, image => image.decode())).then(() => {
     iframe.contentWindow?.focus();
     iframe.contentWindow?.print();
     setTimeout(cleanup, 1000);
-  }, 150);
+  });
 }

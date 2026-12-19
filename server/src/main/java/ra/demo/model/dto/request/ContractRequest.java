@@ -28,6 +28,11 @@ public class ContractRequest {
     @NotNull(message = "Giá thuê hàng tháng không được để trống")
     private Double monthlyRent;
 
+    private String documentStyle;
+    private String documentTitle;
+    private String customTerms;
+    private String landlordInk;
+    private java.util.List<String> documentPages;
     private String notes;
 
     private String landlordDob;

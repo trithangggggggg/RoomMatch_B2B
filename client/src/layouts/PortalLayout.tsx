@@ -15,7 +15,7 @@ const adminLinks = adminGroups.flatMap(group => group.items.map(({ path, icon, l
 const adminBottomTabs = [
   { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Tổng quan' },
   { to: '/admin/rooms', icon: Home, label: 'Tin đăng' },
-  { to: '/admin/users', icon: Users, label: 'Tài khoản' },
+  { to: '/admin/users', icon: Users, label: 'Người dùng' },
   { to: '/admin/reports', icon: ShieldAlert, label: 'Báo cáo' },
 ];
 
@@ -25,7 +25,7 @@ const tenantLinks = [
   { to: '/tenant/requests', icon: Calendar, label: 'Lịch hẹn xem phòng' },
   { to: '/tenant/contracts', icon: FileText, label: 'Hợp đồng của tôi' },
   { to: '/tenant/invoices', icon: Receipt, label: 'Hóa đơn / Thanh toán' },
-  { to: '/tenant/profile', icon: User, label: 'Hồ sơ cá nhân' },
+  { to: '/tenant/profile', icon: User, label: 'Cài đặt' },
 ];
 
 const landlordBottomTabs = [
@@ -51,7 +51,7 @@ const landlordLinks = [
   { to: '/landlord/tenants', icon: Users, label: 'Quản lý khách thuê' },
   { to: '/landlord/invoices', icon: Receipt, label: 'Quản lý hóa đơn' },
   { to: '/landlord/reviews', icon: Heart, label: 'Đánh giá phòng' },
-  { to: '/landlord/profile', icon: User, label: 'Hồ sơ cá nhân' },
+  { to: '/landlord/profile', icon: User, label: 'Cài đặt' },
 ];
 
 interface PortalLayoutProps {
@@ -150,7 +150,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
               <Receipt size={18} /> Hóa đơn / Thanh toán
             </NavLink>
             <NavLink to="/tenant/profile" className={({ isActive }) => isActive ? 'portal-menu-link active' : 'portal-menu-link'} onClick={handleClick}>
-              <User size={18} /> Hồ sơ cá nhân
+              <User size={18} /> Cài đặt
             </NavLink>
           </>
         );

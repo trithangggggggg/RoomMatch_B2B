@@ -3,8 +3,8 @@
 #  Dockerfile Frontend - Multi-stage build (React 19 + Vite 8 + Nginx)
 # =============================================================================
 
-# ---------- Stage 1: build - biên dịch static files bằng Node.js 20 ----------
-FROM node:20-alpine AS build
+# ---------- Stage 1: build - biên dịch static files bằng Node.js 24 ----------
+FROM node:24-alpine AS build
 WORKDIR /app
 
 ARG VITE_API_URL=/api

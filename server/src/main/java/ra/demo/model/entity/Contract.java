@@ -105,6 +105,27 @@ public class Contract {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
+    @Column(columnDefinition = "TEXT") private String adminNotes;
+    private String signedLandlordPhone;
+    private String signedTenantPhone;
+    private String documentStyle;
+    private String documentTitle;
+    @Column(columnDefinition = "TEXT") private String customTerms;
+    @Column(columnDefinition = "TEXT") private String landlordInk;
+    @Column(columnDefinition = "TEXT") private String tenantInk;
+    private java.time.Instant landlordSignedAt;
+    private java.time.Instant tenantSignedAt;
+    private String signedLandlordName;
+    private String signedTenantName;
+    @Column(columnDefinition = "TEXT") private String signedRoomAddress;
+
+    @ElementCollection
+    @CollectionTable(name = "contract_pages", joinColumns = @JoinColumn(name = "contract_id"))
+    @OrderColumn(name = "page_number")
+    @Column(name = "jpeg", columnDefinition = "TEXT", nullable = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private List<String> documentPages;
+
     // Landlord Snapshot Fields
     @Column(name = "landlord_dob")
     private String landlordDob;

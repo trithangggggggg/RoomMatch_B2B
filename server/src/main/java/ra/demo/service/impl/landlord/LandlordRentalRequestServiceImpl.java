@@ -97,6 +97,8 @@ public class LandlordRentalRequestServiceImpl implements LandlordRentalRequestSe
 
         if (request.getStageDeadline() != null && !java.time.Instant.now().isBefore(request.getStageDeadline()))
             throw new RuntimeException("Yêu cầu đã hết hạn.");
+        if (newStatus == RequestStatus.ACCEPTED && request.getHoldStage() == ra.demo.model.enums.HoldStage.INTERESTED)
+            throw new RuntimeException("Vui lòng dùng chức năng Duyệt giữ phòng.");
         if (newStatus == RequestStatus.ACCEPTED && request.getHoldStage() != null
                 && (request.getRoom().getStatus() != ra.demo.model.enums.RoomStatus.DISPLAYING
                 || !java.time.Instant.now().isBefore(request.getViewingAt())))

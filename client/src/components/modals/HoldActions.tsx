@@ -28,7 +28,7 @@ export function HoldSummary({ item }: { item: HoldInfo }) {
     timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
   });
   return <div style={{ fontSize: '0.8rem', lineHeight: 1.5, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
-    <strong>{item.landlordCancelledAt ? 'Đã hủy · Chờ hoàn cọc' : labels[item.holdStage]}</strong>
+    <strong>{item.landlordCancelledAt ? 'Đã hủy · Chờ hoàn cọc' : item.status === 'PENDING' && item.holdStage === 'INTERESTED' ? 'Đặt ngay · Chờ duyệt' : labels[item.holdStage]}</strong>
     {item.depositAmount != null && <> · {item.depositAmount.toLocaleString('vi-VN')} đ</>}
     {deadline && <div>{item.status === 'PENDING' ? 'Duyệt trước' : 'Hạn'} {deadline} (VN)</div>}
   </div>;
@@ -81,7 +81,7 @@ export function HoldActions({ item, role, refresh, now = 0, report }: Props) {
   }
 
   return <>
-    {item.status === 'ACCEPTED' && <>
+    {(item.status === 'ACCEPTED' || (item.status === 'PENDING' && role === 'LANDLORD')) && <>
       {role === 'LANDLORD' && item.holdStage === 'INTERESTED' && <>
         {button('APPROVE', true)}{button('REJECT')}
       </>}

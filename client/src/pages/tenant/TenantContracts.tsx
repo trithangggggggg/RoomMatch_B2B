@@ -109,7 +109,7 @@ export const TenantContracts: React.FC = () => {
 
   const [dispute, setDispute] = useState<{ id: number; settlementDeductionAmount?: number } | null>(null);
 
-  const { data, isPending: loading } = usePortalQuery<PortalPage<any>>('contracts', `/v1/contracts/tenant?size=1000`);
+  const { data, isPending: loading, refetch } = usePortalQuery<PortalPage<any>>('contracts', `/v1/contracts/tenant?size=1000`);
   const contracts = data?.content ?? [];
 
   useEffect(() => {
@@ -242,7 +242,11 @@ export const TenantContracts: React.FC = () => {
                         <>
                           <button
                             className="btn btn-primary btn-sm"
-                            onClick={() => handleConfirmContract(contract.id, contract.commercialFeesEnabled)}
+                            onClick={() => {
+                              if (!contract.documentStyle) return handleConfirmContract(contract.id, contract.commercialFeesEnabled);
+                              setSelectedContract(contract);
+                              setShowDetailPreview(true);
+                            }}
                           >
                             <CheckCircle size={14} /> Ký xác nhận
                           </button>
@@ -335,6 +339,14 @@ export const TenantContracts: React.FC = () => {
       <ContractDetailModal
         open={showDetailPreview}
         contract={selectedContract}
+        onSign={selectedContract?.documentStyle ? async ink => {
+          await api.put('/v1/contracts/tenant/' + selectedContract.id + '/confirm', { ink },
+            { headers: selectedContract.commercialFeesEnabled ? contractDeviceHeaders() : {} });
+          setShowDetailPreview(false);
+          setSelectedContract(null);
+          showToast('Đã ký hợp đồng và tạo hóa đơn kỳ đầu.', 'success');
+          void refetch();
+        } : undefined}
         onClose={() => {
           setShowDetailPreview(false);
           setSelectedContract(null);

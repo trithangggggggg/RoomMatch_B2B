@@ -22,9 +22,9 @@ export const adminGroups = [
     { path: 'wallet', icon: Wallet, label: 'Ví cọc' },
   ] },
   { label: 'Hệ thống', items: [
-    { path: 'users', icon: Users, label: 'Tài khoản' },
+    { path: 'users', icon: Users, label: 'Người dùng' },
     { path: 'amenities', icon: Layers, label: 'Danh mục tiện ích' },
-    { path: 'profile', icon: User, label: 'Hồ sơ cá nhân' },
+    { path: 'profile', icon: User, label: 'Cài đặt' },
   ] },
 ];
 

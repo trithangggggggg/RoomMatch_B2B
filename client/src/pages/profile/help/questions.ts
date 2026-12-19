@@ -5,10 +5,12 @@ type Audience = User['role'] | 'ALL';
 export type Question = [topic: ChapterId, audience: Audience, question: string, answer: string];
 
 export const questions: Question[] = [
-  ['lich-hen', 'TENANT', 'Tôi đặt lịch xem phòng ở đâu?', 'Mở tin đang hiển thị, chọn Hẹn xem phòng hoặc Gửi yêu cầu xem / thuê phòng. Chọn giờ, thêm lời nhắn rồi gửi. Theo dõi phản hồi trong Yêu cầu đã gửi.'],
+  ['lich-hen', 'TENANT', 'Ưng phòng rồi, tôi có thể đặt luôn không?', 'Có. Chọn Đặt ngay trên tin đăng và gửi yêu cầu giữ phòng. Không cần đặt lịch xem. Sau khi chủ trọ duyệt, bạn có 30 phút để kiểm tra lại thông tin và chuyển cọc.'],
+  ['hop-dong', 'TENANT', 'Tôi ký trực tiếp trên điện thoại thế nào?', 'Mở hợp đồng chờ ký, kiểm tra các trang, dùng ngón tay vẽ trong ô ký rồi xác nhận. Nếu thấy sai thông tin, từ chối dự thảo để chủ trọ lập lại.'],
+  ['lich-hen', 'TENANT', 'Tôi đặt lịch xem phòng ở đâu?', 'Mở tin đang hiển thị, chọn Hẹn xem phòng trên điện thoại hoặc Hẹn xem miễn phí trên máy tính. Chọn giờ, thêm lời nhắn rồi gửi. Theo dõi phản hồi trong Yêu cầu đã gửi.'],
   ['lich-hen', 'TENANT', 'Xem nhiều phòng có phải cọc từng phòng không?', 'Xem miễn phí. Bạn có thể mở tối đa 5 lịch mới cùng lúc. Ví dụ, xem ba phòng và chỉ chọn thuê một phòng thì chỉ cọc phòng đã chọn sau khi chủ trọ duyệt giữ phòng.'],
   ['lich-hen', 'TENANT', 'Khi nào tôi thấy số chủ trọ và địa chỉ?', 'Khi chủ trọ duyệt lịch mới, mở Chi tiết trong Yêu cầu đã gửi. Không chuyển tiền để lấy địa chỉ. Lịch tạo theo quy trình cũ vẫn áp dụng hướng dẫn ghi trên lịch.'],
-  ['lich-hen', 'TENANT', 'Tại sao lịch đã duyệt nhưng chưa có mã QR?', 'Duyệt lịch chỉ để hẹn xem. Sau giờ hẹn, nếu đã xem và muốn thuê, chọn Tôi muốn thuê. Khi chủ trọ duyệt giữ phòng, bạn có 30 phút để chuyển cọc.'],
+  ['lich-hen', 'TENANT', 'Tại sao lịch đã duyệt nhưng chưa có mã QR?', 'Nếu chọn Đặt ngay, bạn cần chờ duyệt giữ phòng. Với lịch xem, duyệt lịch chỉ để hẹn xem. Sau giờ hẹn, nếu đã xem và muốn thuê, chọn Tôi muốn thuê. Khi chủ trọ duyệt giữ phòng, bạn có 30 phút để chuyển cọc.'],
   ['lich-hen', 'TENANT', 'Tôi hủy hoặc đổi giờ được không?', 'Chọn Hủy khi lịch đang chờ, Hẹn lại khi đã duyệt hoặc Không phù hợp khi đã xem. Nếu đã chọn thuê nhưng chưa được duyệt giữ phòng, chọn Rút yêu cầu.'],
   ['lich-hen', 'TENANT', 'Đã chuyển cọc nhưng mã hết hạn thì sao?', 'Đừng chuyển thêm. Gửi biên lai, mã LH, số tiền và thời gian cho hỗ trợ. Chờ Sàn đối soát trước khi đặt lại.'],
   ['lich-hen', 'TENANT', 'Tôi đổi ý sau khi cọc hoặc chưa kịp ký thì sao?', 'Trước khi ký, chọn Đề nghị hoàn cọc và gửi thỏa thuận cho Sàn. Nếu quá 24 giờ chưa ký, việc ký tạm dừng để xem xét. Liên hệ hỗ trợ để đối soát hoặc xin gia hạn nếu hai bên đồng ý.'],
@@ -31,7 +33,7 @@ export const questions: Question[] = [
   ['danh-tinh', 'LANDLORD', 'Hồ sơ eKYC bị từ chối, tôi cần làm lại những gì?', 'Xem lý do trong mục Xác minh, kiểm tra họ tên và ảnh hai mặt giấy tờ. Thay ảnh bị lóa, thiếu góc hoặc sai mặt rồi gửi lại qua biểu mẫu.'],
   ['lich-hen', 'LANDLORD', 'Tôi đã duyệt lịch, phòng đã được giữ chỗ chưa?', 'Duyệt lịch chỉ mở liên hệ để khách xem miễn phí. Khi khách chọn thuê, bạn có thể duyệt giữ phòng cho một người trong 30 phút. Sau khi xác nhận tiền, hai bên có 24 giờ để ký.'],
   ['sau-xem', 'LANDLORD', 'Tôi nhận cảnh báo giao dịch ngoài sàn, gửi giải trình ở đâu?', 'Mở cảnh báo trong tài khoản chủ trọ và kiểm tra hạn kháng nghị. Trình bày theo thứ tự thời gian, kèm ảnh trao đổi liên quan. Kiểm tra kỹ vì chỉ được gửi một lần.'],
-  ['thanh-toan', 'LANDLORD', 'Tôi đổi tài khoản nhận tiền ở đâu?', 'Trong Hồ sơ cá nhân, chọn Tài khoản Ngân hàng. Kiểm tra tên ngân hàng, số tài khoản và tên chủ tài khoản trước khi xác minh OTP. Kiểm tra riêng từng hóa đơn đang chờ thanh toán.'],
+  ['thanh-toan', 'LANDLORD', 'Tôi đổi tài khoản nhận tiền ở đâu?', 'Trong Cài đặt, chọn Tài khoản Ngân hàng. Kiểm tra tên ngân hàng, số tài khoản và tên chủ tài khoản trước khi xác minh OTP. Kiểm tra riêng từng hóa đơn đang chờ thanh toán.'],
   ['ky-dau', 'LANDLORD', 'Vì sao số tiền được giải ngân thấp hơn tổng hóa đơn?', 'Tổng hóa đơn có thể gồm cọc sàn giữ hộ. Tiền thuê kỳ đầu được tính riêng với phí sàn. Mở bảng kê để đối chiếu tiền thuê, phí, khoản cọc và số thực nhận.'],
   ['nhan-phong', 'LANDLORD', 'Đã mở khóa giải ngân nghĩa là tiền đã vào tài khoản?', 'Mở khóa là đủ điều kiện để sàn thực hiện thanh toán. Kiểm tra trạng thái đã giải ngân và lịch sử ngân hàng trước khi đối soát.'],
   ['danh-gia', 'LANDLORD', 'Tôi có thể trả lời đánh giá của khách mấy lần?', 'Một phản hồi công khai cho mỗi đánh giá thuộc phòng của bạn. Nêu rõ cách xử lý, tránh đăng thông tin cá nhân và đọc lại trước khi gửi.'],

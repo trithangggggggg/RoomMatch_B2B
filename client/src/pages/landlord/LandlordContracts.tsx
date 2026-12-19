@@ -1,10 +1,11 @@
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import { TableSearch } from '../../components/common/TableControls';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
-import { Plus, Printer, X, Eye, Search, Users, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { printElement } from '../../utils/printElement';
+import { Plus, X, Eye, Search, Users, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { DocumentEditor } from '../../components/contracts/DocumentEditor';
+import { newDocument } from '../../components/contracts/contractDocument';
 import { maskedIdentityCard } from '../../utils/identityCard';
 import { useReputation } from '../../components/Reputation';
 import { contractDeviceHeaders } from '../../utils/contractDevice';
@@ -83,7 +84,8 @@ export const LandlordContracts: React.FC = () => {
     notes: ''
   });
 
-  const printRef = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState(newDocument);
+  const [reading, setReading] = useState(false);
 
   const [selectedContract, setSelectedContract] = useState<any>(null);
   const [showDetailPreview, setShowDetailPreview] = useState(false);
@@ -138,6 +140,7 @@ export const LandlordContracts: React.FC = () => {
     }
 
     setCommercial(undefined);
+    setDraft(newDocument());
     setShowForm(true);
     // Điền ngay thông tin Bên A từ session hiện tại trước khi tải bản mới nhất từ /users/profile
     setFormData(prev => ({
@@ -195,12 +198,7 @@ export const LandlordContracts: React.FC = () => {
     }));
   };
 
-  const handlePrint = () => {
-    printElement(printRef.current, 'Hợp đồng thuê phòng Trozi');
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (ink: string) => {
     if (user?.ekycStatus !== 'VERIFIED') {
       showToast('Tài khoản của bạn chưa được xác minh eKYC', 'error');
       return;
@@ -209,6 +207,7 @@ export const LandlordContracts: React.FC = () => {
     setSubmitting(true);
     try {
       await api.post('/v1/contracts/landlord', {
+        ...draft, landlordInk: ink,
         commercialFeesEnabled: commercial,
         roomId: Number(formData.roomId),
         tenantEmailOrPhone: formData.tenantEmail.trim(),
@@ -235,6 +234,7 @@ export const LandlordContracts: React.FC = () => {
       setShowPreview(false); 
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Lỗi khi lưu hợp đồng', 'error');
+      throw err;
     } finally {
       setSubmitting(false);
     }
@@ -399,18 +399,19 @@ export const LandlordContracts: React.FC = () => {
       </div>
 
       {showForm && !showPreview && (
-        <div className="modal-overlay" onClick={() => setShowForm(false)}>
+        <div className="modal-overlay">
           <div className="auth-card contract-modal-shell" onClick={e => e.stopPropagation()}>
             <div className="modal-header contract-modal-header">
               <h3 style={{ color: 'var(--text-heading)', margin: 0 }}>Soạn Hợp Đồng Thuê Phòng</h3>
-              <button type="button" className="close-btn" aria-label="Đóng" onClick={() => setShowForm(false)}>
+              <button type="button" className="close-btn" aria-label="Đóng" disabled={reading} onClick={() => setShowForm(false)}>
                 <X size={16} />
               </button>
             </div>
 
-            <form className="contract-modal-body" onSubmit={(e) => {
+            <form className="contract-modal-body agreement-editor" onSubmit={(e) => {
               e.preventDefault();
-              if (!formData.tenantCardPreview) {
+              if (reading || !draft.documentTitle.trim()) return;
+                if (!formData.tenantCardPreview) {
                 showToast('Vui lòng tra cứu khách thuê có đủ thông tin CMND/CCCD trước khi xem hợp đồng.', 'warning');
                 return;
               }
@@ -428,7 +429,7 @@ export const LandlordContracts: React.FC = () => {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
                   <div className="form-group">
                     <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Họ và tên *</label>
-                    <input type="text" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="landlordName" required value={formData.landlordName} onChange={handleChange} />
+                    <input type="text" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="landlordName" readOnly required value={formData.landlordName} onChange={handleChange} />
                   </div>
                   <div className="form-group">
                     <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Sinh ngày *</label>
@@ -436,7 +437,7 @@ export const LandlordContracts: React.FC = () => {
                   </div>
                   <div className="form-group">
                     <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Số điện thoại *</label>
-                    <input type="tel" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="landlordPhone" required value={formData.landlordPhone} onChange={handleChange} />
+                    <input type="tel" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="landlordPhone" readOnly required value={formData.landlordPhone} onChange={handleChange} />
                   </div>
                   <div className="form-group">
                     <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>CMND/CCCD số *</label>
@@ -472,7 +473,7 @@ export const LandlordContracts: React.FC = () => {
                   </div>
                   <div className="form-group">
                     <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Họ và tên *</label>
-                    <input type="text" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="tenantName" required value={formData.tenantName} onChange={handleChange} />
+                    <input type="text" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="tenantName" readOnly required value={formData.tenantName} onChange={handleChange} />
                   </div>
                   <div className="form-group">
                     <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Sinh ngày *</label>
@@ -480,7 +481,7 @@ export const LandlordContracts: React.FC = () => {
                   </div>
                   <div className="form-group">
                     <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Số điện thoại *</label>
-                    <input type="tel" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="tenantPhone" required value={formData.tenantPhone} onChange={handleChange} />
+                    <input type="tel" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="tenantPhone" readOnly required value={formData.tenantPhone} onChange={handleChange} />
                   </div>
                   <div className="form-group">
                     <label htmlFor="tenant-card-preview" style={{ fontSize: '0.8rem', marginBottom: '4px' }}>CMND/CCCD (4 số cuối)</label>
@@ -535,7 +536,7 @@ export const LandlordContracts: React.FC = () => {
                   </div>
                   <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                     <label style={{ fontSize: '0.8rem', marginBottom: '4px' }}>Địa chỉ chi tiết *</label>
-                    <input type="text" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="roomAddress" required value={formData.roomAddress} onChange={handleChange} />
+                    <input type="text" className="input-control" style={{ padding: '6px 8px', fontSize: '0.85rem' }} name="roomAddress" readOnly required value={formData.roomAddress} onChange={handleChange} />
                   </div>
 
                   <div className="form-group" style={{ gridColumn: '1 / span 2' }}>
@@ -640,12 +641,13 @@ export const LandlordContracts: React.FC = () => {
                 })()}
               </div>
 
+              <DocumentEditor value={draft} onChange={setDraft} busy={reading} setBusy={setReading} />
               <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
-                <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setShowForm(false)}>
+                <button type="button" className="btn btn-outline" style={{ flex: 1 }} disabled={reading} onClick={() => setShowForm(false)}>
                   Hủy bỏ
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={commercial === undefined} style={{ flex: 1 }}>
-                  <Eye size={16} /> Xem trước Hợp Đồng & In
+                <button type="submit" className="btn btn-primary" disabled={commercial === undefined || reading || !draft.documentTitle.trim()} style={{ flex: 1 }}>
+                  <Eye size={16} /> Xem trước và ký
                 </button>
               </div>
             </form>
@@ -653,130 +655,10 @@ export const LandlordContracts: React.FC = () => {
         </div>
       )}
 
-      {/* Contract Preview Modal (soạn hợp đồng mới, không dùng chung với ContractDetailModal) */}
-      {showPreview && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.7)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 1100, padding: '1rem'
-        }}>
-          <div className="auth-card" style={{
-            width: '100%', maxWidth: '800px', margin: '0',
-            height: '90vh', display: 'flex', flexDirection: 'column'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', borderBottom: '1px solid var(--border-color)' }}>
-              <h3 style={{ margin: 0 }}>Xem trước & In Hợp Đồng</h3>
-              <div style={{ display: 'flex', gap: '1rem' }}>
-                <button className="btn btn-outline btn-sm" onClick={() => setShowPreview(false)}>
-                  <X size={16} /> Đóng xem trước
-                </button>
-                <button className="btn btn-primary btn-sm" onClick={handlePrint} style={{ backgroundColor: '#28a745', borderColor: '#28a745' }}>
-                  <Printer size={16} /> In / Xuất PDF
-                </button>
-                <button className="btn btn-primary btn-sm" onClick={handleSubmit} disabled={submitting}>
-                  {submitting ? 'Đang lưu...' : 'Lưu vào hệ thống'}
-                </button>
-              </div>
-            </div>
-
-            <div style={{ flex: 1, overflowY: 'auto', padding: '2rem', backgroundColor: '#e5e5e5' }}>
-              {/* Print Area */}
-              <div ref={printRef} style={{
-                backgroundColor: 'white', padding: '40px 50px',
-                fontFamily: '"Times New Roman", Times, serif', fontSize: '12pt',
-                color: 'black', lineHeight: '1.5',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.1)', minHeight: '100%'
-              }}>
-                <div style={{ textAlign: 'center', fontWeight: 'bold', marginBottom: '20px' }}>
-                  CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM<br />
-                  Độc lập – Tự do – Hạnh phúc<br />
-                  ---o0o---
-                </div>
-
-                <h2 style={{ textAlign: 'center', fontSize: '16pt', fontWeight: 'bold', margin: '30px 0 20px 0' }}>HỢP ĐỒNG THUÊ PHÒNG TRỌ</h2>
-
-                <div style={{ marginBottom: '20px' }}>
-                  <p>Hôm nay ngày {new Date().getDate()} tháng {new Date().getMonth() + 1} năm {new Date().getFullYear()}; tại địa chỉ: {formData.roomAddress || '..........................................................'}</p>
-                  <p>Chúng tôi gồm:</p>
-                </div>
-
-                <div style={{ marginBottom: '20px' }}>
-                  <p style={{ fontWeight: 'bold' }}>1. Đại diện bên cho thuê phòng trọ (Bên A):</p>
-                  <p>Ông/bà: {formData.landlordName || '...................................'} Sinh ngày: {formData.landlordDob || '...........................'}</p>
-                  <p>Nơi đăng ký HK: {formData.landlordHktt || '..................................................................................'}</p>
-                  <p>CMND/CCCD số: {formData.landlordCmnd || '...........................'} cấp ngày {formData.landlordCmndDate || '...............'} tại: {formData.landlordCmndPlace || '....................'}</p>
-                  <p>Số điện thoại: {formData.landlordPhone || '.......................................................................'}</p>
-                </div>
-
-                <div style={{ marginBottom: '20px' }}>
-                  <p style={{ fontWeight: 'bold' }}>2. Bên thuê phòng trọ (Bên B):</p>
-                  <p>Ông/bà: {formData.tenantName || '...................................'} Sinh ngày: {formData.tenantDob || '...........................'}</p>
-                  <p>Nơi đăng ký HK thường trú: {formData.tenantHktt || '........................................................................'}</p>
-                  <p>Số CMND/CCCD: {formData.tenantCardPreview}</p>
-                  <p>Số điện thoại: {formData.tenantPhone || '.......................................................................'}</p>
-                </div>
-
-                <div style={{ marginBottom: '20px' }}>
-                  <p>Sau khi bàn bạc trên tinh thần dân chủ, hai bên cùng có lợi, cùng thống nhất như sau:</p>
-                  <p>Bên A đồng ý cho bên B thuê 01 phòng ở (Phòng: {formData.roomNumber || '......'}, Tầng: {formData.floorNumber || '......'}) tại địa chỉ: {formData.roomAddress || '.................................................................................'}</p>
-                  <p>Giá thuê: <strong>{Number(formData.monthlyRent).toLocaleString('vi-VN') || '..................'} đ/tháng</strong></p>
-                  <p>Hình thức thanh toán: {formData.paymentMethod || '......................................................................'}</p>
-                  <p>Tiền điện {Number(formData.electricityPrice).toLocaleString('vi-VN') || '..............'} đ/kwh tính theo chỉ số công tơ, thanh toán vào cuối các tháng.</p>
-                  <p>Tiền nước: {Number(formData.waterPrice).toLocaleString('vi-VN') || '..............'} đ/người thanh toán vào đầu các tháng.</p>
-                  <p>Tiền đặt cọc: {Number(formData.depositAmount).toLocaleString('vi-VN') || '..................................................'}</p>
-                  <p>Hợp đồng có giá trị kể từ ngày <strong>{formData.startDate || '...../...../.......'}</strong> đến ngày <strong>{formData.endDate || '...../...../.......'}</strong></p>
-                </div>
-
-                <div style={{ marginBottom: '20px' }}>
-                  <p style={{ fontWeight: 'bold' }}>TRÁCH NHIỆM CỦA CÁC BÊN</p>
-                  <p style={{ fontWeight: 'bold', textDecoration: 'underline' }}>* Trách nhiệm của bên A:</p>
-                  <ul style={{ margin: 0, paddingLeft: '20px' }}>
-                    <li>Tạo mọi điều kiện thuận lợi để bên B thực hiện theo hợp đồng.</li>
-                    <li>Cung cấp nguồn điện, nước, wifi cho bên B sử dụng.</li>
-                  </ul>
-                  <p style={{ fontWeight: 'bold', textDecoration: 'underline', marginTop: '10px' }}>* Trách nhiệm của bên B:</p>
-                  <ul style={{ margin: 0, paddingLeft: '20px' }}>
-                    <li>Thanh toán đầy đủ các khoản tiền theo đúng thỏa thuận.</li>
-                    <li>Bảo quản các trang thiết bị và cơ sở vật chất của bên A trang bị cho ban đầu (làm hỏng phải sửa, mất phải đền).</li>
-                    <li>Không được tự ý sửa chữa, cải tạo cơ sở vật chất khi chưa được sự đồng ý của bên A.</li>
-                    <li>Giữ gìn vệ sinh trong và ngoài khuôn viên của phòng trọ.</li>
-                    <li>Bên B phải chấp hành mọi quy định của pháp luật Nhà nước và quy định của địa phương.</li>
-                    <li>Nếu bên B cho khách ở qua đêm thì phải báo và được sự đồng ý của chủ nhà đồng thời phải chịu trách nhiệm về các hành vi vi phạm pháp luật của khách trong thời gian ở lại.</li>
-                  </ul>
-                </div>
-
-                <div style={{ marginBottom: '40px' }}>
-                  <p style={{ fontWeight: 'bold' }}>TRÁCH NHIỆM CHUNG</p>
-                  <ul style={{ margin: 0, paddingLeft: '20px' }}>
-                    <li>Hai bên phải tạo điều kiện cho nhau thực hiện hợp đồng.</li>
-                    <li>Trong thời gian hợp đồng còn hiệu lực nếu bên nào vi phạm các điều khoản đã thỏa thuận thì bên còn lại có quyền đơn phương chấm dứt hợp đồng; nếu sự vi phạm hợp đồng đó gây tổn thất cho bên bị vi phạm hợp đồng thì bên vi phạm hợp đồng phải bồi thường thiệt hại.</li>
-                    <li>Một trong hai bên muốn chấm dứt hợp đồng trước thời hạn thì phải báo trước cho bên kia ít nhất 30 ngày và hai bên phải có sự thống nhất.</li>
-                    <li>Bên A phải trả lại tiền đặt cọc cho bên B.</li>
-                    <li>Bên nào vi phạm điều khoản chung thì phải chịu trách nhiệm trước pháp luật.</li>
-                    <li>Hợp đồng được lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ một bản.</li>
-                  </ul>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 50px' }}>
-                  <div style={{ textAlign: 'center' }}>
-                    <p style={{ fontWeight: 'bold' }}>ĐẠI DIỆN BÊN B</p>
-                    <p style={{ fontStyle: 'italic', fontSize: '10pt' }}>(Ký, ghi rõ họ tên)</p>
-                    <div style={{ height: '80px' }}></div>
-                    <p style={{ fontWeight: 'bold' }}>{formData.tenantName}</p>
-                  </div>
-                  <div style={{ textAlign: 'center' }}>
-                    <p style={{ fontWeight: 'bold' }}>ĐẠI DIỆN BÊN A</p>
-                    <p style={{ fontStyle: 'italic', fontSize: '10pt' }}>(Ký, ghi rõ họ tên)</p>
-                    <div style={{ height: '80px' }}></div>
-                    <p style={{ fontWeight: 'bold' }}>{formData.landlordName}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {showPreview && <ContractDetailModal open preview onClose={() => { if (!submitting) setShowPreview(false); }}
+        onSign={handleSubmit} contract={{ ...formData, ...draft, tenantCmnd: formData.tenantCardPreview,
+          monthlyRent: Number(formData.monthlyRent), depositAmount: Number(formData.depositAmount),
+          electricityPrice: Number(formData.electricityPrice), waterPrice: Number(formData.waterPrice), status: 'PENDING_CONFIRM' }} />}
 
       <ContractDetailModal
         open={showDetailPreview}

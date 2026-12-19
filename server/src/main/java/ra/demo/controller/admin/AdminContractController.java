@@ -18,7 +18,7 @@ public class AdminContractController {
 
     private final AdminContractService adminContractService;
 
-    public record NotesUpdate(@jakarta.validation.constraints.NotNull String notes) {}
+    public record NotesUpdate(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Size(max = 4000) String notes) {}
 
     @PatchMapping("/{id}/notes")
     @PreAuthorize("hasRole('ADMIN')")
@@ -30,9 +30,11 @@ public class AdminContractController {
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Page<ContractResponse>> getAdminContracts(
+            @RequestParam(required = false) ra.demo.model.enums.ContractStatus status,
+            @RequestParam(defaultValue = "") String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        return ResponseEntity.ok(adminContractService.getAdminContracts(pageable));
+        Pageable pageable = PageRequest.of(Math.max(0,page), Math.clamp(size,1,100), Sort.by("createdAt", "id").descending());
+        return ResponseEntity.ok(adminContractService.getAdminContracts(status, search.strip(), pageable));
     }
 }

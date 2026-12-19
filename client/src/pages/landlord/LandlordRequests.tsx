@@ -258,7 +258,7 @@ export const LandlordRequests: React.FC = () => {
                     <td className="table-cell-nowrap">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600, color: 'var(--text-heading)' }}>
                         <Calendar size={14} style={{ color: 'var(--primary)' }} />
-                        <span>{fmtTime(req.preferredViewingTime)}</span>
+                        <span>{req.holdStage && !req.viewingAt ? 'Đặt trực tiếp' : fmtTime(req.preferredViewingTime)}</span>
                       </div>
                       <HoldSummary item={req} />
                     </td>
@@ -295,7 +295,7 @@ export const LandlordRequests: React.FC = () => {
                       {req.status === 'DEPOSIT_CONFIRMED' && req.holdStage !== 'CREDITED' && (req.landlordCancelledAt
                             ? <small>Đã hủy, chờ hoàn cọc</small>
                             : <button className="btn btn-outline btn-sm" disabled={actionLoading} onClick={() => cancelPaid(req.id)}>Hủy giữ phòng</button>)}
-                          {req.status === 'PENDING' ? (
+                          {req.status === 'PENDING' && req.holdStage !== 'INTERESTED' ? (
                             <>
                               <button 
                                 onClick={() => handleAccept(req.id)}
@@ -370,7 +370,7 @@ export const LandlordRequests: React.FC = () => {
                     <div className="m-req-row3">
                       <span className="m-req-time">
                         <Calendar size={12} style={{ color: 'var(--primary)' }} />
-                        {fmtShort(req.preferredViewingTime)}
+                        {req.holdStage && !req.viewingAt ? 'Đặt trực tiếp' : fmtShort(req.preferredViewingTime)}
                       </span>
                       <StatusBadge status={req.status} type="request" />
                     </div>
@@ -380,7 +380,7 @@ export const LandlordRequests: React.FC = () => {
                       {req.status === 'DEPOSIT_CONFIRMED' && req.holdStage !== 'CREDITED' && !req.landlordCancelledAt &&
                         <button className="btn btn-outline btn-sm" disabled={actionLoading} onClick={() => cancelPaid(req.id)}>Hủy giữ phòng</button>}
                     </div>
-                    {req.status === 'PENDING' && (
+                    {req.status === 'PENDING' && req.holdStage !== 'INTERESTED' && (
                       <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }} onClick={e => e.stopPropagation()}>
                         <button type="button" onClick={() => handleAccept(req.id)} className="btn btn-primary btn-sm" style={{ padding: '4px 10px', fontSize: '12px' }}>
                           <Check size={13} /> Duyệt

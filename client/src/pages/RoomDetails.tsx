@@ -81,6 +81,7 @@ export const RoomDetails: React.FC = () => {
 
   // Modal Đặt phòng
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [directHold, setDirectHold] = useState(false);
   const [bookingMsg, setBookingMsg] = useState('');
   const [viewingTime, setViewingTime] = useState('');
   const [bookingLoading, setBookingLoading] = useState(false);
@@ -113,10 +114,11 @@ export const RoomDetails: React.FC = () => {
     try {
       await api.post(`/rental-requests/${id}`, {
         message: bookingMsg,
-        preferredViewingTime: viewingTime
+        ...(directHold ? { directHold: true } : { preferredViewingTime: viewingTime })
       });
       showToast('Đã gửi yêu cầu. Bạn có thể theo dõi phản hồi trong mục yêu cầu đã gửi.', 'success');
       setBookingModalOpen(false);
+      setDirectHold(false);
       setBookingMsg('');
       setViewingTime('');
     } catch (err: any) {
@@ -388,7 +390,11 @@ export const RoomDetails: React.FC = () => {
                     style={{ width: '100%', marginBottom: '0.625rem' }}
                     disabled={room.status !== 'DISPLAYING'}
                   >
-                    <Calendar size={16} /> Gửi yêu cầu xem / thuê phòng
+                    <Calendar size={16} /> Hẹn xem miễn phí
+                  </button>
+                  <button className="btn btn-outline" style={{ width: '100%', marginBottom: '0.625rem', color: 'var(--primary)' }}
+                    disabled={room.status !== 'DISPLAYING'} onClick={() => { setDirectHold(true); setBookingModalOpen(true); }}>
+                    Đặt giữ phòng ngay
                   </button>
                   <button
                     onClick={() => user ? setReportModalOpen(true) : navigate('/login')}
@@ -457,8 +463,9 @@ export const RoomDetails: React.FC = () => {
 
       {(!user || user.role === 'TENANT') && (
         <div className="mobile-viewing-bar">
-          <strong>{room.price.toLocaleString('vi-VN')} đ/tháng</strong>
-          <button className="btn btn-primary" disabled={room.status !== 'DISPLAYING'} onClick={() => setBookingModalOpen(true)}>
+          <button className="btn btn-outline" style={{ flex: 1 }} disabled={room.status !== 'DISPLAYING'}
+            onClick={() => { setDirectHold(true); setBookingModalOpen(true); }}>Đặt ngay</button>
+          <button className="btn btn-primary" style={{ flex: 1 }} disabled={room.status !== 'DISPLAYING'} onClick={() => setBookingModalOpen(true)}>
             {room.status === 'DISPLAYING' ? 'Hẹn xem phòng' : 'Phòng chưa khả dụng'}
           </button>
         </div>
@@ -466,11 +473,15 @@ export const RoomDetails: React.FC = () => {
 
       {/* RENT REQUEST MODAL */}
       {bookingModalOpen && (
-        <FormDialog title="Hẹn xem phòng" context={room.roomName} onSubmit={handleBookingSubmit}
-          busy={bookingLoading} disabled={!viewingTime} submitLabel="Gửi yêu cầu"
-          onClose={() => { setBookingModalOpen(false); setBookingMsg(''); setViewingTime(''); }}>
-                <div className="form-group">
-                  <p>Xem phòng miễn phí. Chỉ cọc khi bạn muốn thuê sau khi xem và chủ trọ duyệt giữ phòng.</p>
+        <FormDialog title={directHold ? 'Đặt giữ phòng ngay' : 'Hẹn xem phòng'} context={room.roomName} onSubmit={handleBookingSubmit}
+          busy={bookingLoading} disabled={!directHold && !viewingTime} submitLabel={directHold ? 'Yêu cầu giữ phòng' : 'Gửi yêu cầu'}
+          onClose={() => { setDirectHold(false); setBookingModalOpen(false); setBookingMsg(''); setViewingTime(''); }}>
+                {directHold ? <>
+                <p>Giá thuê <strong>{room.price.toLocaleString('vi-VN')} đ/tháng</strong>. Bạn có thể bỏ qua buổi xem. Gửi yêu cầu chưa giữ chỗ và chưa mất phí.</p>
+                <p>Chủ trọ có 24 giờ để duyệt. Sau khi duyệt, bạn có 30 phút để cọc qua Trozi. Kiểm tra vị trí, giá, chi phí và điều kiện hoàn trước khi chuyển.</p>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setDirectHold(false)}>Tôi muốn xem miễn phí trước</button>
+              </> : <div className="form-group">
+                  <p>Xem phòng miễn phí. Bạn có thể xin giữ phòng sau buổi xem.</p>
               <label htmlFor="viewing-time">Thời gian xem (giờ Việt Nam)</label>
                   <input
                     type="datetime-local"
@@ -481,12 +492,12 @@ export const RoomDetails: React.FC = () => {
                     disabled={bookingLoading}
                     required
                   />
-                </div>
+                </div>}
 
                 <div className="form-group">
                   <label htmlFor="booking-msg">Lời nhắn gửi chủ nhà</label>
                   <textarea
-                    id="booking-msg"
+                    id="booking-msg" maxLength={1000}
                     rows={4}
                     className="input-control"
                     placeholder="Giới thiệu bản thân, thời gian muốn dọn vào ở..."

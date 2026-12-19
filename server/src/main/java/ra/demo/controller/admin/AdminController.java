@@ -324,6 +324,7 @@ public class AdminController {
     @GetMapping("/rental-requests")
     public ResponseEntity<?> getAllRentalRequests(
             Principal principal,
+            @RequestParam(required = false) ra.demo.model.enums.HoldStage stage,
             @RequestParam(value = "search", required = false) String search,
             @RequestParam(value = "status", required = false) String statusStr,
             @RequestParam(value = "page", defaultValue = "0") int page,
@@ -335,7 +336,7 @@ public class AdminController {
             }
 
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-            Page<RentalRequestResponse> requests = rentalRequestService.getAdminRequests(principal.getName(), search, status, pageable);
+            Page<RentalRequestResponse> requests = rentalRequestService.getAdminRequests(principal.getName(), search, status, stage, pageable);
             return ResponseEntity.ok(requests);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));

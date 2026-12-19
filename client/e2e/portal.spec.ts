@@ -486,3 +486,83 @@ for (const [role, path, apiPath, status, holdStage, label, action] of [
     expect((await sent).method()).toBe('PUT');
   });
 }
+
+test('direct booking needs no viewing time or immediate transfer', async ({ page }) => {
+  await session(page);
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto('/rooms/8');
+  await page.getByRole('button', { name: 'Đặt ngay', exact: true }).click();
+  await expect(page.locator('#viewing-time')).toHaveCount(0);
+  const sent = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/rental-requests/8'));
+  await page.getByRole('button', { name: 'Yêu cầu giữ phòng' }).click();
+  expect((await sent).postDataJSON()).toEqual({ directHold: true, message: '' });
+});
+
+test('tenant reads the private agreement and draws before signing', async ({ page }) => {
+  await session(page);
+  await page.setViewportSize({ width: 375, height: 740 });
+  const contract = { id: 51, roomName: 'A1', monthlyRent: 2500000, depositAmount: 500000,
+    tenantId: 42, landlordName: 'Chủ trọ', startDate: '2030-01-01', endDate: '2031-01-01',
+    status: 'PENDING_CONFIRM', documentTitle: 'Bản riêng', documentStyle: 'modern' };
+  await page.route('**/api/v1/contracts/tenant?*', route => route.fulfill({ json: { content: [contract], totalPages: 1 } }));
+  await page.route('**/api/v1/contracts/51', route => route.fulfill({ json: { ...contract, customTerms: 'Bàn giao hai chìa khóa',
+    landlordInk: '0,20 20,40 40,60 60,80 90,40' } }));
+  await page.goto('/tenant/contracts');
+  await page.getByRole('button', { name: 'Ký xác nhận' }).click();
+  await expect(page.getByText('Bàn giao hai chìa khóa')).toBeVisible();
+  const submit = page.getByRole('button', { name: 'Đồng ý ký hợp đồng' });
+  await expect(submit).toBeDisabled();
+  const pad = page.locator('.ink-pad');
+  await pad.scrollIntoViewIfNeeded();
+  const box = (await pad.boundingBox())!;
+  await page.mouse.move(box.x + 15, box.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 110, box.y + 50, { steps: 12 });
+  await page.mouse.up();
+  await page.locator('.ink-form input').check();
+  const sent = page.waitForRequest(req => req.url().endsWith('/tenant/51/confirm'));
+  await submit.click();
+  expect((await sent).postDataJSON().ink).toMatch(/^\d+,\d+ /);
+});
+
+test('landlord imports PDF locally and checks its preview on mobile', async ({ page }) => {
+  await session(page, 'LANDLORD');
+  await page.setViewportSize({ width: 390, height: 820 });
+  const errors: string[] = [];
+  page.on('pageerror', err => errors.push(err.message));
+  page.on('console', msg => { if (msg.text().includes('fake worker')) errors.push(msg.text()); });
+  const pdf = await page.pdf();
+  await page.route('**/api/v1/contracts/landlord/fees', r => r.fulfill({ json: { commercialFeesEnabled: false } }));
+  await page.route('**/api/rooms/my-listings*', r => r.fulfill({ json: { content: [{ id: 7, roomName: 'A1',
+    status: 'DISPLAYING', price: 2000000, roomNumber: 'A1', floorNumber: 1, address: 'HN' }] } }));
+  await page.route('**/api/users/profile', r => r.fulfill({ json: { ...account, role: 'LANDLORD',
+    phoneNumber: '0901234567', idCardNumber: '123456789', dob: '2000-01-01', hktt: 'HN' } }));
+  await page.route('**/api/users/search-tenant*', r => r.fulfill({ json: { ...account, phoneNumber: '0901234568',
+    cmnd: '*****1234', dob: '2001-01-01', hktt: 'HN' } }));
+  await page.goto('/landlord/contracts');
+  await page.getByRole('button', { name: 'Tạo hợp đồng mới' }).first().click();
+  await page.locator('[name=tenantEmail]').fill('tenant@example.com');
+  await page.getByRole('button', { name: 'Tra cứu' }).click();
+  await page.locator('[name=startDate]').fill('2030-01-01');
+  await page.locator('[name=endDate]').fill('2031-01-01');
+  await page.locator('.document-fields input[type=file]').setInputFiles({ name: 'draft.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await expect(page.getByText(/1 trang đã tải/)).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Xem trước và ký' }).click();
+  await expect(page.getByAltText('Trang 1')).toBeVisible();
+  await expect(page.locator('.ink-pad')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('admin can open a hold queue and search pending contracts', async ({ page }) => {
+  await session(page, 'ADMIN');
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.route('**/api/admin/rental-requests?*', route => route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0 } }));
+  await page.goto('/admin/dashboard');
+  await page.locator('.hold-queues').getByRole('link', { name: /Cần đối soát/ }).click();
+  await expect(page.getByLabel('Lọc yêu cầu')).toHaveValue('stage-REVIEW');
+  await page.goto('/admin/contracts');
+  await page.getByRole('button', { name: 'Chờ ký', exact: true }).click();
+  const search = page.waitForRequest(r => r.url().includes('/contracts/admin?') && r.url().includes('search=123'));
+  await page.getByPlaceholder('Mã hợp đồng, tên phòng hoặc hai bên').fill('123');
+  expect((await search).url()).toContain('status=PENDING_CONFIRM');
+});

@@ -56,6 +56,12 @@ public class TenantContractServiceImpl implements TenantContractService {
     @Override
     @Transactional
     public ContractResponse confirmContract(Long tenantId, Long contractId) {
+        return confirmContract(tenantId, contractId, null);
+    }
+
+    @Override
+    @Transactional
+    public ContractResponse confirmContract(Long tenantId, Long contractId, String ink) {
         Contract contract = contractRepository.findLockedById(contractId)
                 .orElseThrow(() -> new CustomException("Không tìm thấy hợp đồng", 404));
 
@@ -72,6 +78,7 @@ public class TenantContractServiceImpl implements TenantContractService {
             throw new CustomException("Phòng này hiện đã có hợp đồng khác đang hiệu lực", 400);
         }
 
+        ra.demo.service.common.ContractDocument.sign(contract, ink);
         identities.requireRecipient(contract.getLandlord());
         contract.setStatus(ContractStatus.ACTIVE);
         contract = contractRepository.save(contract);
@@ -161,7 +168,7 @@ public class TenantContractServiceImpl implements TenantContractService {
     @Override
     @Transactional
     public ContractResponse rejectContract(Long tenantId, Long contractId, String reason) {
-        Contract contract = contractRepository.findById(contractId)
+        Contract contract = contractRepository.findLockedById(contractId)
                 .orElseThrow(() -> new CustomException("Không tìm thấy hợp đồng", 404));
 
         if (!contract.getTenant().getId().equals(tenantId)) {

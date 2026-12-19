@@ -1,3 +1,4 @@
+import { ContractDetailModal } from '../../components/contracts/ContractDetailModal';
 import { TableSkeleton } from '../../components/skeleton/TableSkeleton';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
@@ -32,9 +33,10 @@ export const AdminContracts: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState(''); // Default to showing all
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 10;
+  const [totalPages, setTotalPages] = useState(0);
 
   // Modal Xem chi tiết
+  const [document, setDocument] = useState<Contract | null>(null);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
 
   const [notes, setNotes] = useState('');
@@ -55,6 +57,7 @@ export const AdminContracts: React.FC = () => {
   }
 
   const statusMap: Record<string, string> = {
+    PENDING_CONFIRM: 'Chờ ký',
     ACTIVE: 'Đang hiệu lực',
     EXPIRED: 'Đã hết hạn',
     TERMINATED: 'Đã hủy hợp đồng',
@@ -73,45 +76,30 @@ export const AdminContracts: React.FC = () => {
     }
   };
 
-  const fetchContracts = React.useCallback(async () => {
-    setLoading(true);
-    try {
-      let query = `/v1/contracts/admin?size=1000`;
-      const res = await api.get(query);
-      setContracts(res.data.content || []);
-    } catch (err) {
-      console.error(err);
-      showToast('Không thể tải danh sách hợp đồng', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [showToast]);
-
   useEffect(() => {
-    fetchContracts();
-  }, [fetchContracts]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [statusFilter, searchQuery]);
-
-  const filteredContracts = contracts.filter(c => {
-    const matchesStatus = !statusFilter || c.status === statusFilter;
-    const matchesSearch = !searchQuery || 
-      c.roomName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.roomNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.tenantName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.landlordName?.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
-
-  const totalPages = Math.ceil(filteredContracts.length / ITEMS_PER_PAGE);
-  const displayedContracts = filteredContracts.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
-
-
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await api.get('/v1/contracts/admin', {
+          params: { page: currentPage - 1, size: 10, status: statusFilter || undefined, search: searchQuery.trim() },
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        setContracts(res.data.content || []);
+        setTotalPages(res.data.totalPages || 0);
+      } catch {
+        if (!controller.signal.aborted) {
+          setContracts([]);
+          setTotalPages(0);
+          showToast('Không thể tải danh sách hợp đồng', 'error');
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [currentPage, statusFilter, searchQuery, showToast]);
 
   return (
     <div className="animate-fadeIn">
@@ -125,6 +113,7 @@ export const AdminContracts: React.FC = () => {
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {[
             { id: '', label: 'Tất cả' },
+            { id: 'PENDING_CONFIRM', label: 'Chờ ký' },
             { id: 'ACTIVE', label: 'Đang hoạt động' },
             { id: 'EXPIRED', label: 'Đã hết hạn' },
             { id: 'TERMINATED', label: 'Đã hủy' }
@@ -133,7 +122,7 @@ export const AdminContracts: React.FC = () => {
               key={tab.id}
               className={`btn ${statusFilter === tab.id ? 'btn-primary' : 'btn-outline'}`}
               style={{ borderRadius: '20px', padding: '0.5rem 1.25rem' }}
-              onClick={() => { setStatusFilter(tab.id); }}
+              onClick={() => { setCurrentPage(1); setStatusFilter(tab.id); }}
             >
               {tab.label}
             </button>
@@ -144,11 +133,11 @@ export const AdminContracts: React.FC = () => {
         <div style={{ position: 'relative', width: '300px' }}>
           <input
             type="text"
-            placeholder="Tìm kiếm hợp đồng..."
+            placeholder="Mã hợp đồng, tên phòng hoặc hai bên"
             className="input-control"
             style={{ paddingLeft: '2.5rem' }}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setCurrentPage(1); setSearchQuery(e.target.value); }}
           />
           <Search size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
         </div>
@@ -156,7 +145,7 @@ export const AdminContracts: React.FC = () => {
 
       {loading ? (
         <TableSkeleton />
-      ) : filteredContracts.length === 0 ? (
+      ) : contracts.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon">📄</div>
           <h3>Không tìm thấy hợp đồng nào</h3>
@@ -176,7 +165,7 @@ export const AdminContracts: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {displayedContracts.map(contract => (
+              {contracts.map(contract => (
                 <tr key={contract.id}>
                   <td data-mobile="title">
                     <span style={{ fontWeight: 600 }}>{contract.tenantName}</span>
@@ -201,12 +190,13 @@ export const AdminContracts: React.FC = () => {
                   </td>
                   <td data-mobile="actions">
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <button
+                      <button className="btn btn-outline btn-sm" onClick={() => setDocument(contract)}><Eye size={14} /> Bản hợp đồng</button>
+                        <button
                         className="btn btn-outline btn-sm"
                         onClick={() => { setNotes(contract.notes ?? ''); setSelectedContract(contract); }}
                         style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
                       >
-                        <Eye size={14} /> Chi tiết
+                        Đối soát
                       </button>
                     </div>
                   </td>
@@ -239,6 +229,7 @@ export const AdminContracts: React.FC = () => {
         </div>
       )}
 
+      <ContractDetailModal open={!!document} contract={document} onClose={() => setDocument(null)} />
       {/* Modal Chi tiết Hợp đồng & Đối soát cọc */}
       {selectedContract && (
         <div className="modal-overlay" onClick={() => setSelectedContract(null)}>
@@ -288,7 +279,7 @@ export const AdminContracts: React.FC = () => {
                 </div>
               </div>
 
-              <label>Ghi chú hợp đồng<textarea className="input-control" rows={3} value={notes} onChange={e => setNotes(e.target.value)} /></label>
+              <label>Ghi chú nội bộ của quản trị viên<textarea className="input-control" rows={3} value={notes} onChange={e => setNotes(e.target.value)} /></label>
               <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
                 <button className="btn btn-primary" disabled={saving || notes === (selectedContract.notes ?? '')} onClick={saveNotes}>Lưu ghi chú</button>
                 <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setSelectedContract(null)}>Đóng</button>

@@ -453,14 +453,20 @@ export const AdminWallet: React.FC = () => {
                                   html: `
                                     <div style="text-align:left;font-size:0.88rem;line-height:1.5">
                                       <p style="margin:0 0 8px">Tiền cọc Sàn đang giữ: <strong>${money(item.heldDepositAmount)}</strong></p>
-                                      <p style="margin:0 0 8px">STK Khách thuê: <strong>${item.tenantBankName ? `${item.tenantBankName} · ${item.tenantBankAccount} (${item.tenantBankAccountName || ''})` : 'Khách chưa cập nhật STK (liên hệ ' + item.tenantPhone + ')'}</strong></p>
+                                      <p style="margin:0 0 8px">STK Khách thuê: <strong id="adm-bank"></strong></p>
                                       <label style="display:block;font-weight:600;margin-bottom:4px">Khấu trừ trả Chủ trọ (đ):</label>
-                                      <input id="adm-ded" type="number" min="0" max="${item.heldDepositAmount}" value="${defaultDed}" class="swal2-input" style="margin:0 0 10px;width:100%;box-sizing:border-box" />
+                                      <input id="adm-ded" type="number" min="0" max="${Number(item.heldDepositAmount)}" value="${Number(defaultDed)}" class="swal2-input" style="margin:0 0 10px;width:100%;box-sizing:border-box" />
                                       <label style="display:block;font-weight:600;margin-bottom:4px">Ghi chú tất toán:</label>
-                                      <textarea id="adm-note" rows="2" class="swal2-textarea" placeholder="Đã chuyển khoản hoàn cọc cho khách..." style="margin:0;width:100%;box-sizing:border-box">${item.settlementReason || ''}</textarea>
+                                      <textarea id="adm-note" rows="2" class="swal2-textarea" placeholder="Đã chuyển khoản hoàn cọc cho khách..." style="margin:0;width:100%;box-sizing:border-box"></textarea>
                                     </div>
                                   `,
                                   showCancelButton: true,
+                                  didOpen: popup => {
+                                    popup.querySelector('#adm-bank')!.textContent = item.tenantBankName
+                                      ? [item.tenantBankName, item.tenantBankAccount, item.tenantBankAccountName].filter(Boolean).join(' · ')
+                                      : 'Khách chưa cập nhật STK (liên hệ ' + item.tenantPhone + ')';
+                                    popup.querySelector<HTMLTextAreaElement>('#adm-note')!.value = item.settlementReason || '';
+                                  },
                                   confirmButtonText: 'Xác nhận đã chuyển hoàn cọc',
                                   cancelButtonText: 'Hủy',
                                   confirmButtonColor: '#087c28',
