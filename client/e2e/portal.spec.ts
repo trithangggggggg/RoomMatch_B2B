@@ -154,6 +154,28 @@ for (const role of ['TENANT', 'LANDLORD', 'ADMIN']) {
   });
 }
 
+test('mobile glass follows navigation and respects reduced motion', async ({ page }) => {
+  await session(page);
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/tenant/dashboard');
+  const nav = page.locator('.portal-bottom-nav');
+  const lens = () => nav.evaluate(el => {
+    const style = getComputedStyle(el, '::before');
+    return [style.translate, style.transitionDuration];
+  });
+  await expect(nav).toBeVisible();
+  const [start, duration] = await lens();
+  expect(duration).not.toBe('0s');
+  await nav.locator('a').nth(2).click();
+  await expect(nav.locator('.active')).toHaveAttribute('href', '/tenant/requests');
+  await expect.poll(async () => (await lens())[0]).not.toBe(start);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(async () => (await lens())[1]).toBe('0s');
+  await page.goBack();
+  await expect.poll(async () => (await lens())[0]).toBe(start);
+});
+
 test('tenant dashboard scrolls after closing the drawer', async ({ page }) => {
   await session(page);
   await page.setViewportSize({ width: 360, height: 640 });

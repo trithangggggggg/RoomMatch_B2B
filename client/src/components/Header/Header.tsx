@@ -1,4 +1,5 @@
 import { adminGroups } from '../../layouts/adminNavigation';
+import { useGlassNav } from './useGlassNav';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
@@ -101,6 +102,7 @@ export const Header: React.FC = () => {
   const group = adminGroups.find(g=>g.items.some(item=>location.pathname === '/admin/'+item.path));
   const current = group?.items.find(item=>location.pathname === '/admin/'+item.path);
   const adminHeader = user?.role === 'ADMIN' && isPortal;
+  const glassNav = useGlassNav(path, adminHeader);
   const isDetail = /^\/rooms\/[^/]+$/.test(path);
   const contextualHeader = path === '/' || path === '/rooms' || isDetail || path === '/tenant/requests' || path === '/landlord/dashboard';
 
@@ -134,7 +136,7 @@ export const Header: React.FC = () => {
         </div>
 
         <div className="navbar-body">
-          {!adminHeader && <ul className={`nav-links ${mobileMenuOpen ? 'mobile-open' : ''}`}>
+          {!adminHeader && <ul ref={glassNav} className={`nav-links ${mobileMenuOpen ? 'mobile-open' : ''}`}>
             {path === '/' ? <>
               <li><NavLink className="nav-link" end to="/">Trang chủ</NavLink></li>
               <li><Link className="nav-link" to="/rooms">Tìm phòng</Link></li>

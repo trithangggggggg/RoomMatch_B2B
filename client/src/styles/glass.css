@@ -15,16 +15,22 @@
 }
 
 :root {
+  --glass-spring: cubic-bezier(.22, 1.24, .36, 1);
+  --glass-rim: rgb(255 255 255 / 95%);
+  --glass-tint: rgb(110 223 163 / 25%);
   --glass-glint: rgb(255 255 255 / 78%);
   --glass-depth: 0 8px 26px rgb(16 54 38 / 12%), 0 2px 5px rgb(16 54 38 / 6%);
 }
 
 [data-theme='dark'] {
+  --glass-rim: rgb(220 255 242 / 43%);
+  --glass-tint: rgb(89 230 159 / 20%);
   --glass-glint: rgb(255 255 255 / 12%);
   --glass-depth: 0 8px 26px rgb(0 0 0 / 32%);
 }
 
 .navbar .user-dropdown,
+.mobile-viewing-bar,
 .portal-bottom-nav {
   border: 1px solid color-mix(in srgb, var(--border-color) 76%, transparent);
   box-shadow: inset 0 1px var(--glass-glint), var(--glass-depth);
@@ -32,6 +38,39 @@
 
 .navbar .user-dropdown {
   border-radius: 18px;
+  transform-origin: top right;
+}
+
+/* A single lens stays mounted while its target changes. */
+.navbar .nav-links::before,
+.portal-bottom-nav::before {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 999px;
+  background: linear-gradient(118deg, transparent 39%, var(--glass-glint) 48%, transparent 56%)
+      var(--reflection, 50%) 0 / 240% 100% no-repeat,
+    linear-gradient(155deg, var(--glass-rim), transparent 35%, var(--glass-tint) 80%, var(--glass-glint)),
+    var(--glass-tint);
+  box-shadow: inset 0 1.5px 1px var(--glass-rim), inset 1px -1px 2px var(--glass-glint),
+    inset 0 -3px 7px rgb(0 119 83 / 12%), 0 2px 6px rgb(0 85 65 / 15%);
+}
+
+@media (min-width: 769px) {
+  .navbar .nav-links { position: relative; }
+  .navbar .nav-links::before {
+    --reflection: calc(85% - var(--lens-left, 0px) * .32);
+    content: '';
+    left: 0;
+    top: 50%;
+    height: 36px;
+    width: var(--lens-width, 0px);
+    translate: var(--lens-left, 0px) -50%;
+    opacity: 0;
+  }
+  .navbar .nav-links[data-lens]::before { opacity: 1; }
+  .navbar .nav-links .nav-link:is(.active, :hover, :focus-visible) {
+    color: color-mix(in srgb, var(--primary) 68%, var(--text-main));
+  }
 }
 
 @media (max-width: 768px) {
@@ -41,21 +80,31 @@
     max-width: 540px;
     margin-inline: auto;
     padding: 5px;
-    border-radius: 24px;
+    border-radius: 32px;
+  }
+
+  .portal-bottom-nav::before {
+    --reflection: calc(100% - var(--tab-index) * 25%);
+    content: '';
+    inset: 5px auto 5px 5px;
+    width: calc((100% - 10px) / 5);
+    translate: calc(var(--tab-index) * 100%) 0;
   }
 
   .portal-bottom-nav .portal-bottom-tab {
+    position: relative;
     min-height: 48px;
     border-radius: 19px;
   }
 
   .portal-bottom-tab.active {
-    background: color-mix(in srgb, var(--primary) 13%, var(--bg-card));
-    box-shadow: inset 0 1px var(--glass-glint);
+    background: transparent;
+    color: color-mix(in srgb, var(--primary) 68%, var(--text-main));
   }
 }
 
 :is(.navbar, .context-mobile-header)::before,
+.mobile-viewing-bar,
 .navbar .user-dropdown,
 .portal-bottom-nav {
   background: var(--bg-card);
@@ -64,12 +113,46 @@
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   @media (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
     :is(.navbar, .context-mobile-header)::before,
+    .mobile-viewing-bar,
     .navbar .user-dropdown,
     .portal-bottom-nav {
-      background: linear-gradient(115deg, var(--glass-glint), transparent 36%, rgb(40 192 122 / 5%)),
-        color-mix(in srgb, var(--bg-card) 81%, transparent);
-      -webkit-backdrop-filter: blur(18px) saturate(145%);
-      backdrop-filter: blur(18px) saturate(145%);
+      background: linear-gradient(115deg, var(--glass-glint), transparent 36%, rgb(40 192 122 / 7%)),
+        color-mix(in srgb, var(--bg-card) 64%, transparent);
+      -webkit-backdrop-filter: blur(20px) saturate(175%);
+      backdrop-filter: blur(20px) saturate(175%);
+      box-shadow: inset 0 1px var(--glass-rim), inset 0 -1px var(--glass-glint), var(--glass-depth);
     }
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .navbar .nav-links::before,
+  .portal-bottom-nav::before {
+    transition: translate 440ms var(--glass-spring), width 350ms ease,
+      background-position 500ms ease, scale 320ms var(--glass-spring), opacity 150ms ease;
+  }
+  .navbar .nav-links:active::before,
+  .portal-bottom-nav:active::before { scale: 1.09 .88; transition-duration: 100ms; }
+  .portal-bottom-tab svg,
+  .mobile-viewing-bar .btn,
+  .navbar .nav-actions button { transition: scale 300ms var(--glass-spring); }
+  .portal-bottom-tab:active svg,
+  .mobile-viewing-bar .btn:active,
+  .navbar .nav-actions button:active { scale: .92; transition-duration: 80ms; }
+  .portal-bottom-tab.active svg { animation: lens-lift 440ms var(--glass-spring); }
+  .navbar .user-dropdown { animation: glass-open 340ms var(--glass-spring); }
+}
+
+@keyframes lens-lift {
+  0% { translate: 0 2px; scale: .85; }
+  55% { translate: 0 -2px; scale: 1.12; }
+}
+
+@keyframes glass-open {
+  from { opacity: 0; transform: translateY(-7px) scale(.88, .8); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar .user-dropdown { animation: none; }
 }

@@ -161,7 +161,6 @@
 @media(min-width:960px){
   #root:has(.discovery-home) .navbar-body { display:grid; grid-template-columns:1fr auto; }
   #root:has(.discovery-home) .nav-links { justify-self:center; gap:32px; }
-  #root:has(.discovery-home) .nav-link.active { border-bottom:2px solid var(--primary); border-radius:0; padding-block:17px; }
 }
 
 .discovery-home h2 {white-space:pre-line}

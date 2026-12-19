@@ -125,7 +125,8 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
   const isLandlord = user.role === 'LANDLORD';
   const bottomTabs = isAdmin ? adminBottomTabs : isLandlord ? landlordBottomTabs : tenantBottomTabs;
   const drawerLinks = isAdmin ? adminLinks : isLandlord ? landlordLinks : tenantLinks;
-  const moreActive = !isLandlord && !bottomTabs.some(tab => tab.to === pathname);
+  const selectedTab = bottomTabs.findIndex(tab => pathname === tab.to || pathname.startsWith(tab.to + '/'));
+  const moreActive = drawerOpen || selectedTab < 0;
 
   const renderSidebarLinks = () => {
     const handleClick = () => setSidebarOpen(false);
@@ -264,13 +265,14 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
       </main>
 
       {/* Mobile Bottom Navigation Bar (<= 768px only) */}
-      <nav className="portal-bottom-nav" aria-label="Điều hướng chính di động">
+      <nav className="portal-bottom-nav" aria-label="Điều hướng chính di động"
+        style={{ '--tab-index': moreActive ? bottomTabs.length : selectedTab } as React.CSSProperties}>
         {bottomTabs.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
             onClick={() => setDrawerOpen(false)}
-            className={({ isActive }) => `portal-bottom-tab${isActive ? ' active' : ''}`}
+            className={({ isActive }) => `portal-bottom-tab${isActive && !moreActive ? ' active' : ''}`}
           >
             <Icon size={20} aria-hidden="true" />
             <span>{label}</span>
@@ -279,7 +281,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
         <button
           type="button"
           ref={moreButton}
-          className={`portal-bottom-tab${drawerOpen || moreActive ? ' active' : ''}`}
+          className={`portal-bottom-tab${moreActive ? ' active' : ''}`}
           aria-expanded={drawerOpen}
           onClick={() => setDrawerOpen(v => !v)}
         >
