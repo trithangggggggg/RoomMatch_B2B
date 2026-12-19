@@ -608,6 +608,26 @@ test('private viewing feedback requires confirmation and does not promise a refu
   await expect(dialog).toBeHidden();
 });
 
+test('admin report backdrop covers the viewport across desktop zoom and mobile', async ({ page }) => {
+  await session(page, 'ADMIN');
+  const report = { id: 54, status: 'PENDING', reporter: account, room: { id: 8, roomName: 'Phòng A' },
+    reason: 'Sai giá', createdAt: '2026-12-01' };
+  await page.route('**/api/admin/reports?*', route => route.fulfill({ json: { content: [report], totalPages: 1 } }));
+  await page.setViewportSize({ width: 1917, height: 975 });
+  await page.goto('/admin/reports');
+  await page.getByTitle('Xem chi tiết', { exact: true }).click();
+  const backdrop = page.locator('.modal-overlay');
+  for (const [width, height] of [[1917, 975], [1121, 720], [1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => {
+      const box = await backdrop.boundingBox();
+      return box && [box.x, box.y, box.width, box.height].map(Math.round);
+    }).toEqual([0, 0, width, height]);
+  }
+  await page.keyboard.press('Escape');
+  await expect(backdrop).toHaveCount(0);
+});
+
 test('admin can reject a report without a lock option and sends separate notes', async ({ page }) => {
   await session(page, 'ADMIN');
   await page.setViewportSize({ width: 390, height: 680 });

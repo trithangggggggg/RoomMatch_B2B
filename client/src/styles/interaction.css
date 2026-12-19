@@ -1,14 +1,16 @@
 html:has(.modal-overlay), body:has(.modal-overlay) { overflow: hidden; }
 body .modal-overlay {
-  height: var(--dialog-height, 100dvh);
-  top: var(--dialog-top, 0px);
+  /* Visual viewport measurements are outside the desktop admin layout's CSS zoom. */
+  --overlay-height: calc(var(--dialog-height, 100dvh) / var(--admin-scale, 1));
+  height: var(--overlay-height);
+  top: calc(var(--dialog-top, 0px) / var(--admin-scale, 1));
   padding: 12px;
   background: rgb(6 23 19 / 48%);
   backdrop-filter: blur(4px);
   z-index: 10000;
 }
 .modal-overlay :is(.modal-content, .contract-modal-shell) {
-  max-height: calc(var(--dialog-height, 100dvh) - 24px - env(safe-area-inset-bottom));
+  max-height: calc(var(--overlay-height) - 24px - env(safe-area-inset-bottom));
   border-radius: 18px;
   border: 1px solid var(--border-color);
   box-shadow: 0 20px 70px rgb(5 28 19 / 20%);
