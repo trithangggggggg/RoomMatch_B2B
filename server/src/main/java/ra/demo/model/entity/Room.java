@@ -54,6 +54,14 @@ public class Room {
     @Column(nullable = false, length = 20)
     private RoomStatus status;
 
+    // Only managed by the sample data import, never by a landlord request.
+    @Column(name = "sample_listing")
+    private Boolean sampleListing;
+
+    public boolean isSampleListing() {
+        return Boolean.TRUE.equals(sampleListing);
+    }
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "room_amenities",

@@ -9,6 +9,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import ra.demo.model.dto.request.RentalRequestDto;
+import ra.demo.model.dto.request.ContractRequest;
+import ra.demo.exception.CustomException;
+import ra.demo.service.landlord.LandlordContractService;
 import ra.demo.model.entity.*;
 import ra.demo.model.enums.*;
 import ra.demo.repository.*;
@@ -27,6 +30,7 @@ class ViewingConcurrencyTest {
     @Autowired RoomRepository rooms;
     @Autowired RentalRequestRepository requests;
     @Autowired TenantRentalRequestService tenants;
+    @Autowired LandlordContractService contracts;
     @Autowired LandlordRentalRequestService landlords;
     @Autowired NotificationService notifications;
     @Autowired TransactionTemplate transactions;
@@ -52,6 +56,23 @@ class ViewingConcurrencyTest {
             })).toList();
             assertEquals(1, results.get(0).get(20, TimeUnit.SECONDS) + results.get(1).get(20, TimeUnit.SECONDS));
         }
+    }
+
+    @Test void publicSampleRejectsViewingsHoldsAndContracts() {
+        var owner = account("0923399101", UserRole.LANDLORD);
+        var tenant = account("0923399102", UserRole.TENANT);
+        var room = rooms.save(Room.builder().landlord(owner).roomName("Demo").address("Test")
+                .area(20d).price(2000000d).status(RoomStatus.DISPLAYING).sampleListing(true).build());
+        for (boolean direct : new boolean[]{false, true}) {
+            var dto = new RentalRequestDto();
+            dto.setDirectHold(direct);
+            assertEquals(409, assertThrows(CustomException.class,
+                    () -> tenants.createRequest(tenant.getEmail(), room.getId(), dto)).getStatus());
+        }
+        var contract = new ContractRequest();
+        contract.setRoomId(room.getId());
+        assertEquals(409, assertThrows(CustomException.class,
+                () -> contracts.createContract(owner.getId(), contract)).getStatus());
     }
 
     @Test void simultaneousRequestsHaveOneWinner() throws Exception {

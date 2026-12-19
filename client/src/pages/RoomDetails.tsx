@@ -163,7 +163,7 @@ export const RoomDetails: React.FC = () => {
                       ? 'badge-draft'
                       : 'badge-hidden'
               }`}>
-                {room.status === 'DISPLAYING'
+                {room.sampleListing ? 'Phòng mẫu' : room.status === 'DISPLAYING'
                   ? 'Đang trống'
                   : room.status === 'TEMPORARILY_HIDDEN'
                     ? 'Đang tạm ẩn'
@@ -353,7 +353,13 @@ export const RoomDetails: React.FC = () => {
 
         {/* Sidebar cards */}
         <aside className="detail-sidebar">
-          {user?.id === room.landlordId ? (
+          {room.sampleListing ? (
+            <div className="sidebar-card">
+              <h3>Phòng minh họa</h3>
+              <p>Phòng này dùng để thử tìm kiếm và xem bản đồ. Không nhận lịch xem, giữ phòng hay đặt cọc.</p>
+              <Link className="btn btn-outline" to="/rooms">Xem phòng khác</Link>
+            </div>
+          ) : user?.id === room.landlordId ? (
             <div className="sidebar-card">
               <h3>Quản lý tin đăng</h3>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem', lineHeight: 1.5 }}>
@@ -461,7 +467,7 @@ export const RoomDetails: React.FC = () => {
         </aside>
       </div>
 
-      {(!user || user.role === 'TENANT') && (
+      {!room.sampleListing && (!user || user.role === 'TENANT') && (
         <div className="mobile-viewing-bar">
           <button className="btn btn-outline" style={{ flex: 1 }} disabled={room.status !== 'DISPLAYING'}
             onClick={() => { setDirectHold(true); setBookingModalOpen(true); }}>Đặt ngay</button>
@@ -472,7 +478,7 @@ export const RoomDetails: React.FC = () => {
       )}
 
       {/* RENT REQUEST MODAL */}
-      {bookingModalOpen && (
+      {!room.sampleListing && bookingModalOpen && (
         <FormDialog title={directHold ? 'Đặt giữ phòng ngay' : 'Hẹn xem phòng'} context={room.roomName} onSubmit={handleBookingSubmit}
           busy={bookingLoading} disabled={!directHold && !viewingTime} submitLabel={directHold ? 'Yêu cầu giữ phòng' : 'Gửi yêu cầu'}
           onClose={() => { setDirectHold(false); setBookingModalOpen(false); setBookingMsg(''); setViewingTime(''); }}>

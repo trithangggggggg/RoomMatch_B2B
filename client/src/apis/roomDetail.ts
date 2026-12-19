@@ -24,6 +24,7 @@ interface Room {
   landlordVerified: boolean;
   landlordReputationScore: number;
   roomName: string;
+  sampleListing?: boolean;
   address: string;
   area: number;
   price: number;

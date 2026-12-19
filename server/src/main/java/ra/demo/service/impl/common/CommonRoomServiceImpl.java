@@ -153,6 +153,7 @@ public class CommonRoomServiceImpl implements CommonRoomService {
 
         return RoomResponse.builder()
                 .id(room.getId())
+                .sampleListing(room.isSampleListing())
                 .landlordId(room.getLandlord().getId())
                 .landlordName(ContactLeakageFilter.mask(room.getLandlord().getFullName()))
                 .landlordAvatar(room.getLandlord().getAvatar())

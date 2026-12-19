@@ -25,6 +25,7 @@ public class RoomResponse {
     private boolean landlordVerified;
     private int landlordReputationScore;
     private String roomName;
+    private boolean sampleListing;
     private String address;
     private Double latitude;
     private Double longitude;

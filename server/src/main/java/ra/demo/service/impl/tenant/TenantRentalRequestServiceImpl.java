@@ -59,6 +59,9 @@ public class TenantRentalRequestServiceImpl implements TenantRentalRequestServic
         Room room = roomRepository.findForMediaUpdate(roomId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
 
+        if (room.isSampleListing()) {
+            throw new ra.demo.exception.CustomException("Phòng mẫu không nhận lịch xem hoặc giữ phòng.", 409);
+        }
         if (room.getLandlord().getId().equals(tenant.getId())) {
             throw new RuntimeException("Bạn không thể gửi yêu cầu thuê phòng của chính mình");
         }
