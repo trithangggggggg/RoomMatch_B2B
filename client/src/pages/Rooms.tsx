@@ -22,7 +22,6 @@ interface RoomPage {
   content: Room[];
   number: number;
   last: boolean;
-  totalElements: number;
 }
 
 interface Amenity {
@@ -63,6 +62,7 @@ export const Rooms: React.FC = () => {
 
   // Map & radius anchor state (anchor stays fixed until user explicitly sets GPS / searches address / pins on map)
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersCollapsed, setFiltersCollapsed] = useState(false);
   const [isMapView, setIsMapView] = useState(false);
   const [radiusEnabled, setRadiusEnabled] = useState(Boolean(searchParams.get('radius')));
   const [radius, setRadius] = useState(searchParams.get('radius') || '5');
@@ -102,7 +102,6 @@ export const Rooms: React.FC = () => {
     getNextPageParam: lastPage => lastPage.last || !lastPage.content.length ? undefined : lastPage.number + 1,
   });
   const rooms = data?.pages.flatMap(page => page.content) ?? [];
-  const totalElements = data?.pages[0].totalElements ?? 0;
   const sentinel = React.useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -270,9 +269,10 @@ export const Rooms: React.FC = () => {
 
   return (
     <div className={`container-full search-page${isMapView ? ' map-search-page' : ''}`}>
-      <div className={`search-layout ${isMapView ? 'with-map' : ''}`}>
+      <div className={`search-layout${isMapView ? ' with-map' : ''}${filtersCollapsed ? ' filters-collapsed' : ''}`}>
         <RoomFilters key={applied.toString()} params={applied} amenities={allAmenities}
           open={filtersOpen} onClose={() => setFiltersOpen(false)}
+          collapsed={filtersCollapsed} onToggleCollapse={() => setFiltersCollapsed(value => !value)}
           radius={radius}
           radiusEnabled={radiusEnabled}
           anchorLabel={anchorLabel}
@@ -286,9 +286,8 @@ export const Rooms: React.FC = () => {
           onSelectPlace={applyPlaceSelection}
           onStartPinning={handleStartPinning}
           onApply={handleApplyFilters} onClear={handleClearFilters} />
-        <main className="results-pane">
+        <main className="results-pane" aria-label="Kết quả tìm phòng">
           <div className="sticky-toolbar">
-            <h1>{totalElements} phòng trọ{searchParams.get('search') && ` tại ${searchParams.get('search')}`}</h1>
             <label className="room-sort">
               Sắp xếp
               <select value={Math.max(0, sortIndex)} onChange={event => {

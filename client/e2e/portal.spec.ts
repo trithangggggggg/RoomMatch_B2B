@@ -171,7 +171,8 @@ test('map loads all pages and only rotates visible photos', async ({ page }) => 
   await page.goto('/rooms');
   await expect(page.locator('.listing-cell')).toHaveCount(9);
   await page.getByRole('button', { name: 'Bản đồ', exact: true }).click();
-  await expect(page.locator('.rm-map-zoom-badge')).toContainText('111 phòng hiển thị');
+  await expect(page.locator('.listing-cell')).toHaveCount(111);
+  await expect(page.locator('.search-page')).not.toContainText('111 phòng');
   const pins = page.locator('.rm-price-marker, .rm-cluster');
   await expect.poll(() => pins.evaluateAll(items => items.reduce((n, el) =>
     n + (el.classList.contains('rm-cluster') ? Number(el.textContent) : 1), 0))).toBe(111);
@@ -180,6 +181,31 @@ test('map loads all pages and only rotates visible photos', async ({ page }) => 
   await expect.poll(() => pins.count()).toBeGreaterThan(count);
   expect(pages).toContain(1);
   await expect(page.locator('.listing-cell').last().locator('img')).toHaveCount(1);
+});
+
+test('room filters keep the draft across collapse, map view and mobile', async ({ page }) => {
+  await page.route('**/api/rooms?*', route => route.fulfill({ json: { content: [], number: 0, last: true } }));
+  await page.goto('/rooms');
+  const search = page.locator('#filter-search');
+  const pane = page.locator('.results-pane');
+  const width = await pane.evaluate(el => el.clientWidth);
+  await expect(pane.locator('.sticky-toolbar h1')).toHaveCount(0);
+  await search.fill('Cầu Giấy');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await click('Thu gọn bộ lọc');
+  await expect(search).toBeHidden();
+  await expect(page.locator('#room-filters h2')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Mở bộ lọc' })).toBeInViewport();
+  await expect.poll(() => pane.evaluate(el => el.clientWidth)).toBeGreaterThan(width);
+  await click('Bản đồ');
+  await click('Mở bộ lọc');
+  await expect(search).toHaveValue('Cầu Giấy');
+  await click('Thu gọn bộ lọc');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click('Bộ lọc tìm phòng');
+  await expect(search).toHaveValue('Cầu Giấy');
+  await click('Thu gọn');
+  await expect(search).toBeHidden();
 });
 
 for (const role of ['TENANT', 'LANDLORD']) {

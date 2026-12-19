@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BadgeCheck, ChevronDown, LocateFixed, MapPin, Navigation, Search, SlidersHorizontal, X } from 'lucide-react';
+import { BadgeCheck, ChevronDown, LocateFixed, MapPin, Navigation, PanelLeftClose, Search, SlidersHorizontal, X } from 'lucide-react';
 import { roomTypeLabels } from '../types/roomType';
 import {
   AREA_PRESETS, CAPACITY_OPTIONS, FLOOR_OPTIONS, PRICE_PRESETS, QUICK_LOCATIONS,
@@ -156,6 +156,8 @@ function RangeFilter({ field, title, presets, params, change }: {
 }
 
 interface SidebarProps extends FilterProps {
+  collapsed: boolean;
+  onToggleCollapse: () => void;
   open: boolean;
   onClose: () => void;
   radius: string;
@@ -173,6 +175,8 @@ interface SidebarProps extends FilterProps {
 }
 
 export function RoomFilters({
+  collapsed,
+  onToggleCollapse,
   params,
   amenities,
   open,
@@ -275,9 +279,14 @@ export function RoomFilters({
       <aside id="room-filters" className={`sidebar-filter${open ? ' filter-open' : ''}`}>
         <div className="filter-heading">
           <h2><SlidersHorizontal size={17} /> Bộ lọc tìm kiếm</h2>
-          <button type="button" className="filter-close btn btn-outline btn-sm" onClick={onClose}>Đóng</button>
+          <button type="button" className="filter-collapse" aria-expanded={!collapsed} aria-controls="room-filter-form"
+            aria-label={collapsed ? 'Mở bộ lọc' : 'Thu gọn bộ lọc'} title={collapsed ? 'Mở bộ lọc' : 'Thu gọn bộ lọc'}
+            onClick={onToggleCollapse}>
+            {collapsed ? <SlidersHorizontal size={19} /> : <PanelLeftClose size={18} />}
+          </button>
+          <button type="button" className="filter-close btn btn-outline btn-sm" onClick={onClose}>Thu gọn</button>
         </div>
-        <form onSubmit={e => { e.preventDefault(); onApply(updateParams(draft, { search: get('search').trim() })); }}>
+        <form id="room-filter-form" onSubmit={e => { e.preventDefault(); onApply(updateParams(draft, { search: get('search').trim() })); }}>
           <div className="filter-fields">
             <section className="filter-section">
               <h3><label htmlFor="filter-search">Tìm kiếm từ khóa / Khu vực</label></h3>

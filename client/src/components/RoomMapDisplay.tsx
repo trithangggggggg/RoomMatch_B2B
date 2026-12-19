@@ -223,11 +223,9 @@ export const RoomMapDisplay: React.FC<RoomMapDisplayProps> = ({
           <span><MapPin size={14} /> Nhấp vào vị trí trên bản đồ để ghim tâm bán kính</span>
           <button type="button" onClick={onTogglePinning} aria-label="Hủy ghim vị trí"><X size={14} /> Hủy</button>
         </div>
-      ) : (
-        <span className="rm-map-zoom-badge" title={anchorLabel}>
-          {loading ? `Đang tải bản đồ · ${validRooms.length} phòng` : radiusEnabled
-            ? `${validRooms.length} phòng · ${radius} km quanh ${anchorLabel}`
-            : `${validRooms.length} phòng hiển thị trên bản đồ`}
+      ) : (loading || radiusEnabled) && (
+        <span className="rm-map-zoom-badge" role="status">
+          {loading ? 'Đang tải bản đồ…' : `${radius} km quanh ${anchorLabel}`}
         </span>
       )}
 

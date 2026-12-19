@@ -98,7 +98,41 @@
   box-sizing: border-box;
 }
 
-#room-filters .filter-heading { padding: 14px; border-bottom: 1px solid var(--border-color); }
+#room-filters .filter-heading { padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--border-color); }
+.filter-collapse { display: none; }
+@media (min-width: 769px) {
+  .filter-collapse {
+    display: grid;
+    place-items: center;
+    flex: 0 0 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 10px;
+    color: var(--text-muted);
+    background: transparent;
+    cursor: pointer;
+  }
+  .filter-collapse:is(:hover, :focus-visible, [aria-expanded="false"]) {
+    background: var(--filter-tint);
+    color: var(--primary);
+  }
+  .search-page .search-layout.filters-collapsed:not(.with-map),
+  .search-page .search-layout.filters-collapsed.with-map {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .search-page .filters-collapsed #room-filters { height: fit-content; align-self: start; }
+  .filters-collapsed #room-filters .filter-heading { padding: 2px; border: 0; }
+  .filters-collapsed #room-filters form,
+  .filters-collapsed #room-filters .filter-heading h2 { display: none; }
+}
+@media (min-width: 1100px) {
+  .search-page.map-search-page .search-layout.with-map.filters-collapsed {
+    grid-template-columns: 46px minmax(300px, .8fr) minmax(0, 1.25fr);
+  }
+  .search-page .search-layout.filters-collapsed:not(.with-map) .results-pane .feed-column {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 #room-filters .filter-heading h2, .room-sort, .room-view-switch, .room-view-switch button,
 .filter-verified, .filter-more, .search-page .active-search-filters button {
   display: flex;
@@ -533,7 +567,6 @@
 }
 
 .search-page .results-pane .sticky-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.search-page .sticky-toolbar h1 { margin-right: auto; overflow-wrap: anywhere; }
 .room-sort { color: var(--text-muted); font-size: 13px; font-weight: 600; }
 .room-sort select { border-radius: 10px; font-size: 13px; height: 38px; max-width: 100%; }
 .room-view-switch { gap: 3px; border: 1px solid var(--border-color); border-radius: 11px; background: var(--bg-card); padding: 3px; }
@@ -564,7 +597,6 @@
   #room-filters form, .filter-fields { flex: 1; }
   .filter-chip { font-size: 13px; padding: 8px 12px; }
   .filter-actions { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-  .search-page .sticky-toolbar h1 { flex-basis: 100%; }
   .room-sort { flex-wrap: wrap; }
   .search-page .mobile-filter-toggle { display: inline-flex; }
 }
