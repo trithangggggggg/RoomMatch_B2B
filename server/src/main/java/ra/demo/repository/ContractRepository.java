@@ -1,17 +1,36 @@
 package ra.demo.repository;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 import ra.demo.model.entity.Contract;
+import ra.demo.model.dto.response.RentalContact;
 import ra.demo.model.enums.ContractStatus;
 
 import java.util.List;
 
 @Repository
 public interface ContractRepository extends JpaRepository<Contract, Long> {
+    @Query("""
+        select new ra.demo.model.dto.response.RentalContact(c.id, c.room.id, c.room.roomName,
+            c.monthlyRent, c.tenant.id, c.tenant.fullName, a.nickname)
+        from Contract c left join TenantAlias a on a.landlord = c.landlord and a.tenant = c.tenant
+        where c.landlord.id = :id and c.status = ra.demo.model.enums.ContractStatus.ACTIVE
+        order by c.id desc
+        """)
+    List<RentalContact> contactsForLandlord(@Param("id") Long id);
+
+    @Query("""
+        select new ra.demo.model.dto.response.RentalContact(c.id, c.room.id, c.room.roomName,
+            c.monthlyRent, c.landlord.id, c.landlord.fullName, cast(null as string))
+        from Contract c where c.tenant.id = :id and c.status = ra.demo.model.enums.ContractStatus.ACTIVE
+        order by c.id desc
+        """)
+    List<RentalContact> contactsForTenant(@Param("id") Long id);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     java.util.Optional<Contract> findLockedById(Long id);
 

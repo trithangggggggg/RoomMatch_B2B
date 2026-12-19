@@ -14,6 +14,7 @@ import ra.demo.model.entity.User;
 import ra.demo.model.enums.ContractStatus;
 import ra.demo.model.enums.InvoiceStatus;
 import ra.demo.repository.ContractRepository;
+import ra.demo.repository.ChatMessageRepository;
 import ra.demo.repository.InvoiceRepository;
 import ra.demo.service.common.NotificationService;
 import ra.demo.service.landlord.LandlordInvoiceService;
@@ -28,6 +29,7 @@ import java.util.Locale;
 public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
 
     private final InvoiceRepository invoiceRepository;
+    private final ChatMessageRepository chatMessages;
     private final ContractRepository contractRepository;
     private final NotificationService notificationService;
 
@@ -99,7 +101,12 @@ public class LandlordInvoiceServiceImpl implements LandlordInvoiceService {
     @Override
     @Transactional(readOnly = true)
     public Page<InvoiceResponse> getLandlordInvoices(Long landlordId, Integer month, Integer year, InvoiceStatus status, Pageable pageable) {
-        return mapper.mapPage(invoiceRepository.findByFilters(landlordId, month, year, status, pageable));
+        var result = mapper.mapPage(invoiceRepository.findByFilters(landlordId, month, year, status, pageable));
+        if (result.hasContent()) {
+            var sent = chatMessages.sentInvoiceIds(result.stream().map(InvoiceResponse::getId).toList());
+            result.forEach(i -> i.setSentToChat(sent.contains(i.getId())));
+        }
+        return result;
     }
 
     @Override

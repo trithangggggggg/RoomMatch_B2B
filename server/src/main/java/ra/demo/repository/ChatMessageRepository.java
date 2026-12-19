@@ -10,6 +10,16 @@ import java.util.List;
 
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
 
+    @Query("""
+        select distinct i.id from Invoice i, ChatMessage m
+        where i.id in :ids and m.type = ra.demo.model.enums.MessageType.INVOICE
+        and m.attachmentId = i.id and (m.invoiceVersion is null or m.invoiceVersion = i.version)
+        and m.sender.id = i.contract.landlord.id
+        and m.conversation.tenant.id = i.contract.tenant.id
+        and m.conversation.room.id = i.contract.room.id
+        """)
+    java.util.Set<Long> sentInvoiceIds(@Param("ids") List<Long> ids);
+
     List<ChatMessage> findByConversationIdOrderByCreatedAtAsc(Long conversationId);
 
     @Modifying

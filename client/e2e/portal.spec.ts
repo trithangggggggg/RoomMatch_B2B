@@ -183,6 +183,99 @@ test('map loads all pages and only rotates visible photos', async ({ page }) => 
   await expect(page.locator('.listing-cell').last().locator('img')).toHaveCount(1);
 });
 
+const activeContact = { contractId: 51, roomId: 8, roomName: 'Studio 302', monthlyRent: 3800000, partnerId: 7, partnerName: 'Minh Anh' };
+
+async function mockRentalChat(page: Page) {
+  const conversation = { ...activeContact, id: 15 };
+  await page.route('**/api/v1/contracts/active-contacts', r => r.fulfill({ json: [activeContact] }));
+  await page.route('**/api/chat/conversations/start', r => r.fulfill({ json: conversation }));
+  await page.route('**/api/chat/conversations?*', r => r.fulfill({ json: [conversation] }));
+}
+
+test('rental contacts open the active room and use a private nickname', async ({ page }) => {
+  await session(page, 'LANDLORD');
+  await mockRentalChat(page);
+  let nickname = '';
+  await page.route('**/api/v1/contracts/active-contacts', r => r.fulfill({ json: [{ ...activeContact, nickname }] }));
+  await page.route('**/api/v1/contracts/active-contacts/7/nickname', r => {
+    nickname = r.request().postDataJSON().nickname;
+    return r.fulfill({ json: {} });
+  });
+  await page.goto('/landlord/dashboard');
+  await page.getByRole('button', { name: 'Đặt tên gợi nhớ cho Minh Anh' }).click();
+  await page.locator('input[name="nickname"]').fill('Anh phòng 302');
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(page.locator('.rental-nickname')).toHaveText('Anh phòng 302');
+  await page.locator('.rental-contact .btn').click();
+  await expect(page.locator('.chat-window .partner-name')).toHaveText('Anh phòng 302');
+});
+
+test('rental contacts open the correct tenant chat on mobile', async ({ page }) => {
+  await session(page);
+  await mockRentalChat(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/tenant/dashboard');
+  const started = page.waitForRequest('**/api/chat/conversations/start');
+  await page.getByRole('button', { name: 'Chat với chủ trọ' }).click();
+  expect((await started).postDataJSON()).toMatchObject({ receiverId: 7, roomId: 8 });
+  await expect(page.getByRole('button', { name: 'Đóng tin nhắn' })).toBeVisible();
+});
+
+test('invoice chat sends once on double click and reopens without resending', async ({ page }) => {
+  await session(page, 'LANDLORD');
+  await mockRentalChat(page);
+  let sent = 0;
+  const invoice = { ...activeContact, id: 55, month: 12, year: 2026, version: 0, tenantId: 7,
+    tenantName: 'Minh Anh', totalAmount: 3800000, status: 'UNPAID', dueDate: '2026-12-31', roomFee: 3800000 };
+  await page.route('**/api/v1/invoices/landlord?*', r => r.fulfill({ json: { content: [invoice], totalPages: 1, totalElements: 1 } }));
+  await page.route('**/api/chat/send-invoice', r => { sent++; return r.fulfill({ json: { id: 91 } }); });
+  await page.goto('/landlord/invoices');
+  await page.getByRole('button', { name: 'Gửi hóa đơn', exact: true }).evaluate((el: HTMLButtonElement) => { el.click(); el.click(); });
+  const open = page.getByRole('button', { name: 'Mở chat', exact: true });
+  await expect(open).toBeEnabled();
+  await page.getByRole('button', { name: 'Đóng tin nhắn' }).click();
+  await open.click();
+  await expect(open).toBeEnabled();
+  expect(sent).toBe(1);
+});
+
+test('chat distinguishes rooms from the same landlord and keeps drafts separate', async ({ page }) => {
+  await session(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
+  const threads = ['Studio Cầu Giấy', 'Phòng đôi Hà Đông'].map((roomName, i) => ({
+    id: i + 1, roomId: 8 + i, roomName, partnerId: 7, partnerName: 'Chủ trọ An', unreadCount: 0,
+  }));
+  await page.route('**/api/chat/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    const id = Number(path.split('/')[4]);
+    if (path.endsWith('/messages')) return route.fulfill({ json: [
+      { id, conversationId: id, senderId: 7, type: 'TEXT', content: 'Tin nhắn ' + id },
+    ] });
+    return route.fulfill({ json: path.endsWith('/conversations') ? threads : {} });
+  });
+  await page.goto('/rooms/8');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await click('Mở tin nhắn');
+  const chat = page.locator('.chat-window');
+  await expect(chat.locator('.chat-open-thread')).toHaveCount(2);
+  await expect(chat).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await chat.getByRole('searchbox').fill('Cầu Giấy');
+  await chat.locator('.chat-open-thread').click();
+  await expect(chat).toContainText('Tin nhắn 1');
+  await chat.getByRole('textbox').fill('Nháp phòng 8');
+  await click('Quay lại danh sách tin nhắn');
+  await chat.getByRole('searchbox').fill('Hà Đông');
+  await chat.locator('.chat-open-thread').click();
+  await expect(chat).toContainText('Tin nhắn 2');
+  await expect(chat.getByRole('textbox')).toHaveValue('');
+  await expect(chat.locator('.chat-room')).toHaveAttribute('href', '/rooms/9');
+  await click('Quay lại danh sách tin nhắn');
+  await chat.getByRole('searchbox').clear();
+  await chat.locator('.chat-open-thread').first().click();
+  await expect(chat.getByRole('textbox')).toHaveValue('Nháp phòng 8');
+});
+
 test('room filters keep the draft across collapse, map view and mobile', async ({ page }) => {
   await page.route('**/api/rooms?*', route => route.fulfill({ json: { content: [], number: 0, last: true } }));
   await page.goto('/rooms');

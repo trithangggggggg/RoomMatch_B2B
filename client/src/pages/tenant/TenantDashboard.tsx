@@ -1,4 +1,5 @@
 import { DashboardSkeleton } from '../../components/skeleton/DashboardSkeleton';
+import { RentalContacts } from '../../components/RentalContacts';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { TableSearch, TablePager, useTablePage, requestStatuses } from '../../components/common/TableControls';
 import React, { useState } from 'react';
@@ -88,6 +89,8 @@ export const TenantDashboard: React.FC = () => {
           </Link>
         </div>
       </div>
+
+      <RentalContacts />
 
       {/* Recommended Rooms */}
       {recommendedRooms.length > 0 && (

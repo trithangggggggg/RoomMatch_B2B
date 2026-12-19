@@ -5,6 +5,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ra.demo.model.dto.request.ChatMessageRequest;
+import ra.demo.exception.CustomException;
 import ra.demo.model.dto.response.ChatMessageResponse;
 import ra.demo.model.dto.response.ConversationResponse;
 import ra.demo.model.entity.ChatMessage;
@@ -87,20 +88,34 @@ public class ChatServiceImpl implements ChatService {
         }
 
         MessageType messageType = request.getType() != null ? request.getType() : MessageType.TEXT;
+        Long invoiceVersion = null;
+        String content = request.getContent();
         if (messageType == MessageType.INVOICE) {
             if (request.getAttachmentId() == null) {
                 throw new RuntimeException("Thiếu mã hóa đơn đính kèm");
             }
-            Invoice invoice = invoiceRepository.findById(request.getAttachmentId())
+            // Serialize the check and insert across tabs and devices for this invoice.
+            Invoice invoice = invoiceRepository.findLockedById(request.getAttachmentId())
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn đính kèm"));
-            boolean isInvoiceParty = invoice.getContract().getLandlord().getId().equals(sender.getId())
-                    || invoice.getContract().getTenant().getId().equals(sender.getId());
-            if (!isInvoiceParty) {
-                throw new RuntimeException("Bạn không có quyền gửi hóa đơn này");
+            var lease = invoice.getContract();
+            if (!lease.getLandlord().getId().equals(sender.getId())
+                    || !lease.getTenant().getId().equals(receiver.getId())
+                    || conversation.getRoom() == null
+                    || !lease.getRoom().getId().equals(conversation.getRoom().getId())) {
+                throw new CustomException("Hóa đơn không thuộc cuộc trò chuyện này.", 403);
             }
+            if (!chatMessageRepository.sentInvoiceIds(List.of(invoice.getId())).isEmpty()) {
+                throw new CustomException("Hóa đơn này đã được gửi. Bạn có thể xem lại trong tin nhắn.", 409);
+            }
+            invoiceVersion = invoice.getVersion();
+            // Use the same locked snapshot for the attachment version and the amounts.
+            var money = java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("vi-VN"));
+            content = "Hóa đơn tháng " + invoice.getMonth() + "/" + invoice.getYear() + " · " + lease.getRoom().getRoomName()
+                    + "\nĐiện: " + money.format(invoice.getElectricityFee() == null ? 0 : invoice.getElectricityFee())
+                    + " đ · Nước: " + money.format(invoice.getWaterFee() == null ? 0 : invoice.getWaterFee())
+                    + " đ\nTổng tiền: " + money.format(invoice.getTotalAmount()) + " đ";
         }
 
-        String content = request.getContent();
         boolean filtered = ContactLeakageFilter.containsContact(content) && !mayShareContacts(conversation);
         if (filtered) content = ContactLeakageFilter.mask(content);
         ChatMessage message = ChatMessage.builder()
@@ -109,7 +124,8 @@ public class ChatServiceImpl implements ChatService {
                 .content(content)
                 .contactFiltered(filtered)
                 .type(messageType)
-                .attachmentId(request.getAttachmentId())
+                .attachmentId(messageType == MessageType.INVOICE ? request.getAttachmentId() : null)
+                .invoiceVersion(invoiceVersion)
                 .isRead(false)
                 .build();
         message = chatMessageRepository.save(message);
@@ -146,7 +162,7 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional
     public ConversationResponse getOrCreateConversation(String email, Long partnerId, Long roomId) {
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
+        User user = userRepository.findLockedByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
         User partner = userRepository.findById(partnerId).orElseThrow(() -> new RuntimeException("Partner not found"));
 
         User tenant;

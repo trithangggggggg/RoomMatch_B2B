@@ -367,8 +367,7 @@
     background: var(--primary-light); color: var(--primary);
   }
   .landlord-portal[data-collapsed="true"] { grid-template-columns: 58px minmax(0,1fr); }
-  .landlord-portal[data-collapsed="true"] :is(.portal-sidebar-header, .portal-menu-link span, .portal-tour-trigger span) { display: none; }
-  .landlord-portal[data-collapsed="true"] .portal-tour-trigger { justify-content: center; padding-inline: 0; }
+  .landlord-portal[data-collapsed="true"] :is(.portal-sidebar-header, .portal-menu-link span) { display: none; }
   .landlord-portal[data-collapsed="true"] .portal-menu-link {
     justify-content: center; padding: 0; min-height: 40px;
   }

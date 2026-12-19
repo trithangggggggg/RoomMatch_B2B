@@ -29,6 +29,7 @@ public class InvoiceResponse {
         landlordBankAccountName = null;
     }
     private long version;
+    private boolean sentToChat;
     private java.time.LocalDate contractStartDate;
     private java.time.Instant disbursementUnlockAt;
     private java.time.Instant checkedInAt;

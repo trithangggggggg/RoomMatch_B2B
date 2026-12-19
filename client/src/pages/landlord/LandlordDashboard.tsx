@@ -1,4 +1,5 @@
 import { DashboardSkeleton } from '../../components/skeleton/DashboardSkeleton';
+import { RentalContacts } from '../../components/RentalContacts';
 import { ReputationPanel } from '../../components/Reputation';
 import { usePortalQuery, type PortalPage } from '../../hooks/usePortalQuery';
 import { LandlordVerificationNotice } from '../../components/LandlordVerificationNotice';
@@ -292,6 +293,7 @@ export const LandlordDashboard: React.FC = () => {
         <article><span>Đánh giá trung bình</span><strong>{reviewCount ? averageRating.toLocaleString('vi-VN', {maximumFractionDigits: 1}) : '—'}</strong><small>{reviewCount} lượt đánh giá</small></article>
       </section>
 
+      <RentalContacts />
       <div className="landlord-panels">
       <section>
         <div className="section-header-row">

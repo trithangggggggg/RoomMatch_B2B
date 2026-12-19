@@ -3,6 +3,8 @@ import { TablePager, useTablePage } from '../../components/common/TableControls'
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../store/AuthContext';
 import { useChat } from '../../store/ChatContext';
+import { useRentalContacts } from '../../hooks/useRentalContacts';
+import { TenantNickname } from '../../components/RentalContacts';
 import { Search, Users, FileText, MessageCircle, Eye, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../apis/axiosClient';
@@ -40,6 +42,9 @@ interface TenantRecord {
 export const LandlordTenants: React.FC = () => {
   const { showToast } = useAuth();
   const { startConversationWith } = useChat();
+  const { names } = useRentalContacts();
+  const nickname = (item: TenantRecord) => item.contractStatus === 'ACTIVE' &&
+    <TenantNickname tenantId={item.tenantId} name={item.fullName} nickname={names.get(item.tenantId)} />;
   const navigate = useNavigate();
 
   const [tenants, setTenants] = useState<TenantRecord[]>([]);
@@ -117,6 +122,7 @@ export const LandlordTenants: React.FC = () => {
 
     const matchesSearch = 
       removeDiacritics(t.fullName.toLowerCase()).includes(q) ||
+      removeDiacritics((names.get(t.tenantId) ?? '').toLowerCase()).includes(q) ||
       t.phoneNumber.includes(q) ||
       removeDiacritics(t.email.toLowerCase()).includes(q) ||
       removeDiacritics(t.roomName.toLowerCase()).includes(q) ||
@@ -275,6 +281,7 @@ export const LandlordTenants: React.FC = () => {
                         )}
                         <div>
                           <div style={{ fontWeight: 600, color: 'var(--text-heading)' }}>{item.fullName}</div>
+                          {nickname(item)}
                           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>📞 {item.phoneNumber}</div>
                           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>✉️ {item.email}</div>
                           {item.roommates && item.roommates.length > 0 && (
@@ -346,6 +353,7 @@ export const LandlordTenants: React.FC = () => {
                     )}
                     <div style={{ minWidth: 0 }}>
                       <div className="m-card-title">{item.fullName}</div>
+                      {nickname(item)}
                       <div className="m-card-sub">{item.phoneNumber || '—'}</div>
                       <div className="m-card-sub">{item.email}</div>
                     </div>

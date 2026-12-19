@@ -1,12 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageSquare, X, Send, User as UserIcon, Minus, Search, ChevronLeft, MoreHorizontal } from 'lucide-react';
+import { MessageSquare, X, Send, User as UserIcon, Search, ChevronLeft, MoreHorizontal, House } from 'lucide-react';
 import { useChat } from '../store/ChatContext';
 import { useAuth } from '../store/AuthContext';
+import type { User } from '../types';
+import { useRentalContacts } from '../hooks/useRentalContacts';
 import { Link } from 'react-router-dom';
 import './ChatWidget.css';
 
 export const ChatWidget: React.FC = () => {
   const { user } = useAuth();
+  return user ? <ChatPanel key={user.id} user={user} /> : null;
+};
+
+function ChatPanel({ user }: { user: User }) {
   const { 
     isChatOpen, 
     openChat, 
@@ -21,7 +27,10 @@ export const ChatWidget: React.FC = () => {
     deleteConversation
   } = useChat();
 
-  const [messageInput, setMessageInput] = useState('');
+  const { names } = useRentalContacts(isChatOpen && user.role === 'LANDLORD');
+  const displayName = (id: number, original: string) => user.role === 'LANDLORD' ? names.get(id) || original : original;
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const messageInput = activeConversation ? drafts[activeConversation.id] ?? '' : '';
   const [searchTerm, setSearchTerm] = useState('');
   const [activeDropdownId, setActiveDropdownId] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -38,14 +47,12 @@ export const ChatWidget: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isChatOpen, activeConversation]);
 
-  if (!user) return null;
-
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     if (!messageInput.trim() || !activeConversation) return;
 
     sendMessage(activeConversation.partnerId, messageInput.trim(), activeConversation.roomId || undefined, 'TEXT', undefined, activeConversation.id);
-    setMessageInput('');
+    setDrafts(prev => ({ ...prev, [activeConversation.id]: '' }));
   };
 
   const formatTime = (isoString?: string) => {
@@ -55,15 +62,16 @@ export const ChatWidget: React.FC = () => {
     return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   };
 
-  const filteredConversations = conversations.filter(c => 
-    c.partnerName.toLowerCase().includes(searchTerm.toLowerCase())
+  const query = searchTerm.trim().toLocaleLowerCase('vi');
+  const filteredConversations = conversations.filter(c => !query ||
+    [c.partnerName, names.get(c.partnerId), c.roomName, c.roomId?.toString()].some(value => value?.toLocaleLowerCase('vi').includes(query))
   );
 
   return (
     <div className="chat-widget-container">
       {/* Floating Button */}
       {!isChatOpen && (
-        <button className="chat-float-btn" onClick={() => openChat()}>
+        <button className="chat-float-btn" aria-label="Mở tin nhắn" onClick={() => openChat()}>
           <MessageSquare size={24} />
           {unreadTotal > 0 && <span className="chat-badge">{unreadTotal}</span>}
         </button>
@@ -71,12 +79,12 @@ export const ChatWidget: React.FC = () => {
 
       {/* Chat Window */}
       {isChatOpen && (
-        <div className="chat-window shadow-xl">
+        <div className="chat-window" role="region" aria-label="Tin nhắn Trozi">
           {/* Header */}
           {activeConversation ? (
             <div className="chat-header">
               <div className="header-info">
-                <button className="back-btn" onClick={() => setActiveConversation(null)}>
+                <button className="back-btn" aria-label="Quay lại danh sách tin nhắn" onClick={() => setActiveConversation(null)}>
                   <ChevronLeft size={20} />
                 </button>
                 <div className="partner-avatar-wrapper">
@@ -87,24 +95,28 @@ export const ChatWidget: React.FC = () => {
                       <UserIcon size={16} />
                     </div>
                   )}
-                  <span className="active-badge"></span>
                 </div>
                 <div className="partner-meta">
-                  <span className="partner-name">{activeConversation.partnerName}</span>
+                  <span className="partner-name" title={activeConversation.partnerName}>{displayName(activeConversation.partnerId, activeConversation.partnerName)}</span>
+                  {activeConversation.roomId && (
+                    <Link className="chat-room" to={`/rooms/${activeConversation.roomId}`} onClick={closeChat}
+                      title={activeConversation.roomName || undefined}>
+                      <House size={13}/><span>{activeConversation.roomName || `Phòng #${activeConversation.roomId}`}</span>
+                    </Link>
+                  )}
                 </div>
               </div>
               <div className="header-actions">
-                <button className="action-btn" title="Thu nhỏ" onClick={() => setActiveConversation(null)}><Minus size={18} /></button>
-                <button className="close-btn" onClick={closeChat} title="Đóng"><X size={18} /></button>
+                <button className="close-btn" onClick={closeChat} aria-label="Đóng tin nhắn"><X size={18} /></button>
               </div>
             </div>
           ) : (
             <div className="chat-header-list">
               <div className="list-title-row">
-                <h3 className="list-title">Đoạn chat</h3>
+                <h3 className="list-title"><MessageSquare size={19}/>Tin nhắn</h3>
                 {unreadTotal > 0 && <span className="unread-badge-total">{unreadTotal}</span>}
               </div>
-              <button className="close-btn" onClick={closeChat}><X size={20} /></button>
+              <button className="close-btn" onClick={closeChat} aria-label="Đóng tin nhắn"><X size={20} /></button>
             </div>
           )}
 
@@ -116,8 +128,9 @@ export const ChatWidget: React.FC = () => {
                 <div className="search-bar-container">
                   <Search size={16} className="search-icon" />
                   <input 
-                    type="text" 
-                    placeholder="Tìm kiếm trên Messenger" 
+                    type="search"
+                    aria-label="Tìm người hoặc phòng"
+                    placeholder="Tìm người hoặc phòng"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="search-input"
@@ -125,46 +138,44 @@ export const ChatWidget: React.FC = () => {
                 </div>
                 <div className="conversation-list">
                   {filteredConversations.length === 0 ? (
-                    <div className="empty-state">
-                      {searchTerm ? 'Không tìm thấy cuộc hội thoại nào.' : (
-                        <>
-                          Chưa có tin nhắn nào.<br/><br/>
-                          Hãy bấm nút <strong>"Nhắn tin"</strong> ở phần thông tin Chủ trọ trong trang Chi tiết phòng để bắt đầu trò chuyện nhé!
-                        </>
-                      )}
+                    <div className="chat-empty">
+                      {query ? 'Không tìm thấy cuộc trò chuyện phù hợp.' : 'Bạn chưa có tin nhắn nào.'}
                     </div>
                   ) : (
                     filteredConversations.map(c => (
                       <div 
                         key={c.id} 
                         className={`conversation-item ${c.unreadCount > 0 ? 'unread' : ''}`}
-                        onClick={() => {
+                      >
+                        <button className="chat-open-thread" onClick={() => {
                           setActiveConversation(c);
                           fetchMessages(c.id);
-                        }}
-                      >
-                        <div className="avatar-container">
+                        }}>
+                        <span className="avatar-container">
                           {c.partnerAvatar ? (
                             <img src={c.partnerAvatar} alt="" className="avatar" />
                           ) : (
-                            <div className="avatar-placeholder">
+                            <span className="avatar-placeholder">
                               <UserIcon size={20} />
-                            </div>
+                            </span>
                           )}
-                          <span className="active-dot"></span>
-                        </div>
-                        <div className="info">
-                          <div className="name-time">
-                            <span className="name">{c.partnerName}</span>
+                        </span>
+                        <span className="info">
+                          <span className="name-time">
+                            <span className="name" title={c.partnerName}>{displayName(c.partnerId, c.partnerName)}</span>
                             <span className="time">{formatTime(c.updatedAt)}</span>
-                          </div>
-                          <div className="last-message-row">
+                          </span>
+                          {c.roomId && <span className="chat-room" title={c.roomName || undefined}>
+                            <House size={13}/><span>{c.roomName || `Phòng #${c.roomId}`}</span>
+                          </span>}
+                          <span className="last-message-row">
                             <span className="last-message">
                               {c.lastMessage || 'Bắt đầu trò chuyện'}
                             </span>
                             {c.unreadCount > 0 && <span className="unread-indicator-dot"></span>}
-                          </div>
-                        </div>
+                          </span>
+                        </span>
+                        </button>
                         
                         {/* Three-dot dropdown menu */}
                         <div className="more-menu-container" onClick={(e) => e.stopPropagation()}>
@@ -172,6 +183,8 @@ export const ChatWidget: React.FC = () => {
                             className="more-btn"
                             onClick={() => setActiveDropdownId(activeDropdownId === c.id ? null : c.id)}
                             title="Tùy chọn cuộc trò chuyện"
+                            aria-label={`Tùy chọn chat với ${c.partnerName}`}
+                            aria-expanded={activeDropdownId === c.id}
                           >
                             <MoreHorizontal size={18} />
                           </button>
@@ -196,17 +209,11 @@ export const ChatWidget: React.FC = () => {
               </>
             ) : (
               /* Chat Messages */
-              <div className="message-list">
-                {activeConversation.roomId && (
-                  <div className="room-context text-sm text-center mb-4 p-2 bg-slate-100 rounded">
-                    Đang trao đổi về: <strong>{activeConversation.roomName}</strong>
-                  </div>
-                )}
-                
-                {messages.map((m, idx) => {
+              <div className="message-list" key={activeConversation.id}>
+                {messages.filter(m => m.conversationId === activeConversation.id).map(m => {
                   const isMe = m.senderId === user.id;
                   return (
-                    <div key={idx} className={`message-wrapper ${isMe ? 'me' : 'them'}`}>
+                    <div key={m.id} className={`message-wrapper ${isMe ? 'me' : 'them'}`}>
                       {!isMe && (
                         <div className="message-partner-avatar">
                           {activeConversation.partnerAvatar ? (
@@ -222,9 +229,9 @@ export const ChatWidget: React.FC = () => {
                         <div className="message-bubble">
                           {m.type === 'INVOICE' ? (
                             <div className="invoice-msg">
-                              <strong>Hóa Đơn</strong>
+                              <strong>Hóa đơn</strong>
                               <p className="text-sm mt-1">{m.content}</p>
-                              <Link to={user?.role === 'TENANT' ? `/tenant/invoices?showDetail=${m.attachmentId}` : `/landlord/invoices?showDetail=${m.attachmentId}`} className="btn-view-invoice mt-2 inline-block">
+                              <Link to={user.role === 'TENANT' ? `/tenant/invoices?showDetail=${m.attachmentId}` : `/landlord/invoices?showDetail=${m.attachmentId}`} className="btn-view-invoice mt-2 inline-block">
                                 Xem chi tiết hóa đơn
                               </Link>
                             </div>
@@ -252,19 +259,23 @@ export const ChatWidget: React.FC = () => {
               )}
               <form onSubmit={handleSend} className="chat-input-form">
                 <textarea 
-                  placeholder="Aa" 
+                  placeholder="Nhập tin nhắn…"
+                  aria-label="Nội dung tin nhắn"
                   value={messageInput}
-                  onChange={(e) => setMessageInput(e.target.value)}
+                  onChange={e => {
+                    const text = e.target.value;
+                    setDrafts(prev => ({ ...prev, [activeConversation.id]: text }));
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault();
-                      handleSend(e as any);
+                      e.currentTarget.form?.requestSubmit();
                     }
                   }}
                   className="chat-input"
                   rows={1}
                 />
-                <button type="submit" className="chat-send-btn" disabled={!messageInput.trim()}>
+                <button type="submit" aria-label="Gửi tin nhắn" className="chat-send-btn" disabled={!messageInput.trim()}>
                   <Send size={18} />
                 </button>
               </form>
@@ -274,4 +285,4 @@ export const ChatWidget: React.FC = () => {
       )}
     </div>
   );
-};
+}

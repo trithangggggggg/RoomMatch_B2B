@@ -178,22 +178,14 @@
   font-size: 12.5px;
 }
 
-.portal-tour-trigger {
-  margin-top: auto;
+.portal-menu-link.portal-tour-trigger {
   width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px dashed color-mix(in srgb, var(--primary) 40%, var(--border-color));
-  background: color-mix(in srgb, var(--primary) 7%, transparent);
-  color: var(--primary);
-  font: 600 13px/1.3 var(--font-sans);
-  cursor: pointer;
-  transition: background-color 0.15s ease;
+  flex-shrink: 0;
+  line-height: inherit;
 }
 
-.portal-tour-trigger:hover {
-  background: color-mix(in srgb, var(--primary) 14%, transparent);
+.tenant-portal .portal-tour-trigger { padding-inline-end: 4px; }
+
+.portal-tour-trigger svg {
+  color: var(--primary);
 }

@@ -67,6 +67,8 @@ public class ChatController {
     public ResponseEntity<?> sendInvoice(@RequestBody ChatMessageRequest request, Authentication authentication) {
         try {
             return ResponseEntity.ok(chatService.sendMessage(authentication.getName(), request));
+        } catch (ra.demo.exception.CustomException e) {
+            return ResponseEntity.status(e.getStatus()).body(new ApiResponse(false, e.getMessage()));
         } catch (Exception e) {
             log.error("Error sending invoice message", e);
             return ResponseEntity.badRequest().body(new ApiResponse(false, e.getMessage()));

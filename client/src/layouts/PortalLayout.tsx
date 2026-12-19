@@ -128,6 +128,23 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
   const selectedTab = bottomTabs.findIndex(tab => pathname === tab.to || pathname.startsWith(tab.to + '/'));
   const moreActive = drawerOpen || selectedTab < 0;
 
+  const tourButton = (
+    <button
+      type="button"
+      className="portal-menu-link portal-tour-trigger"
+      title="Hướng dẫn sử dụng"
+      aria-label="Hướng dẫn sử dụng"
+      onClick={() => {
+        setCollapsed(false);
+        setSidebarOpen(false);
+        setTourOpen(true);
+      }}
+    >
+      <HelpCircle size={18} aria-hidden="true" />
+      <span>Hướng dẫn sử dụng</span>
+    </button>
+  );
+
   const renderSidebarLinks = () => {
     const handleClick = () => setSidebarOpen(false);
     
@@ -153,6 +170,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
             <NavLink to="/tenant/profile" className={({ isActive }) => isActive ? 'portal-menu-link active' : 'portal-menu-link'} onClick={handleClick}>
               <User size={18} /> Cài đặt
             </NavLink>
+            {tourButton}
           </>
         );
       case 'LANDLORD':
@@ -164,6 +182,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
                 <Icon size={18} aria-hidden="true" /><span>{label}</span>
               </NavLink>
             ))}
+            {tourButton}
           </nav>
         );
       case 'ADMIN':
@@ -223,21 +242,6 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ allowedRoles }) => {
         </div>}
         
         {renderSidebarLinks()}
-        {isTourRole && (
-          <button
-            type="button"
-            className="portal-tour-trigger"
-            title="Xem hướng dẫn sử dụng"
-            onClick={() => {
-              setCollapsed(false);
-              setSidebarOpen(false);
-              setTourOpen(true);
-            }}
-          >
-            <HelpCircle size={17} aria-hidden="true" />
-            <span>Hướng dẫn sử dụng</span>
-          </button>
-        )}
         {user.role === 'LANDLORD' && (
           <button type="button" className="sidebar-collapse" aria-controls="landlord-navigation"
             aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}

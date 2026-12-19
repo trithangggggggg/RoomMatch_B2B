@@ -86,6 +86,55 @@ class LeakageIntegrationTest {
 
     private String auth(User user) { return "Bearer " + tokens.generateToken(user.getEmail()); }
 
+    private Contract activeLease() {
+        var lease = Contract.builder().room(room).landlord(owner).tenant(tenant)
+                .monthlyRent(2500000d).depositAmount(0d).startDate(LocalDate.now())
+                .endDate(LocalDate.now().plusYears(1)).status(ContractStatus.ACTIVE).build();
+        em.persist(lease);
+        return lease;
+    }
+
+    @Test void rentalNicknameBelongsOnlyToTheLandlord() throws Exception {
+        activeLease();
+        String path = "/api/v1/contracts/active-contacts";
+        String edit = path + "/" + tenant.getId() + "/nickname";
+        mvc.perform(put(edit).header("Authorization", auth(owner)).contentType("application/json")
+                .content("{\"nickname\":\"An 203\"}")).andExpect(status().isNoContent());
+        mvc.perform(get(path).header("Authorization", auth(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nickname").value("An 203"))
+                .andExpect(jsonPath("$[0].partnerId").value(tenant.getId()));
+        mvc.perform(get(path).header("Authorization", auth(tenant))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nickname").doesNotExist())
+                .andExpect(jsonPath("$[0].partnerId").value(owner.getId()));
+        mvc.perform(put(edit).header("Authorization", auth(owner)).contentType("application/json")
+                .content("{\"nickname\":\"\"}")).andExpect(status().isNoContent());
+        mvc.perform(get(path).header("Authorization", auth(owner))).andExpect(jsonPath("$[0].nickname").doesNotExist());
+        mvc.perform(put(edit).header("Authorization", auth(user(UserRole.LANDLORD, "0987654377")))
+                .contentType("application/json").content("{\"nickname\":\"Other\"}")).andExpect(status().isForbidden());
+    }
+
+    @Test void invoiceCanOnlyBeSentOncePerVersionToItsOwnConversation() {
+        var bill = Invoice.builder().contract(activeLease()).month(7).year(2026)
+                .roomFee(2500000d).totalAmount(2500000d).status(InvoiceStatus.UNPAID)
+                .dueDate(LocalDate.now().plusDays(3)).build();
+        em.persist(bill);
+        var msg = new ChatMessageRequest();
+        msg.setReceiverId(tenant.getId());
+        msg.setConversationId(chat.getOrCreateConversation(owner.getEmail(), tenant.getId(), room.getId()).getId());
+        msg.setType(MessageType.INVOICE);
+        msg.setAttachmentId(bill.getId());
+        msg.setContent("Hóa đơn tháng 7");
+        assertTrue(chat.sendMessage(owner.getEmail(), msg).getContent().contains("2.500.000"));
+        em.flush();
+        assertEquals(409, assertThrows(CustomException.class, () -> chat.sendMessage(owner.getEmail(), msg)).getStatus());
+        assertEquals(1, chat.getConversationMessages(tenant.getEmail(), msg.getConversationId()).size());
+        bill.setTotalAmount(2600000d);
+        em.flush();
+        assertTrue(chat.sendMessage(owner.getEmail(), msg).getContent().contains("2.600.000"));
+        msg.setConversationId(chat.getOrCreateConversation(owner.getEmail(), tenant.getId(), null).getId());
+        assertEquals(403, assertThrows(CustomException.class, () -> chat.sendMessage(owner.getEmail(), msg)).getStatus());
+    }
+
     @Test void manualDeactivationAfterPositiveViewingRaisesOneHighAlert() {
         request.setDepositConfirmedAt(LocalDateTime.now().minusDays(6));
         request.setPostViewingFeedback(ViewingFeedback.MATCHED_WAITING_CONTRACT);

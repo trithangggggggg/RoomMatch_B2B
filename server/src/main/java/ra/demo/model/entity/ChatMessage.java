@@ -8,7 +8,7 @@ import ra.demo.model.enums.MessageType;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "messages")
+@Table(name = "messages", indexes = @Index(name = "idx_messages_attachment_type", columnList = "attachment_id,type"))
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -40,6 +40,8 @@ public class ChatMessage {
     // Optional field to link to an Invoice (or other entities in the future)
     @Column(name = "attachment_id")
     private Long attachmentId;
+
+    private Long invoiceVersion;
 
     @Builder.Default
     @Column(name = "is_read")

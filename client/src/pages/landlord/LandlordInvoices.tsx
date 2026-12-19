@@ -39,7 +39,10 @@ export const LandlordInvoices: React.FC = () => {
     additionalFee: ''
   });
 
-  const { data, isPending: loading } = usePortalQuery<PortalPage<any>>('invoices', `/v1/invoices/landlord?size=1000`);
+  const { data, isPending: loading, refetch } = usePortalQuery<PortalPage<any>>('invoices', `/v1/invoices/landlord?size=1000`);
+  const sending = React.useRef(false);
+  const [sendingId, setSendingId] = useState<number>();
+  const [sentVersions, setSentVersions] = useState<Record<number, number>>({});
   const invoices = data?.content ?? [];
 
   useEffect(() => {
@@ -166,21 +169,44 @@ export const LandlordInvoices: React.FC = () => {
     }
   };
 
-  const handleSendViaChat = async (inv: any) => {
+  const handleSendViaChat = async (inv: any, alreadySent: boolean) => {
+    if (sending.current) return;
+    sending.current = true;
+    setSendingId(inv.id);
     try {
       const conv = await startConversationWith(inv.tenantId, inv.roomId);
-      sendMessage(
+      if (!conv || conv.partnerId !== inv.tenantId || conv.roomId !== inv.roomId) {
+        showToast('Không mở được cuộc trò chuyện của phòng này.', 'error');
+        return;
+      }
+      if (alreadySent) return;
+      const sent = await sendMessage(
         inv.tenantId,
-        `Hóa đơn tiền phòng tháng ${inv.month}/${inv.year} - Phòng ${inv.roomName}. Điện: ${inv.electricityFee?.toLocaleString('vi-VN')} đ, Nước: ${inv.waterFee?.toLocaleString('vi-VN')} đ. Tổng tiền: ${inv.totalAmount?.toLocaleString('vi-VN')} đ`,
+        `Hóa đơn tháng ${inv.month}/${inv.year} · ${inv.roomName}`,
         inv.roomId,
         'INVOICE',
         inv.id,
-        conv?.id
+        conv.id
       );
-      showToast('Đã gửi hóa đơn qua tin nhắn!', 'success');
+      if (sent) {
+        setSentVersions(prev => ({ ...prev, [inv.id]: inv.version ?? 0 }));
+        showToast('Đã gửi hóa đơn qua tin nhắn!', 'success');
+      }
+      await refetch();
     } catch {
       showToast('Lỗi khi gửi hóa đơn qua tin nhắn', 'error');
+    } finally {
+      sending.current = false;
+      setSendingId(undefined);
     }
+  };
+
+  const invoiceChatButton = (inv: any) => {
+    const alreadySent = inv.sentToChat || sentVersions[inv.id] === (inv.version ?? 0);
+    return <button type="button" className="btn btn-outline btn-sm" disabled={sendingId !== undefined}
+      onClick={() => handleSendViaChat(inv, alreadySent)}>
+      <Send size={14}/>{sendingId === inv.id ? 'Đang mở…' : alreadySent ? 'Mở chat' : 'Gửi hóa đơn'}
+    </button>;
   };
 
   const handleConfirmPaid = async (invoiceId: number) => {
@@ -521,12 +547,7 @@ export const LandlordInvoices: React.FC = () => {
                         >
                           <Eye size={14} /> Chi tiết
                         </button>
-                        <button
-                          onClick={() => handleSendViaChat(inv)}
-                          className="btn btn-outline btn-sm"
-                        >
-                          <Send size={14} /> Nhắn tin
-                        </button>
+                        {invoiceChatButton(inv)}
                         {inv.paymentRecipient !== 'PLATFORM' && inv.status === 'UNPAID' && (
                           <div style={{ display: 'flex', gap: '5px' }}>
                             <button
@@ -643,9 +664,7 @@ export const LandlordInvoices: React.FC = () => {
                     <button type="button" onClick={() => setSearchParams({ showDetail: inv.id.toString() })} className="btn btn-outline btn-sm">
                       <Eye size={14} /> Chi tiết
                     </button>
-                    <button type="button" onClick={() => handleSendViaChat(inv)} className="btn btn-outline btn-sm" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
-                      <Send size={14} /> Nhắn tin
-                    </button>
+                    {invoiceChatButton(inv)}
                     {inv.paymentRecipient !== 'PLATFORM' && inv.status === 'PENDING_CONFIRM' && (
                       <button type="button" onClick={() => handleConfirmPaid(inv.id)} className="btn btn-primary btn-sm">
                         <CheckCircle size={14} /> Xác nhận tiền

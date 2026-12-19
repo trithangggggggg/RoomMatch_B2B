@@ -42,7 +42,7 @@ interface ChatContextType {
   openChat: (conversationId?: number) => void;
   closeChat: () => void;
   setActiveConversation: (c: Conversation | null) => void;
-  sendMessage: (receiverId: number, content: string, roomId?: number, type?: 'TEXT'|'INVOICE', attachmentId?: number, conversationId?: number) => void;
+  sendMessage: (receiverId: number, content: string, roomId?: number, type?: 'TEXT'|'INVOICE', attachmentId?: number, conversationId?: number) => Promise<boolean>;
   fetchConversations: () => void;
   fetchMessages: (conversationId: number) => void;
   startConversationWith: (partnerId: number, roomId?: number) => Promise<Conversation | undefined>;
@@ -214,13 +214,13 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (showToast) {
             showToast('Lỗi: Không xác định được đoạn chat. Vui lòng thử lại.', 'error');
         }
-        return;
+        return false;
     }
 
     let optimisticId: number | null = null;
 
     // Optimistic Update: Add message instantly to UI
-    if (activeConversation && user) {
+    if (type === 'TEXT' && activeConversation?.id === conversationId && user) {
       optimisticId = Date.now(); // temporary ID
       const optimisticMsg = {
         id: optimisticId,
@@ -243,24 +243,29 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const savedMsg = res.data;
       
       // Replace optimistic message with actual message from server
-      setMessages(prev => prev.some(m => m.id === savedMsg.id)
-        ? prev.filter(m => m.id !== optimisticId)
-        : prev.map(m => m.id === optimisticId ? savedMsg : m));
+      if (type === 'INVOICE') {
+        if (activeConversationRef.current?.id === conversationId) void fetchMessages(conversationId);
+      } else {
+        setMessages(prev => prev.some(m => m.id === savedMsg.id)
+          ? prev.filter(m => m.id !== optimisticId)
+          : prev.map(m => m.id === optimisticId ? savedMsg : m));
+      }
     } catch (err: any) {
       console.error('REST send failed:', err);
       const errMsg = err.response?.data || err.message;
       if (showToast) {
-        showToast('Gửi tin nhắn thất bại: ' + (typeof errMsg === 'object' ? JSON.stringify(errMsg) : errMsg), 'error');
+        showToast(errMsg?.message || 'Gửi tin nhắn thất bại. Vui lòng thử lại.', 'error');
       }
       // Remove optimistic message if failed
       if (optimisticId) {
         setMessages(prev => prev.filter(m => m.id !== optimisticId));
       }
-      return;
+      return false;
     }
 
     // Refresh conversation list to show the new lastMessage
     fetchConversations();
+    return true;
   };
 
   const startConversationWith = async (partnerId: number, roomId?: number) => {
