@@ -83,7 +83,7 @@ for (const [role, width, first] of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.locator('.hc-back').click();
     await expect(page).toHaveURL('http://127.0.0.1:5196' + path);
-    await page.locator('.help-entry a').last().click();
+    await page.getByRole('link', { name: 'Chính sách sàn', exact: true }).click();
     await expect(page.locator('.hc-toc')).toBeVisible();
   });
 }
@@ -606,6 +606,45 @@ test('private viewing feedback requires confirmation and does not promise a refu
   await submit.click();
   expect((await sent).postData()).toContain('MISMATCH_OR_UNAVAILABLE');
   await expect(dialog).toBeHidden();
+});
+
+test('admin previews and publishes help content on mobile, keeping chapter links', async ({ page }) => {
+  await session(page, 'ADMIN');
+  await page.setViewportSize({ width: 390, height: 844 });
+  let current: { version: number | null; questions?: string[][] } = { version: null };
+  await page.route('**/api/help-center', r => r.fulfill({ json: current }));
+  await page.route('**/api/admin/help-center', r => {
+    const payload = r.request().postDataJSON();
+    expect(payload.version).toBe(current.version);
+    current = { ...payload, version: (current.version ?? -1) + 1 };
+    return r.fulfill({ json: current });
+  });
+  await page.goto('/admin/profile');
+  await page.getByRole('link', { name: 'Quản lý nội dung' }).click();
+  const dialog = page.getByRole('dialog');
+  const submit = async (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  await page.getByRole('button', { name: 'Thêm câu hỏi' }).click();
+  await dialog.getByLabel('Chủ đề').selectOption('lich-hen');
+  await dialog.getByLabel('Câu hỏi', { exact: true }).fill('Xem lịch thử ở đâu?');
+  await dialog.getByLabel('Câu trả lời').fill('Mở lịch của tôi.');
+  await submit('Xem trước');
+  expect(current.version).toBeNull();
+  await submit('Xuất bản');
+  await expect(dialog).toHaveCount(0);
+  expect(current.questions?.at(-1)?.[0]).toBe('lich-hen');
+  await page.getByRole('link', { name: /Chính sách/ }).click();
+  await page.getByLabel('Tìm nội dung').fill('Xem miễn phí');
+  await page.locator('.hm-item').filter({ hasText: 'Xem miễn phí' }).first().click();
+  await dialog.getByLabel('Tên chương').fill('Lịch xem thử');
+  await submit('Xem trước');
+  await submit('Xuất bản');
+  await expect(dialog).toHaveCount(0);
+  await page.goto('/admin/profile?help=faq');
+  await page.getByLabel('Tìm câu hỏi').fill('Xem lịch thử ở đâu?');
+  await page.locator('.hc-faq summary').filter({ hasText: 'Xem lịch thử ở đâu?' }).click();
+  await page.locator('.hc-faq details[open]').getByText('Xem chính sách liên quan').click();
+  await expect(page.locator('.hc-paper h2')).toHaveText('Lịch xem thử');
+  await expect(page).toHaveURL(/chapter=lich-hen/);
 });
 
 test('admin report backdrop covers the viewport across desktop zoom and mobile', async ({ page }) => {

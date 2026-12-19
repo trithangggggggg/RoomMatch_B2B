@@ -2,9 +2,9 @@ import type { User } from '../../../types';
 import type { ChapterId } from './policies';
 
 type Audience = User['role'] | 'ALL';
-export type Question = [topic: ChapterId, audience: Audience, question: string, answer: string];
+export type Question = [topic: string, audience: Audience, question: string, answer: string];
 
-export const questions: Question[] = [
+export const questions: [ChapterId, Audience, string, string][] = [
   ['lich-hen', 'TENANT', 'Ưng phòng rồi, tôi có thể đặt luôn không?', 'Có. Chọn Đặt ngay trên tin đăng và gửi yêu cầu giữ phòng. Không cần đặt lịch xem. Sau khi chủ trọ duyệt, bạn có 30 phút để kiểm tra lại thông tin và chuyển cọc.'],
   ['hop-dong', 'TENANT', 'Tôi ký trực tiếp trên điện thoại thế nào?', 'Mở hợp đồng chờ ký, kiểm tra các trang, dùng ngón tay vẽ trong ô ký rồi xác nhận. Nếu thấy sai thông tin, từ chối dự thảo để chủ trọ lập lại.'],
   ['lich-hen', 'TENANT', 'Tôi đặt lịch xem phòng ở đâu?', 'Mở tin đang hiển thị, chọn Hẹn xem phòng trên điện thoại hoặc Hẹn xem miễn phí trên máy tính. Chọn giờ, thêm lời nhắn rồi gửi. Theo dõi phản hồi trong Yêu cầu đã gửi.'],

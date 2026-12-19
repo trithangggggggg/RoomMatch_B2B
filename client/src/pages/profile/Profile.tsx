@@ -372,6 +372,7 @@ export const Profile: React.FC = () => {
       <nav className="help-entry" aria-label="Trợ giúp và chính sách">
         <Link to="?help=faq"><CircleHelp size={18} aria-hidden/>Câu hỏi thường gặp</Link>
         <Link to="?help=policy"><BookOpen size={18} aria-hidden/>Chính sách sàn</Link>
+        {isAdmin && <Link className="hc-manage-link" to="?help=faq&manage=1">Quản lý nội dung</Link>}
       </nav>
 
       <div className={isAdmin ? "admin-settings-body" : "profile-columns"}>

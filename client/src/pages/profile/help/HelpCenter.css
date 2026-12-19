@@ -146,7 +146,11 @@ body:has(.help-center) .chat-widget-container .chat-float-btn { display: none; }
   .hc-paper { padding: 16px; }
   .hc-contact { padding: 14px; }
 }
+.help-entry .hc-manage-link { background: var(--hc-tint); color: var(--hc-green); }
+.help-center :is(.hc-faq,.hc-paper) p { white-space: pre-line; }
 @media (max-width: 600px) {
+  .help-entry:has(.hc-manage-link) { flex-wrap: wrap; }
+  .help-entry .hc-manage-link { flex-basis: 100%; }
   .help-entry { flex-wrap: nowrap; margin-bottom: 12px; }
   .help-entry a { flex: 1 1 0; font-size: .84rem; text-align: center; padding: 7px; gap: 5px; }
 }

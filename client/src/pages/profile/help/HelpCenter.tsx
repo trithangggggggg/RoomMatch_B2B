@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import api from '../../../apis/axiosClient';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronRight, CircleHelp, List, Mail, MessageSquare, Phone, Search, X } from 'lucide-react';
 import { useHomepageConfig } from '../../../apis/homepageConfig';
 import { useChat } from '../../../store/ChatContext';
 import type { User } from '../../../types';
-import { chapters, type Chapter } from './policies';
-import { questions, type Question } from './questions';
+import { chapters as defaults, type Chapter } from './policies';
+import { questions as initialQuestions, type Question } from './questions';
+
+const HelpManager = lazy(() => import('./HelpManager'));
+export type Publication = { version: number | null; chapters: readonly Chapter[]; questions: Question[] };
+const initial: Publication = { version: null, chapters: defaults, questions: initialQuestions };
 
 type Mode = 'faq' | 'policy';
 type Role = User['role'];
@@ -30,19 +36,20 @@ function Contact({ config }: { config: Config }) {
   </aside>;
 }
 
-function Reader({ chapter, index }: { chapter: Chapter; index: number }) {
+function Reader({ chapter, index, total }: { chapter: Chapter; index: number; total: number }) {
   return <article className="hc-paper"><div>
-    <span className="hc-eyebrow">Chương {number(index)} / {chapters.length}</span>
+    <span className="hc-eyebrow">Chương {number(index)} / {total}</span>
     <h2>{chapter.title}</h2>
     <p className="hc-lead">{chapter.summary}</p>
-    {chapter.clauses.map(([label, content], i) => <section key={label}>
+    {chapter.clauses.map(([label, content], i) => <section key={i}>
       <h3><span>{index + 1}.{i + 1}</span> {label}</h3>
       <p>{content}</p>
     </section>)}
   </div></article>;
 }
 
-function Directory({ mode, role, config }: { mode: Mode; role: Role; config: Config }) {
+function Directory({ mode, role, config, publication }: { mode: Mode; role: Role; config: Config; publication: Publication }) {
+  const { questions, chapters } = publication;
   const [query, setQuery] = useState('');
   const [topic, setTopic] = useState('');
   const faq = mode === 'faq';
@@ -121,6 +128,18 @@ export default function HelpCenter({ mode, role }: { mode: Mode; role: Role }) {
   const { data } = useHomepageConfig();
   const { openChat, unreadTotal } = useChat();
   const [params] = useSearchParams();
+  const managing = role === 'ADMIN' && params.get('manage') === '1';
+  const query = useQuery({
+    queryKey: ['help-center', role],
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<Publication>('/help-center', { signal });
+      return data.chapters && data.questions ? data : initial;
+    },
+    staleTime: 0,
+    retry: 1,
+  });
+  const publication = query.data ?? initial;
+  const { chapters } = publication;
   const id = mode === 'policy' ? params.get('chapter') : null;
   const index = chapters.findIndex(c => c.id === id);
   const reading = index >= 0 || id === 'all';
@@ -128,11 +147,15 @@ export default function HelpCenter({ mode, role }: { mode: Mode; role: Role }) {
   useEffect(() => {
     start.current?.focus({ preventScroll: true });
     start.current?.scrollIntoView({ block: 'start' });
-  }, [id, mode]);
+  }, [id, mode, managing, query.isPending]);
+  if (query.isPending) return <p role="status">Đang tải tài liệu…</p>;
+  if (query.isError) return <p role="alert">Chưa tải được bản mới nhất. <button className="btn btn-outline" onClick={() => query.refetch()}>Thử lại</button></p>;
+  if (managing) return <HelpManager key={mode} mode={mode} publication={publication}/>;
   return <div className="help-center" tabIndex={-1} ref={start}>
     <nav className="hc-nav" aria-label="Điều hướng trợ giúp">
       <div className="hc-return">
         <Link to="." className="hc-back"><ArrowLeft size={17}/>Cài đặt</Link>
+        {role === 'ADMIN' && <Link to={'?help=' + mode + '&manage=1'}>Quản lý nội dung</Link>}
         {role !== 'ADMIN' && <button className="hc-chat" onClick={() => openChat()}>
           <MessageSquare size={17}/>Tin nhắn{unreadTotal > 0 && ' (' + unreadTotal + ')'}
         </button>}
@@ -144,15 +167,15 @@ export default function HelpCenter({ mode, role }: { mode: Mode; role: Role }) {
       <div className="hc-count"><Link to={policy}><List size={17}/>Mục lục chính sách</Link>
         {index >= 0 && <Link to={chapterLink('all')}>Đọc toàn bộ</Link>}
       </div>
-      {id === 'all' ? chapters.map((c, i) => <Reader key={c.id} chapter={c} index={i}/>) :
-        <Reader chapter={chapters[index]} index={index}/>}
+      {id === 'all' ? chapters.map((c, i) => <Reader key={c.id} chapter={c} index={i} total={chapters.length}/>) :
+        <Reader chapter={chapters[index]} index={index} total={chapters.length}/>}
       <nav className="hc-pager" aria-label="Chuyển chương">
         {index > 0 && <Link to={chapterLink(chapters[index - 1].id)}><ArrowLeft size={16}/>Chương trước</Link>}
         {index >= 0 && index + 1 < chapters.length ?
           <Link to={chapterLink(chapters[index + 1].id)}>Chương sau<ArrowRight size={16}/></Link> :
           <Link to={policy}><List size={16}/>Về mục lục</Link>}
       </nav>
-    </> : <Directory key={mode} mode={mode} role={role} config={data}/>}
+    </> : <Directory key={mode} mode={mode} role={role} config={data} publication={publication}/>}
     <Contact config={data}/>
   </div>;
 }

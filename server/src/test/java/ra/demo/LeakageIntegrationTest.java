@@ -94,6 +94,33 @@ class LeakageIntegrationTest {
         return lease;
     }
 
+    @Test void helpPublicationChecksRoleRevisionAndChapterLinks() throws Exception {
+        String path = "/api/admin/help-center";
+        String data = """
+                {"version":null,"chapters":[
+                {"id":"pham-vi","title":"A","summary":"A","clauses":[["A","B"]]},
+                {"id":"lich-hen","title":"B","summary":"B","clauses":[["C","D"]]}],
+                "questions":[["pham-vi","ALL","Public","Yes"],["lich-hen","ADMIN","Private","No"]]}
+                """;
+        mvc.perform(put(path).header("Authorization", auth(owner)).contentType("application/json").content(data))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path).header("Authorization", auth(admin)).contentType("application/json")
+                .content(data.replace("pham-vi", "missing"))).andExpect(status().isBadRequest());
+        mvc.perform(put(path).header("Authorization", auth(admin)).contentType("application/json").content(data))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
+        mvc.perform(get("/api/help-center").header("Authorization", auth(tenant)))
+                .andExpect(jsonPath("$.questions.length()").value(1)).andExpect(jsonPath("$.questions[0][2]").value("Public"));
+        mvc.perform(get("/api/help-center").header("Authorization", auth(admin)))
+                .andExpect(jsonPath("$.questions.length()").value(2));
+        mvc.perform(put(path).header("Authorization", auth(admin)).contentType("application/json")
+                .content(data.replace("null", "0").replace("Public", "Revised")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        mvc.perform(get("/api/help-center").header("Authorization", auth(owner)))
+                .andExpect(jsonPath("$.questions[0][2]").value("Revised"));
+        mvc.perform(put(path).header("Authorization", auth(admin)).contentType("application/json").content(data))
+                .andExpect(status().isConflict());
+    }
+
     @Test void rentalNicknameBelongsOnlyToTheLandlord() throws Exception {
         activeLease();
         String path = "/api/v1/contracts/active-contacts";

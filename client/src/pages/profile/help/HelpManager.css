@@ -1,0 +1,43 @@
+.hm-line, .hm nav, .hm-row > div { display: flex; align-items: center; gap: 8px; }
+.hm-line { justify-content: space-between; }
+.hm-title { margin: 8px 0 16px; }
+.hm-title h2 { font-size: clamp(1.2rem, 3cqw, 1.6rem); }
+.hm button { border: 0; background: transparent; padding: 0 10px; border-radius: 10px; }
+.hm button.hm-add { color: white; background: var(--primary-dark, #106c42); white-space: nowrap; padding: 0 15px; }
+.hm button:hover:not(:disabled) { background: var(--hc-tint); color: var(--hc-green); }
+.hm-panel { border: 1px solid var(--border-color); background: var(--bg-card); border-radius: 16px; overflow: hidden; }
+.hm nav { padding: 0 18px; gap: 24px; border-bottom: 1px solid var(--border-color); }
+.hm nav a { min-height: 52px; color: var(--hc-secondary); border-bottom: 3px solid transparent; }
+.hm nav a[aria-current] { color: var(--hc-green); border-color: currentColor; }
+.hm nav b, .hm-row span { background: var(--hc-tint); color: var(--hc-green); font-size: .79rem; font-weight: 600; padding: 3px 9px; border-radius: 20px; }
+.hm .hc-tools { margin: 14px 18px; }
+.hm-source { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin: -8px 16px 3px; font-size: .82rem; color: var(--hc-secondary); }
+.hm-source a { min-height: 36px; font-size: inherit; }
+.hm-row { display: grid; grid-template-columns: minmax(0,1fr) 110px auto; gap: 12px; align-items: center; padding: 9px 16px; border-top: 1px solid var(--border-color); }
+.hm-row span { justify-self: start; }
+.hm-row button { min-width: 40px; color: var(--hc-secondary); }
+.hm-row button:disabled { opacity: .35; cursor: not-allowed; }
+.hm-row button:last-child:hover:not(:disabled) { color: var(--danger); }
+.hm button.hm-item { display: grid; justify-content: stretch; gap: 2px; text-align: left; padding: 4px; color: var(--hc-ink); }
+.hm-item small { font-weight: 400; font-size: .84rem; color: var(--hc-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-empty { padding: 18px; text-align: center; }
+.hm-fields, .hm-fields section, .hm-fields label, .hm-preview { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+.hm-fields label { gap: 5px; }
+.hm-fields section { border-top: 1px solid var(--border-color); padding-top: 10px; }
+.hm-fields .input-control { width: 100%; font-weight: 400; min-width: 0; }
+.hm-fields textarea { resize: vertical; line-height: 1.55; }
+.hm-pair { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 12px; }
+.hm-preview button { justify-self: start; }
+.hm-preview p { line-height: 1.65; margin: 0; white-space: pre-line; }
+@media (max-width: 520px) { .hm-pair { grid-template-columns: minmax(0,1fr); } }
+@container (max-width: 600px) {
+  .hm nav { justify-content: space-around; padding: 0 6px; gap: 4px; }
+  .hm nav a { gap: 4px; }
+  .hm-row { grid-template-columns: minmax(0,1fr) auto; padding: 10px; gap: 4px; }
+  .hm-row span { grid-column: 1; margin-left: 4px; }
+  .hm-row > div { grid-column: 2; grid-row: 1 / 3; gap: 0; }
+  .hm .hc-tools { margin: 10px; }
+  .hm-title { flex-wrap: wrap; }
+  .hm-title h2 { font-size: 1.05rem; }
+  .hm button.hm-add { padding-inline: 10px; }
+}
