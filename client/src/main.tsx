@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 
 import './styles/interaction.css'
+import './styles/glass.css'
 import { manageDialogs } from './components/modals/manageDialogs'
 
 const cleanup = manageDialogs()
