@@ -670,8 +670,7 @@ export const LandlordContracts: React.FC = () => {
 
       <RoommateManagerModal
         key={roommateContractId}
-        open={!!roommateContractId}
-        contractId={roommateContractId}
+        contract={contracts.find(c => c.id === roommateContractId)}
         onClose={() => setRoommateContractId(null)}
       />
 

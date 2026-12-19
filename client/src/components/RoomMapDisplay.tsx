@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Circle, MapContainer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import { Link } from 'react-router-dom';
@@ -10,7 +10,8 @@ import {
 } from './map/mapConfig';
 
 interface RoomMapDisplayProps {
-  rooms: any[];
+  rooms: MapRoom[];
+  loading?: boolean;
   centerLat: number;
   centerLng: number;
   radius: number;
@@ -78,7 +79,7 @@ function MapController({
   return null;
 }
 
-function RoomMarker({ room }: { room: MapRoom }) {
+const RoomMarker = memo(function RoomMarker({ room }: { room: MapRoom }) {
   const [selected, setSelected] = useState(false);
   const icon = useMemo(() => L.divIcon({
     className: 'rm-price-marker',
@@ -120,10 +121,56 @@ function RoomMarker({ room }: { room: MapRoom }) {
       </Popup>
     </Marker>
   );
+});
+
+// Group by screen distance so labels separate naturally as the user zooms.
+function RoomPins({ rooms }: { rooms: MapRoom[] }) {
+  const map = useMap();
+  const [zoom, setZoom] = useState(map.getZoom());
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+  const groups = useMemo(() => {
+    const cells = new Map<string, MapRoom[]>();
+    for (const room of rooms) {
+      const point = map.project([room.latitude, room.longitude], zoom);
+      const x = Math.floor(point.x / 70);
+      const y = Math.floor(point.y / 42);
+      let group: MapRoom[] | undefined;
+      for (let dx = -1; dx <= 1 && !group; dx++) {
+        for (let dy = -1; dy <= 1 && !group; dy++) {
+          const nearby = cells.get(`${x + dx}:${y + dy}`);
+          if (!nearby) continue;
+          const anchor = map.project([nearby[0].latitude, nearby[0].longitude], zoom);
+          if (Math.abs(point.x - anchor.x) < 70 && Math.abs(point.y - anchor.y) < 42) group = nearby;
+        }
+      }
+      if (group) group.push(room);
+      else cells.set(`${x}:${y}`, [room]);
+    }
+    return [...cells.values()];
+  }, [rooms, map, zoom]);
+
+  return groups.map(group => {
+    const first = group[0];
+    if (group.length === 1) return <RoomMarker key={first.id} room={first} />;
+    const position: L.LatLngTuple = [first.latitude, first.longitude];
+    const canZoom = zoom < map.getMaxZoom() &&
+      group.some(r => r.latitude !== first.latitude || r.longitude !== first.longitude);
+    const title = `${group.length} phòng · ${canZoom ? 'Phóng to' : 'Xem danh sách'}`;
+    return (
+      <Marker key={`group-${first.id}`} position={position} title={title} alt={title}
+        icon={L.divIcon({ className: 'rm-cluster', html: String(group.length), iconSize: [38, 38], iconAnchor: [19, 36] })}
+        eventHandlers={canZoom ? { click: () => map.setView(position, Math.min(zoom + 2, map.getMaxZoom())) } : {}}>
+        {!canZoom && <Popup><div className="rm-cluster-list">
+          {group.map(room => <Link key={room.id} to={`/rooms/${room.id}`}>{room.roomName} · {formatShortPrice(room.price)}</Link>)}
+        </div></Popup>}
+      </Marker>
+    );
+  });
 }
 
 export const RoomMapDisplay: React.FC<RoomMapDisplayProps> = ({
   rooms,
+  loading,
   centerLat,
   centerLng,
   radius,
@@ -137,7 +184,7 @@ export const RoomMapDisplay: React.FC<RoomMapDisplayProps> = ({
 }) => {
   const mapRef = useRef<L.Map>(null);
   const center: L.LatLngTuple = [centerLat, centerLng];
-  const validRooms: MapRoom[] = rooms.filter(room => isInVietnam(room.latitude, room.longitude));
+  const validRooms = useMemo(() => rooms.filter(room => isInVietnam(room.latitude, room.longitude)), [rooms]);
 
   function recenter() {
     const map = mapRef.current;
@@ -168,7 +215,7 @@ export const RoomMapDisplay: React.FC<RoomMapDisplayProps> = ({
             <Marker position={center} icon={centerIcon} interactive={false} keyboard={false} />
           </>
         )}
-        {validRooms.map(room => <RoomMarker key={room.id} room={room} />)}
+        <RoomPins rooms={validRooms} />
       </MapContainer>
 
       {isPinning ? (
@@ -178,7 +225,7 @@ export const RoomMapDisplay: React.FC<RoomMapDisplayProps> = ({
         </div>
       ) : (
         <span className="rm-map-zoom-badge" title={anchorLabel}>
-          {radiusEnabled
+          {loading ? `Đang tải bản đồ · ${validRooms.length} phòng` : radiusEnabled
             ? `${validRooms.length} phòng · ${radius} km quanh ${anchorLabel}`
             : `${validRooms.length} phòng hiển thị trên bản đồ`}
         </span>

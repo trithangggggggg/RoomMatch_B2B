@@ -4,6 +4,10 @@
   color: var(--text-heading);
 }
 
+@media (max-width: 768px) {
+  .map-search-page .results-pane .rooms-concierge-banner { order: 3; }
+}
+
 [data-theme="dark"] .search-page {
   --filter-accent: #086e28;
   --text-main: #d6dfeb;

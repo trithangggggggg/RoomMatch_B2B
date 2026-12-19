@@ -16,7 +16,7 @@ export type RoomImagePreset = 'thumb' | 'card' | 'gallery' | 'zoom';
 
 const CLOUDINARY_PRESETS: Record<RoomImagePreset, string> = {
   thumb: 'f_auto,q_auto:good,w_320,c_limit',
-  card: 'f_auto,q_auto:good,w_800,c_limit',
+  card: 'f_auto,q_auto:eco,w_640,c_limit',
   gallery: 'f_auto,q_auto:best,w_1440,c_limit',
   zoom: 'f_auto,q_auto:best,w_2200,c_limit',
 };
@@ -24,6 +24,14 @@ const CLOUDINARY_PRESETS: Record<RoomImagePreset, string> = {
 export function roomImageSrc(path: string, preset: RoomImagePreset = 'gallery') {
   const full = roomMediaUrl(path);
   if (!full || isRoomVideo(full)) return full;
+  const url = new URL(full);
+  if (url.hostname === 'images.unsplash.com' && (preset === 'card' || preset === 'thumb')) {
+    const width = preset === 'thumb' ? 320 : 640;
+    url.searchParams.set('w', String(Math.min(Number(url.searchParams.get('w')) || width, width)));
+    url.searchParams.set('q', '72');
+    url.searchParams.set('auto', 'format');
+    return url.href;
+  }
   // Inject Cloudinary auto-format & quality transforms when serving from res.cloudinary.com
   const marker = '/image/upload/';
   const idx = full.indexOf(marker);

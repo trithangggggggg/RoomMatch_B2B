@@ -75,6 +75,18 @@
 .map-picker-coords a { color: var(--primary); }
 
 /* Keep Leaflet's positioning transform on the outer marker. */
+.leaflet-marker-icon.rm-cluster {
+  display: grid;
+  place-items: center;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #087444;
+  color: white;
+  font: 700 14px/1 system-ui, sans-serif;
+  box-shadow: 0 0 0 5px #08744424, 0 3px 9px #14382440;
+}
+.rm-cluster-list { display: grid; gap: 10px; max-height: 180px; overflow-y: auto; }
+
 .rm-price-marker, .rm-detail-pin, .rm-popup-cover {
   display: grid;
   place-items: center;

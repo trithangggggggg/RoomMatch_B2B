@@ -1,93 +1,72 @@
+import { useEffect, useRef, useState } from 'react';
 import { roomImageSrc, roomMediaUrl, isRoomVideo, roomPoster } from '../apis/roomMedia';
-import React, { useState, useEffect, useRef } from 'react';
 import './RoomImageSlider.css';
 
-function Slide({ src, alt, width }: { src: string; alt: string; width: string }) {
-  const [loaded, setLoaded] = useState(false);
-  return (
-    <div className={loaded ? '' : 'skeleton-box'} style={{ width, height: '100%', flexShrink: 0 }}>
-      <img src={src} alt={alt} loading="lazy" decoding="async"
-        onLoad={() => setLoaded(true)} onError={() => setLoaded(true)}
-        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: loaded ? 1 : 0 }} />
-    </div>
-  );
+interface Photo {
+  imageUrl: string;
+  isCover?: boolean;
 }
 
-interface RoomImageSliderProps {
-  images: any[];
+export function RoomImageSlider({ images = [] }: { images?: Photo[] }) {
+  const photos = [...(images ?? [])].sort((a, b) => Number(!!b.isCover) - Number(!!a.isCover));
+  const sources = photos.map(({ imageUrl }) => isRoomVideo(imageUrl)
+    ? roomMediaUrl(roomPoster(imageUrl)) : roomImageSrc(imageUrl, 'card')).filter(Boolean);
+  return <Carousel key={sources.join('|')} sources={sources} />;
 }
 
-export const RoomImageSlider: React.FC<RoomImageSliderProps> = ({ images }) => {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isTransitioning, setIsTransitioning] = useState(true);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+function Carousel({ sources }: { sources: string[] }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [nextReady, setNextReady] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
+  const available = sources.filter(src => !failed.includes(src));
+  const current = available[index % available.length];
+  const next = available[(index + 1) % available.length];
 
   useEffect(() => {
-    if (!images || images.length <= 1) return;
-    
-    // Tự động chuyển ảnh sau mỗi 3 giây
-    const interval = setInterval(() => {
-      setIsTransitioning(true);
-      setActiveIndex(prev => prev + 1);
-    }, 3000); 
-    
-    return () => clearInterval(interval);
-  }, [images]);
-
-  // Xử lý vòng lặp (nhảy về 0 không có transition khi đến ảnh clone cuối cùng)
-  useEffect(() => {
-    if (!images || images.length <= 1) return;
-    
-    if (activeIndex === images.length) {
-      timeoutRef.current = setTimeout(() => {
-        setIsTransitioning(false); 
-        setActiveIndex(0); 
-      }, 500); // 500ms phải bằng với thời gian transition bên CSS hoặc inline
-    }
-    
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    if (!root.current || sources.length < 2) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let inView = false;
+    const sync = () => {
+      const active = inView && !document.hidden && !motion.matches;
+      setVisible(active);
+      if (!active) setNextReady(false);
     };
-  }, [activeIndex, images]);
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(root.current);
+    document.addEventListener('visibilitychange', sync);
+    motion.addEventListener('change', sync);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+      motion.removeEventListener('change', sync);
+    };
+  }, [sources.length]);
 
-  if (!images || images.length === 0) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}>
-        Không có ảnh
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (!visible || !nextReady || available.length < 2) return;
+    const timer = window.setTimeout(() => {
+      setIndex(i => (i + 1) % available.length);
+      setNextReady(false);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [visible, nextReady, available.length]);
 
-
-  if (images.length === 1) {
-    const raw = images[0].imageUrl;
-    const src = isRoomVideo(raw) ? roomMediaUrl(roomPoster(raw)) : roomImageSrc(raw, 'card');
-    return <Slide key={src} src={src} alt="Ảnh phòng" width="100%" />;
-  }
-
-  // Clone ảnh đầu tiên để tạo hiệu ứng cuộn vô hạn mượt mà
-  const displayImages = [...images, images[0]];
-  const trackWidth = displayImages.length * 100; 
-  const imgWidth = 100 / displayImages.length; 
+  if (!current) return <div className="room-image-slider-container">Không có ảnh</div>;
 
   return (
-    <div className="room-image-slider-container">
-      <div 
-        className="room-image-slider-track"
-        style={{ 
-          width: `${trackWidth}%`,
-          transform: `translateX(-${activeIndex * imgWidth}%)`,
-          transition: isTransitioning ? 'transform 0.5s ease-in-out' : 'none'
-        }}
-      >
-        {displayImages.map((img, idx) => (
-          <Slide key={img.imageUrl + idx}
-            src={isRoomVideo(img.imageUrl) ? roomMediaUrl(roomPoster(img.imageUrl)) : roomImageSrc(img.imageUrl, 'card')} 
-            alt={idx === images.length ? '' : `Ảnh phòng ${idx + 1}`} 
-            width={`${imgWidth}%`}
-          />
-        ))}
-      </div>
+    <div ref={root} className={`room-image-slider-container${ready ? '' : ' skeleton-box'}`}>
+      <img key={current} src={current} loading="lazy" decoding="async" alt="Ảnh phòng"
+        onLoad={() => setReady(true)} onError={() => setFailed(prev => [...prev, current])} />
+      {visible && ready && next !== current &&
+        <img key={next} src={next} alt="" decoding="async" fetchPriority="low" aria-hidden="true"
+          onLoad={() => setNextReady(true)}
+          onError={() => { setNextReady(false); setFailed(prev => [...prev, next]); }} />}
     </div>
   );
-};
+}

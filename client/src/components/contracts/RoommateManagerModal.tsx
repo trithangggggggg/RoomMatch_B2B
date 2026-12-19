@@ -1,151 +1,130 @@
-import React, { useState, useEffect } from 'react';
-import { X, Trash2, Users } from 'lucide-react';
-import Swal from 'sweetalert2';
+import { useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { useQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { Plus, Trash2, X } from 'lucide-react';
 import api from '../../apis/axiosClient';
 import { useAuth } from '../../store/AuthContext';
 import { maskedIdentityCard } from '../../utils/identityCard';
+import { FormDialog } from '../modals/FormDialog';
+import './roommates.css';
 
-interface RoommateManagerModalProps {
-  open: boolean;
-  contractId: number | null;
-  onClose: () => void;
+interface Lease {
+  id: number;
+  roomName: string;
+  tenantName: string;
+  tenantPhone?: string;
 }
 
-export const RoommateManagerModal: React.FC<RoommateManagerModalProps> = ({ open, contractId, onClose }) => {
-  const { showToast, user } = useAuth();
-  const [roommates, setRoommates] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [adding, setAdding] = useState(false);
-  
-  const [formData, setFormData] = useState({
-    fullName: '',
-    dob: '',
-    cmnd: '',
-    phoneNumber: ''
+interface Roommate {
+  id: number;
+  fullName: string;
+  phoneNumber: string;
+  cmnd: string;
+  dob: string;
+}
+
+type Props = { contract?: Lease; onClose: () => void };
+
+export function RoommateManagerModal({ contract, onClose }: Props) {
+  return contract ? <Occupants key={contract.id} contract={contract} onClose={onClose} /> : null;
+}
+
+function Occupants({ contract, onClose }: Required<Props>) {
+  const { user, showToast } = useAuth();
+  const url = `/v1/roommates/contract/${contract.id}`;
+  const list = useQuery({
+    queryKey: ['roommates', user?.id, contract.id],
+    queryFn: async ({ signal }) => (await api.get<Roommate[]>(url, { signal })).data,
+    gcTime: 0,
+    retry: false,
   });
+  const [action, setAction] = useState<'add' | Roommate | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const context = contract.roomName || `Hợp đồng #${contract.id}`;
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-  const fetchRoommates = React.useCallback(async () => {
+  function back() {
+    setError('');
+    setAction(null);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    if (!action || busy) return;
+    const data = new FormData(event.currentTarget);
+    const value = (key: string) => String(data.get(key) ?? '').trim();
+    const fields = { fullName: value('fullName'), phoneNumber: value('phoneNumber'), cmnd: value('cmnd'), dob: value('dob') };
+    if (action === 'add') {
+      if (!fields.fullName) return setError('Vui lòng nhập họ và tên.');
+      if (!fields.dob || fields.dob > today) return setError('Chọn ngày sinh hợp lệ, không sau hôm nay.');
+      if (!/^(?:0|\+84)\d{9}$/.test(fields.phoneNumber)) return setError('Nhập số điện thoại 10 chữ số bắt đầu bằng 0 hoặc dùng mã +84.');
+      if (!/^\d{9}(?:\d{3})?$/.test(fields.cmnd)) return setError('CMND cần 9 chữ số hoặc CCCD cần 12 chữ số.');
+    }
+    setBusy(true);
+    setError('');
     try {
-      setLoading(true);
-      const res = await api.get(`/v1/roommates/contract/${contractId}`);
-      setRoommates(res.data);
-    } catch {
-      showToast('Lỗi khi tải danh sách người ở ghép', 'error');
+      if (action === 'add') await api.post(url, fields);
+      else await api.delete(`/v1/roommates/${action.id}`);
+      showToast(action === 'add' ? 'Đã thêm người ở ghép' : 'Đã xóa người ở ghép', 'success');
+      await list.refetch();
+      back();
+    } catch (err) {
+      setError((isAxiosError(err) && err.response?.data?.message) || 'Chưa lưu được thay đổi. Vui lòng thử lại.');
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
-  }, [contractId, showToast]);
+  }
 
-  useEffect(() => {
-    if (open && contractId) {
-      fetchRoommates();
-    }
-  }, [open, contractId, fetchRoommates]);
-
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      setAdding(true);
-      await api.post(`/v1/roommates/contract/${contractId}`, formData);
-      showToast('Thêm người ở ghép thành công', 'success');
-      setFormData({ fullName: '', dob: '', cmnd: '', phoneNumber: '' });
-      fetchRoommates();
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Lỗi khi thêm người ở ghép', 'error');
-    } finally {
-      setAdding(false);
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    const res = await Swal.fire({
-      title: 'Xác nhận xóa nhân khẩu?',
-      text: 'Bạn có chắc muốn xóa người ở ghép này khỏi hợp đồng?',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Xóa',
-      cancelButtonText: 'Hủy',
-      confirmButtonColor: '#ef4444',
-      cancelButtonColor: '#64748b',
-    });
-    if (!res.isConfirmed) return;
-    try {
-      await api.delete(`/v1/roommates/${id}`);
-      showToast('Đã xóa', 'success');
-      fetchRoommates();
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Lỗi khi xóa', 'error');
-    }
-  };
-
-  if (!open || !contractId) return null;
-
-  const today = new Date().toISOString().split('T')[0];
-
-  const formatDob = (dob?: string) => {
-    if (!dob) return '—';
-    const match = dob.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    return match ? `${match[3]}/${match[2]}/${match[1]}` : dob;
-  };
-
-  return (
-    <div style={{
-      position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      zIndex: 1100, padding: '1rem'
-    }}>
-      <div className="auth-card contract-modal-shell" style={{ width: '100%', maxWidth: '600px', maxHeight: '90vh' }}>
-        <div className="modal-header contract-modal-header">
-          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Users size={20} /> Quản lý Nhân khẩu
-          </h3>
-          <button type="button" className="close-btn" aria-label="Đóng" onClick={onClose}><X size={16} /></button>
-        </div>
-
-        <div className="contract-modal-body">
-          <form onSubmit={handleAdd} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '2rem', padding: '1rem', backgroundColor: 'var(--bg-default)', borderRadius: '8px', textAlign: 'left' }}>
-            <h4 style={{ gridColumn: '1 / -1', margin: '0 0 0.25rem 0', textAlign: 'center' }}>Thêm người mới</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Họ và tên *</label>
-              <input className="input-control" placeholder="VD: Nguyễn Văn A" required value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Ngày sinh *</label>
-              <input type="date" className="input-control" max={today} required value={formData.dob} onChange={e => setFormData({...formData, dob: e.target.value})} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>CMND/CCCD *</label>
-              <input className="input-control" autoComplete="off" inputMode="numeric" placeholder="Số CMND/CCCD" required value={formData.cmnd} onChange={e => setFormData({...formData, cmnd: e.target.value})} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Số điện thoại *</label>
-              <input className="input-control" placeholder="Số điện thoại" required value={formData.phoneNumber} onChange={e => setFormData({...formData, phoneNumber: e.target.value})} />
-            </div>
-            <button type="submit" className="btn btn-primary" style={{ gridColumn: '1 / -1' }} disabled={adding}>
-              {adding ? 'Đang lưu...' : 'Lưu thông tin'}
-            </button>
-          </form>
-
-          <h4 style={{ marginBottom: '1rem' }}>Danh sách hiện tại ({roommates.length} người ghép)</h4>
-          {loading ? <p>Đang tải...</p> : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {roommates.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>Chưa có người ở ghép nào.</p> : (
-                roommates.map((rm) => (
-                  <div key={rm.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', backgroundColor: 'var(--bg-default)', borderRadius: '8px', border: '1px solid var(--border-color)', textAlign: 'left' }}>
-                    <div>
-                      <strong>{rm.fullName}</strong> - {rm.phoneNumber}<br/>
-                      <small style={{ color: 'var(--text-muted)' }}>CMND/CCCD: {user?.role === 'TENANT' ? rm.cmnd : maskedIdentityCard(rm.cmnd)} | Ngày sinh: {formatDob(rm.dob)}</small>
-                    </div>
-                    <button type="button" onClick={() => handleDelete(rm.id)} className="btn btn-outline" style={{ color: '#dc3545', borderColor: '#dc3545', padding: '6px 10px' }}>
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+  if (action) return (
+    <FormDialog key={action === 'add' ? 'add' : action.id} context={context} onClose={back} onSubmit={submit}
+      title={action === 'add' ? 'Thêm nhân khẩu' : 'Xóa người ở ghép?'}
+      submitLabel={action === 'add' ? 'Lưu thông tin' : 'Xóa'} danger={action !== 'add'} busy={busy} error={error}>
+      {action === 'add' ? <div className="occupant-fields">
+        <label>Họ và tên<input name="fullName" className="input-control" autoComplete="off" placeholder="Nguyễn Văn An" required /></label>
+        <label>Ngày sinh<input name="dob" className="input-control" type="date" max={today} required /></label>
+        <label>Số điện thoại<input name="phoneNumber" className="input-control" type="tel" autoComplete="off" placeholder="10 chữ số" required /></label>
+        <label>CMND/CCCD<input name="cmnd" className="input-control" inputMode="numeric" autoComplete="off" placeholder="9 hoặc 12 chữ số" required /></label>
+      </div> : <p>Xóa <strong>{action.fullName}</strong> khỏi danh sách người ở ghép của phòng này?</p>}
+    </FormDialog>
   );
-};
+
+  return createPortal(
+    <div className="modal-overlay trozi-dialog" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="modal-content occupants" role="dialog" aria-modal="true" aria-labelledby="occupants-title">
+        <header className="modal-header">
+          <div><small>{context}</small><h3 id="occupants-title">Nhân khẩu hiện tại{list.isSuccess && ` (${list.data.length + 1})`}</h3></div>
+          <button type="button" className="close-btn" aria-label="Đóng" onClick={onClose}><X size={18}/></button>
+        </header>
+        <div className="modal-body">
+          <div className="occupant primary-tenant">
+            <div><small>Người thuê chính</small><strong>{contract.tenantName || 'Người đứng tên hợp đồng'}</strong>
+              {contract.tenantPhone && <span>{contract.tenantPhone}</span>}</div>
+          </div>
+          <h4>Người ở ghép{list.isSuccess && ` (${list.data.length})`}</h4>
+          {list.isPending ? <span role="status">Đang tải danh sách…</span> : list.isError ?
+            <button className="btn btn-outline" onClick={() => list.refetch()}>Thử tải lại danh sách</button> :
+            list.data.length === 0 ? <small>Chưa có người ở ghép.</small> :
+            list.data.map(person => (
+              <div className="occupant" key={person.id}>
+                <div><strong>{person.fullName}</strong><span>{person.phoneNumber}</span>
+                  <details><summary>Thông tin cá nhân</summary>
+                    <small>Ngày sinh {person.dob?.split('-').reverse().join('/') || '—'}</small>
+                    <small>CMND/CCCD {user?.role === 'TENANT' ? person.cmnd : maskedIdentityCard(person.cmnd)}</small>
+                  </details>
+                </div>
+                <button className="occupant-delete" aria-label={`Xóa ${person.fullName}`} onClick={() => setAction(person)}>
+                  <Trash2 size={17}/>
+                </button>
+              </div>
+            ))}
+        </div>
+        <footer className="modal-footer">
+          <button className="btn btn-primary" disabled={!list.isSuccess} onClick={() => setAction('add')}>
+            <Plus size={18}/>Thêm nhân khẩu
+          </button>
+        </footer>
+      </section>
+    </div>, document.body,
+  );
+}

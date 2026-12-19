@@ -87,7 +87,7 @@ export const Rooms: React.FC = () => {
   }
   filters.sort();
   const filterKey = filters.toString();
-  const pageSize = isMapView ? '30' : '9';
+  const pageSize = isMapView ? '60' : '9';
   const { data, isPending, isFetching, isFetchingNextPage, isError, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
     queryKey: [...queryKeys.roomsList(filterKey), pageSize],
     staleTime: 60_000,
@@ -99,15 +99,21 @@ export const Rooms: React.FC = () => {
       params.set('size', pageSize);
       return (await api.get<RoomPage>('/rooms', { params, signal })).data;
     },
-    getNextPageParam: lastPage => lastPage.last ? undefined : lastPage.number + 1,
+    getNextPageParam: lastPage => lastPage.last || !lastPage.content.length ? undefined : lastPage.number + 1,
   });
   const rooms = data?.pages.flatMap(page => page.content) ?? [];
   const totalElements = data?.pages[0].totalElements ?? 0;
   const sentinel = React.useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!hasNextPage || isFetching || isError) return;
+    // Map pins must not depend on scrolling the list beside the map.
+    if (isMapView) {
+      void fetchNextPage({ cancelRefetch: false });
+      return;
+    }
     const target = sentinel.current;
-    if (!target || !hasNextPage || isFetching || isError || isMapView) return;
+    if (!target) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
         observer.disconnect();
@@ -351,9 +357,9 @@ export const Rooms: React.FC = () => {
               </>
             )}
           </div>
-          {!isMapView && hasNextPage && (isError
+          {hasNextPage && (isError
             ? <button className="btn btn-outline" onClick={() => fetchNextPage()}>Thử tải thêm phòng</button>
-            : <div ref={sentinel} aria-hidden="true" style={{ height: 1 }} />)}
+            : !isMapView && <div ref={sentinel} aria-hidden="true" style={{ height: 1 }} />)}
           {!isPending && !hasNextPage && rooms.length > 0 && (
             <RoomsNotFoundBanner currentSearch={searchParams.get('search') || ''} />
           )}
@@ -364,6 +370,7 @@ export const Rooms: React.FC = () => {
             <Suspense fallback={<SkeletonBox height={520} />}>
               <RoomMapDisplay
                 rooms={rooms}
+                loading={isFetching}
                 centerLat={centerLat}
                 centerLng={centerLng}
                 radius={Number(radius)}

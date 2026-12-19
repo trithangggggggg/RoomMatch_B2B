@@ -154,6 +154,71 @@ for (const role of ['TENANT', 'LANDLORD', 'ADMIN']) {
   });
 }
 
+test('map loads all pages and only rotates visible photos', async ({ page }) => {
+  const pages: number[] = [];
+  await page.route('**/api/rooms?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const number = Number(params.get('page'));
+    const size = Number(params.get('size'));
+    pages.push(number);
+    const content = Array.from({ length: Math.min(size, 111 - number * size) }, (_, index) => ({
+      id: number * size + index, roomName: 'Phòng thử', area: 24, address: 'Hà Nội', price: 2300000,
+      latitude: 21.01 + index / 1000, longitude: 105.8 + number / 100,
+      images: [{ imageUrl: '/home/sunlit-room.jpg', isCover: true }, { imageUrl: '/home/chair.jpg' }],
+    }));
+    return route.fulfill({ json: { number, content, totalElements: 111, last: (number + 1) * size >= 111 } });
+  });
+  await page.goto('/rooms');
+  await expect(page.locator('.listing-cell')).toHaveCount(9);
+  await page.getByRole('button', { name: 'Bản đồ', exact: true }).click();
+  await expect(page.locator('.rm-map-zoom-badge')).toContainText('111 phòng hiển thị');
+  const pins = page.locator('.rm-price-marker, .rm-cluster');
+  await expect.poll(() => pins.evaluateAll(items => items.reduce((n, el) =>
+    n + (el.classList.contains('rm-cluster') ? Number(el.textContent) : 1), 0))).toBe(111);
+  const count = await pins.count();
+  await page.locator('.rm-cluster').first().evaluate(el => (el as HTMLElement).click());
+  await expect.poll(() => pins.count()).toBeGreaterThan(count);
+  expect(pages).toContain(1);
+  await expect(page.locator('.listing-cell').last().locator('img')).toHaveCount(1);
+});
+
+for (const role of ['TENANT', 'LANDLORD']) {
+  test(role + ' opens current occupants before adding or removing a roommate', async ({ page }) => {
+    await session(page, role);
+    await page.setViewportSize({ width: role === 'TENANT' ? 360 : 1280, height: 740 });
+    const contract = { id: 91, roomName: 'Studio 1', tenantName: 'Lê Hoài An', tenantPhone: '0900000001',
+      monthlyRent: 3000000, depositAmount: 3000000, status: 'ACTIVE', startDate: '2026-01-01', endDate: '2028-12-31' };
+    await page.route('**/api/v1/contracts/' + role.toLowerCase() + '?*', route =>
+      route.fulfill({ json: { content: [contract], totalElements: 1, totalPages: 1 } }));
+    let people: object[] = [];
+    await page.route('**/api/v1/roommates/**', route => {
+      const req = route.request();
+      if (req.method() === 'POST') people = [{ ...req.postDataJSON(), id: 13 }];
+      if (req.method() === 'DELETE') people = [];
+      return route.fulfill({ json: people });
+    });
+    await page.goto('/' + role.toLowerCase() + '/contracts');
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click();
+    await click('Nhân khẩu');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Nhân khẩu hiện tại (1)');
+    await expect(dialog).toContainText('Lê Hoài An');
+    await expect(dialog.locator('input')).toHaveCount(0);
+    await click('Thêm nhân khẩu');
+    await dialog.getByRole('button', { name: 'Hủy', exact: true }).click();
+    await click('Thêm nhân khẩu');
+    await dialog.getByLabel('Họ và tên').fill('Nguyễn An');
+    await dialog.getByLabel('Ngày sinh').fill('2001-09-08');
+    await dialog.getByLabel('Số điện thoại').fill('0900000002');
+    await dialog.getByLabel('CMND/CCCD').fill('000000000123');
+    await click('Lưu thông tin');
+    await expect(dialog).toContainText('Nhân khẩu hiện tại (2)');
+    await click('Xóa Nguyễn An');
+    await click('Xóa');
+    await expect(dialog).toContainText('Nhân khẩu hiện tại (1)');
+  });
+}
+
 test('mobile glass follows navigation and respects reduced motion', async ({ page }) => {
   await session(page);
   await page.setViewportSize({ width: 390, height: 740 });

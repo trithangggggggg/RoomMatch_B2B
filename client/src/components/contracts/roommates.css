@@ -1,0 +1,38 @@
+.occupants { text-align: left; }
+.occupants .modal-header small { display: block; margin-bottom: 3px; }
+.occupants h4 { margin: 6px 0 0; font-size: .88rem; }
+.occupant {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+}
+.occupant > div, .occupant-fields label { display: grid; min-width: 0; gap: 5px; }
+.occupant span, .occupant details { color: var(--text-muted); font-size: .83rem; }
+.occupant summary { cursor: pointer; padding-block: 4px; }
+.occupant details small { display: block; line-height: 1.65; font-size: inherit; }
+.occupant.primary-tenant {
+  background: color-mix(in srgb, var(--primary) 7%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--primary) 23%, var(--bg-card));
+}
+.occupant.primary-tenant small { font-weight: 650; color: color-mix(in srgb, var(--primary) 70%, var(--text-heading)); }
+.occupant-delete {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  background: transparent;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.occupant-delete:is(:hover, :focus-visible) { color: #d63444; background: #df44551a; }
+.occupants .modal-footer .btn { width: 100%; }
+.occupant-fields { display: grid; gap: 14px; text-align: left; }
+.occupant-fields input { min-width: 0; width: 100%; }
+@media (min-width: 520px) {
+  .occupant-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
