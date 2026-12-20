@@ -543,6 +543,11 @@ test('report dialog fits the viewport and preserves edits on failure', async ({ 
 test('room editor validates fields and retries uploads on the same draft', async ({ page }) => {
   await session(page, 'LANDLORD');
   let drafts = 0, uploads = 0;
+  const publications: string[] = [];
+  await page.route('**/api/rooms/18/status?*', route => {
+    publications.push(route.request().url());
+    return route.fulfill({ json: {} });
+  });
   await page.route('**/api/rooms', route => {
     drafts++;
     return route.fulfill({ json: { id: 18 } });
@@ -550,7 +555,7 @@ test('room editor validates fields and retries uploads on the same draft', async
   await page.route('**/api/rooms/18/images', route => ++uploads === 2
     ? route.fulfill({ status: 400, json: { message: 'Lỗi tệp' } }) : route.fulfill({ json: {} }));
   await page.goto('/landlord/rooms/new');
-  const submit = page.locator('.room-editor [type=submit]');
+  const submit = page.getByRole('button', { name: 'Lưu nháp', exact: true });
   await page.locator('#area').fill('0');
   await page.locator('#maxCapacity').fill('2.5');
   await submit.click();
@@ -564,10 +569,11 @@ test('room editor validates fields and retries uploads on the same draft', async
     ({ name, mimeType:'image/png', buffer: Buffer.from('image') })));
   await submit.click();
   await expect(page.getByText(/Đã lưu phòng #18/)).toContainText('b.png');
-  await submit.click();
+  await page.getByRole('button', { name: 'Thử lại tệp chưa tải' }).click();
   await expect(page).toHaveURL(/landlord\/rooms$/);
   expect(drafts).toBe(1);
   expect(uploads).toBe(3);
+  expect(publications).toHaveLength(0);
 });
 
 test('password reset preserves leading zero and keeps timer on rejected codes', async ({ page }) => {
