@@ -135,7 +135,7 @@ public class InvoiceScheduler {
                         .stream().anyMatch(c -> !c.getId().equals(contract.getId()));
                 boolean landlordActive = contract.getLandlord() != null
                         && contract.getLandlord().getStatus() == ra.demo.model.enums.UserStatus.ACTIVE;
-                if (room.getStatus() == RoomStatus.RENTED && !hasOtherActive && landlordActive) {
+                if (room.getStatus() == RoomStatus.RENTED && !Boolean.TRUE.equals(room.getHiddenByAdmin()) && !hasOtherActive && landlordActive) {
                     room.setStatus(RoomStatus.DISPLAYING);
                     roomRepository.save(room);
                 }

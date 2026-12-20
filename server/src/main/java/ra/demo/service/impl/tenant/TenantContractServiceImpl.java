@@ -189,7 +189,7 @@ public class TenantContractServiceImpl implements TenantContractService {
         Room room = contract.getRoom();
         boolean hasConfirmedDeposit = rentalRequestRepository.findAllByRoom(room).stream()
                 .anyMatch(r -> r.getStatus() == RequestStatus.DEPOSIT_CONFIRMED);
-        if (room.getStatus() == RoomStatus.TEMPORARILY_HIDDEN && !hasConfirmedDeposit) {
+        if (room.getStatus() == RoomStatus.TEMPORARILY_HIDDEN && !Boolean.TRUE.equals(room.getHiddenByAdmin()) && !hasConfirmedDeposit) {
             room.setStatus(RoomStatus.DISPLAYING);
             roomRepository.save(room);
         }

@@ -168,7 +168,7 @@ export const RoomDetails: React.FC = () => {
                   : room.status === 'TEMPORARILY_HIDDEN'
                     ? 'Đang tạm ẩn'
                     : room.status === 'DRAFT'
-                      ? 'Chờ duyệt'
+                      ? 'Bản nháp'
                       : room.status === 'INACTIVE'
                         ? 'Ngừng hoạt động'
                         : 'Đã cho thuê'}
@@ -385,7 +385,7 @@ export const RoomDetails: React.FC = () => {
                         const msg = room.status === 'TEMPORARILY_HIDDEN'
                           ? 'Phòng này hiện đang tạm ẩn'
                           : room.status === 'DRAFT'
-                            ? 'Phòng này đang chờ duyệt'
+                            ? 'Tin này chưa được chủ trọ đăng công khai'
                             : 'Phòng này đã được thuê';
                         showToast(msg, 'warning');
                         return;

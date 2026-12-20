@@ -121,6 +121,33 @@ class LeakageIntegrationTest {
                 .andExpect(status().isConflict());
     }
 
+    @Test void landlordPublishesDirectlyAndAdminCanRestrictWithoutPublishingDrafts() throws Exception {
+        var dto = new RoomRequest();
+        dto.setRoomName("StudioMaiXanh");
+        dto.setAddress("Cầu Giấy, Hà Nội");
+        dto.setPrice(3500000d);
+        dto.setArea(28d);
+        var listing = listings.createRoom(owner.getEmail(), dto);
+        assertEquals(RoomStatus.DRAFT, listing.getStatus());
+        String path = "/api/rooms/" + listing.getId();
+        String moderation = "/api/admin/rooms/" + listing.getId() + "/status";
+        mvc.perform(put(moderation).param("status", "DISPLAYING").header("Authorization", auth(admin)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/rooms").param("search", dto.getRoomName())).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(put(path + "/status").param("status", "DISPLAYING").header("Authorization", auth(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DISPLAYING"));
+        mvc.perform(get("/api/rooms").param("search", dto.getRoomName())).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(put(moderation).param("status", "TEMPORARILY_HIDDEN").header("Authorization", auth(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hiddenByAdmin").value(true));
+        mvc.perform(get("/api/rooms").param("search", dto.getRoomName())).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(put(path + "/status").param("status", "DISPLAYING").header("Authorization", auth(owner)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(moderation).param("status", "RELEASE").header("Authorization", auth(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("TEMPORARILY_HIDDEN"));
+        mvc.perform(put(path + "/status").param("status", "DISPLAYING").header("Authorization", auth(owner)))
+                .andExpect(status().isOk());
+    }
+
     @Test void rentalNicknameBelongsOnlyToTheLandlord() throws Exception {
         activeLease();
         String path = "/api/v1/contracts/active-contacts";

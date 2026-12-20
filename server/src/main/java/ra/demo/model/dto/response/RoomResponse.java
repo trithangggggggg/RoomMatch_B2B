@@ -33,6 +33,7 @@ public class RoomResponse {
     private Double price;
     private String description;
     private RoomStatus status;
+    private boolean hiddenByAdmin;
     private List<Amenity> amenities;
     private List<RoomImage> images;
     private Double ratingAverage;

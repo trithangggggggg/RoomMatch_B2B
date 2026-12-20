@@ -110,7 +110,7 @@ public class AdminRentalRequestServiceImpl implements AdminRentalRequestService 
         request.setStageDeadline(null);
         request.setRejectReason(reason);
         if (request.getDepositAmount() == null) request.setDepositAmount(fallback);
-        if (room.getStatus() == RoomStatus.TEMPORARILY_HIDDEN
+        if (room.getStatus() == RoomStatus.TEMPORARILY_HIDDEN && !Boolean.TRUE.equals(room.getHiddenByAdmin())
                 && contracts.findByRoomIdAndStatus(room.getId(), ra.demo.model.enums.ContractStatus.ACTIVE).isEmpty()
                 && contracts.findByRoomIdAndStatus(room.getId(), ra.demo.model.enums.ContractStatus.PENDING_CONFIRM).isEmpty()
                 && rentalRequestRepository.findAllByRoomAndStatus(room, RequestStatus.DEPOSIT_CONFIRMED).isEmpty()) {

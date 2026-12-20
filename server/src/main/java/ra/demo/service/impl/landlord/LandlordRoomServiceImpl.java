@@ -116,7 +116,7 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
     @Override
     @Transactional
     public RoomResponse updateRoom(String email, Long id, RoomRequest request) {
-        Room room = roomRepository.findById(id)
+        Room room = roomRepository.findForMediaUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
 
         User user = userRepository.findByEmail(email)
@@ -163,7 +163,7 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
     @Override
     @Transactional
     public void deleteRoom(String email, Long id) {
-        Room room = roomRepository.findById(id)
+        Room room = roomRepository.findForMediaUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
 
         User user = userRepository.findByEmail(email)
@@ -173,6 +173,9 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
             throw new RuntimeException("Bạn không sở hữu tin đăng phòng trọ này");
         }
 
+        if (Boolean.TRUE.equals(room.getHiddenByAdmin())) {
+            throw new RuntimeException("Không thể xóa tin đang bị quản trị viên ẩn.");
+        }
         if (room.getStatus() != RoomStatus.DRAFT && room.getStatus() != RoomStatus.TEMPORARILY_HIDDEN) {
             throw new RuntimeException("Chỉ có thể xóa phòng ở trạng thái Bản nháp hoặc Tạm ẩn");
         }
@@ -204,12 +207,15 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
             throw new RuntimeException("Trạng thái phòng không hợp lệ");
         }
 
+        if (Boolean.TRUE.equals(room.getHiddenByAdmin())) {
+            throw new RuntimeException("Tin đang bị quản trị viên ẩn. Vui lòng liên hệ hỗ trợ.");
+        }
         if (room.getStatus() == RoomStatus.INACTIVE) {
             throw new RuntimeException("Không thể chuyển trạng thái phòng đã ngừng hoạt động");
         }
 
         if (user.getRole() != UserRole.ADMIN) {
-            if (newStatus == RoomStatus.DISPLAYING && room.getStatus() == RoomStatus.DRAFT && user.getReputationScore() < 40)
+            if (newStatus == RoomStatus.DISPLAYING && user.getReputationScore() < 40)
                 throw new ra.demo.exception.CustomException("Điểm uy tín dưới 40. Vui lòng liên hệ Admin.", 403);
             if (room.getStatus() == RoomStatus.RENTED) {
                 throw new RuntimeException("Không thể đổi trạng thái thủ công cho phòng đang có hợp đồng thuê. Vui lòng thanh lý hợp đồng trước.");
@@ -218,7 +224,12 @@ public class LandlordRoomServiceImpl implements LandlordRoomService {
                 throw new RuntimeException("Trạng thái Đã thuê chỉ được cập nhật tự động khi ký hợp đồng.");
             }
             if (newStatus == RoomStatus.DISPLAYING) {
-                boolean hasActiveContract = !contractRepository.findByRoomIdAndStatus(room.getId(), ContractStatus.ACTIVE).isEmpty();
+                if (user.getStatus() != ra.demo.model.enums.UserStatus.ACTIVE || user.getEkycStatus() != EkycStatus.VERIFIED)
+                    throw new RuntimeException("Chỉ tài khoản hoạt động và đã xác minh danh tính mới được đăng tin.");
+                identities.requireRecipient(user);
+                ContactLeakageFilter.validateListing(room.getRoomName(), room.getDescription(), room.getAddress());
+                boolean hasActiveContract = !contractRepository.findByRoomIdAndStatus(room.getId(), ContractStatus.ACTIVE).isEmpty()
+                        || !contractRepository.findByRoomIdAndStatus(room.getId(), ContractStatus.PENDING_CONFIRM).isEmpty();
                 boolean hasConfirmedDeposit = rentalRequestRepository.findAllByRoom(room).stream()
                         .anyMatch(req -> req.getStatus() == RequestStatus.DEPOSIT_CONFIRMED);
                 if (hasActiveContract || hasConfirmedDeposit) {

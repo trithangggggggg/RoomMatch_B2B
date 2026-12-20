@@ -25,7 +25,7 @@ interface Listing {
   status: string;
 }
 const listingStatus: Record<string, string> = {
-  DRAFT: 'Chờ duyệt', DISPLAYING: 'Đang hiển thị', RENTED: 'Đã cho thuê',
+  DRAFT: 'Bản nháp', DISPLAYING: 'Đang hiển thị', RENTED: 'Đã cho thuê',
   TEMPORARILY_HIDDEN: 'Tạm ẩn', INACTIVE: 'Ngừng hoạt động',
 };
 
@@ -70,7 +70,7 @@ export function AdminDashboard() {
   const [days, setDays] = useState(0);
   const wallet = useDashboardData<Wallet>('/admin/wallet?size=1');
   const reports = useDashboardData<{ content: Report[] }>('/admin/reports?size=4');
-  const listings = useDashboardData<{ content: Listing[] }>('/admin/rooms?size=5');
+  const listings = useDashboardData<{ content: Listing[] }>('/admin/rooms?status=DISPLAYING&size=5');
   if (wallet.pending && reports.pending && listings.pending) return <DashboardSkeleton />;
   return <div className="admin-overview">
     <header className="admin-page-heading"><h2>Tổng quan quản trị</h2>
@@ -104,7 +104,6 @@ export function AdminDashboard() {
           </label>
         </header>
         <Metric queue label="Yêu cầu hỗ trợ mới" path={'/admin/concierge-requests?status=NEW&size=1&days='+days} to={'/admin/concierge?status=NEW&days='+days} />
-        <Metric queue label="Tin đăng chờ duyệt" path="/admin/rooms?status=DRAFT&size=1" to="/admin/rooms?status=DRAFT" />
         <Metric queue label="Hồ sơ eKYC chờ duyệt" path="/admin/ekyc/pending?size=1" to="/admin/ekyc" />
         <Metric queue label="Báo cáo chờ xử lý" path="/admin/reports?status=PENDING&size=1" to="/admin/reports?status=PENDING" />
         <Metric queue label="Giao dịch chờ duyệt cọc" path="/admin/rental-requests?status=DEPOSIT_SUBMITTED&size=1" to="/admin/rental-requests?status=DEPOSIT_SUBMITTED" />

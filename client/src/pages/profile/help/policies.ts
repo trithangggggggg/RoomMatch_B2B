@@ -57,7 +57,7 @@ export const chapters = [
       ['Chi phí và tiện ích', 'Tiền cọc, điện, nước, mạng, vệ sinh và gửi xe không nhận giá trị âm. Điền 0 khi xác định miễn phí. Trường bỏ trống cần được làm rõ trước khi ký. Nêu đơn vị tính và chỉ chọn tiện ích có sẵn tại phòng hoặc khu nhà.'],
       ['Vị trí và nội dung', 'Ghim đúng vị trí trên bản đồ, kiểm tra lại sau khi chọn gợi ý địa chỉ. Không chèn số điện thoại, liên kết liên hệ hoặc lời mời giao dịch ngoài sàn vào tên phòng, địa chỉ hay mô tả. Sửa trường được đánh dấu trước khi gửi lại.'],
       ['Ảnh và video', 'Tối đa 10 tệp cho một phòng, tính cả tệp đã có. Ảnh JPEG, PNG, WebP hoặc GIF tối đa 10 MB mỗi tệp. Video MP4 hoặc WebM tối đa 50 MB mỗi tệp. Dùng hình ảnh có quyền sử dụng và tránh để lộ người ở hiện tại, giấy tờ hoặc biển số.'],
-      ['Bản nháp và cập nhật', 'Lưu phòng và tải tệp là hai bước. Nếu đã có mã phòng nhưng một tệp lỗi, thử lại từ thông báo hoặc mở đúng bản nháp để bổ sung. Kiểm tra trạng thái hiển thị sau khi lưu. Không sửa giá trên phòng có hợp đồng hiệu lực để thay thế thỏa thuận đã ký.'],
+      ['Đăng tin và lưu nháp', 'Chủ trọ đủ điều kiện chọn Đăng công khai để tin xuất hiện ngay sau khi tải tệp thành công, không cần chờ duyệt từng tin. Chọn Lưu nháp nếu chưa muốn công khai. Khi tệp tải lỗi, thử lại trên bản nháp đã lưu. Sàn có thể ẩn tin vi phạm sau khi đăng. Khi được gỡ hạn chế, chủ trọ kiểm tra thông tin và tự bật hiển thị lại. Không sửa giá trên phòng có hợp đồng hiệu lực để thay thế thỏa thuận đã ký.'],
     ],
   },
   {

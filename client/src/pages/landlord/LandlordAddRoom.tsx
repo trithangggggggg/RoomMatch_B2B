@@ -4,7 +4,7 @@ import { LandlordVerificationNotice } from '../../components/LandlordVerificatio
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../store/AuthContext';
-import { Save, ArrowLeft, MapPin } from 'lucide-react';
+import { Save, ArrowLeft, MapPin, Send } from 'lucide-react';
 import api from '../../apis/axiosClient';
 import Swal from 'sweetalert2';
 import { MapPicker } from '../../components/MapPicker';
@@ -134,6 +134,7 @@ export const LandlordAddRoom: React.FC = () => {
   };
 
   const editor = useRoomForm();
+  const [publish, setPublish] = useState(false);
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (user?.ekycStatus !== 'VERIFIED') {
@@ -155,6 +156,9 @@ export const LandlordAddRoom: React.FC = () => {
 
     if (loading || (!editor.retry && !editor.validate(e.currentTarget))) return;
 
+    const submitter = (e.nativeEvent as SubmitEvent).submitter;
+    const shouldPublish = editor.retry ? publish : submitter?.getAttribute('value') === 'publish';
+    setPublish(shouldPublish);
     setLoading(true);
     try {
       const payload = {
@@ -180,7 +184,17 @@ export const LandlordAddRoom: React.FC = () => {
 
       const roomId = editor.retry?.roomId ?? (await api.post('/rooms', payload)).data.id;
       if (!await editor.upload(roomId, images)) return;
-      showToast('Đã lưu phòng và các tệp đã chọn vào bản nháp.', 'success');
+      if (shouldPublish) {
+        try {
+          await api.put(`/rooms/${roomId}/status?status=DISPLAYING`);
+          showToast('Đã đăng phòng công khai.', 'success');
+        } catch (err: any) {
+          const detail = err.response?.data?.message || 'Chưa xác nhận được trạng thái đăng tin.';
+          showToast(`Đã lưu phòng #${roomId}. ${detail} Kiểm tra trong Quản lý phòng trọ.`, 'warning');
+        }
+      } else {
+        showToast('Đã lưu bản nháp. Phòng chưa hiển thị trên trang tìm kiếm.', 'success');
+      }
       navigate('/landlord/rooms');
     } catch (err: any) {
       if (err.response?.data?.fieldErrors) editor.display(err.response.data.fieldErrors);
@@ -462,9 +476,17 @@ export const LandlordAddRoom: React.FC = () => {
           <RoomMediaPicker files={images} onChange={setImages} disabled={loading} />
 
           </>}
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '2rem', padding: '1rem', fontSize: '1.1rem' }} disabled={loading}>
-            <Save size={20} /> {loading ? 'Đang tải dữ liệu...' : editor.retry ? 'Thử lại tệp chưa tải' : 'Hoàn tất đăng tin'}
-          </button>
+          <div className="listing-submit">
+            <small>{editor.retry
+              ? publish ? 'Phòng sẽ được đăng khi tải xong các tệp còn lại.' : 'Phòng sẽ được lưu dưới dạng bản nháp.'
+              : 'Tin sẽ hiển thị ngay sau khi tải xong các tệp. Bạn có thể tạm ẩn tin trong Quản lý phòng trọ.'}</small>
+            {!editor.retry && <button type="submit" value="draft" className="btn btn-outline" disabled={loading}>
+              <Save size={16}/> Lưu nháp
+            </button>}
+            <button type="submit" value="publish" className="btn btn-primary" disabled={loading}>
+              <Send size={16}/> {loading ? 'Đang lưu…' : editor.retry ? 'Thử lại tệp chưa tải' : 'Đăng công khai'}
+            </button>
+          </div>
         </form>
       </div>
     </div>

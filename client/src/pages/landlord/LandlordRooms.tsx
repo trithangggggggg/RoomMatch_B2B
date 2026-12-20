@@ -23,6 +23,7 @@ interface Room {
   depositAmount?: number | null;
   maxCapacity?: number | null;
   status: string;
+  hiddenByAdmin?: boolean;
   floorNumber?: number;
   roomNumber?: string;
 }
@@ -344,7 +345,7 @@ export const LandlordRooms: React.FC = () => {
                     </td>
                     <td className="table-cell-nowrap">
                       <span className={`card-badge ${getStatusBadgeClass(room.status)}`} style={{ position: 'relative' }}>
-                        {getStatusLabel(room.status)}
+                        {room.hiddenByAdmin ? 'Sàn đã ẩn tin' : getStatusLabel(room.status)}
                       </span>
                     </td>
                     <td style={{ textAlign: 'right' }}>
@@ -372,7 +373,7 @@ export const LandlordRooms: React.FC = () => {
                             {room.status === 'DRAFT' && (
                               <>
                                 <button onClick={() => handleChangeStatus(room.id, room.status, 'DISPLAYING')} className="btn btn-outline btn-sm" style={{ color: 'var(--success)' }} title="Đăng công khai">
-                                  <Send size={14} />
+                                  <Send size={14} /> Đăng tin
                                 </button>
                                 <button onClick={() => handleDeleteRoom(room.id)} className="btn btn-outline btn-sm" style={{ color: 'var(--danger)' }} title="Xóa vĩnh viễn">
                                   <Trash2 size={14} />
@@ -391,7 +392,7 @@ export const LandlordRooms: React.FC = () => {
                               </>
                             )}
 
-                            {room.status === 'TEMPORARILY_HIDDEN' && (
+                            {room.status === 'TEMPORARILY_HIDDEN' && !room.hiddenByAdmin && (
                               <>
                                 <button onClick={() => handleChangeStatus(room.id, room.status, 'INACTIVE')} className="btn btn-outline btn-sm" title="Ngừng kinh doanh">
                                   <PowerOff size={14} />
@@ -442,7 +443,7 @@ export const LandlordRooms: React.FC = () => {
                       </span>
                       <div style={{ marginTop: '4px' }}>
                         <span className={`card-badge ${getStatusBadgeClass(room.status)}`} style={{ position: 'relative' }}>
-                          {getStatusLabel(room.status)}
+                          {room.hiddenByAdmin ? 'Sàn đã ẩn tin' : getStatusLabel(room.status)}
                         </span>
                       </div>
                     </div>
@@ -476,14 +477,14 @@ export const LandlordRooms: React.FC = () => {
                             <ToggleLeft size={15} />
                           </button>
                         )}
-                        {room.status === 'TEMPORARILY_HIDDEN' && (
+                        {room.status === 'TEMPORARILY_HIDDEN' && !room.hiddenByAdmin && (
                           <button type="button" onClick={() => handleChangeStatus(room.id, room.status, 'DISPLAYING')} className="btn btn-outline btn-sm btn-icon-sq" style={{ color: 'var(--success)' }} title="Hiển thị lại">
                             <ToggleRight size={15} />
                           </button>
                         )}
                         {room.status === 'DRAFT' && (
-                          <button type="button" onClick={() => handleChangeStatus(room.id, room.status, 'DISPLAYING')} className="btn btn-outline btn-sm btn-icon-sq" style={{ color: 'var(--success)' }} title="Đăng công khai">
-                            <Send size={15} />
+                          <button type="button" onClick={() => handleChangeStatus(room.id, room.status, 'DISPLAYING')} className="btn btn-primary btn-sm" title="Đăng công khai">
+                            <Send size={15} /> Đăng tin
                           </button>
                         )}
                       </>

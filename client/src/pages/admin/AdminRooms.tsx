@@ -19,6 +19,7 @@ interface Room {
   price: number;
   description: string;
   status: string;
+  hiddenByAdmin?: boolean;
 }
 
 export const AdminRooms: React.FC = () => {
@@ -50,9 +51,9 @@ export const AdminRooms: React.FC = () => {
   };
 
   const handleChangeStatus = async (roomId: number, status: string) => {
-    const confirmMsg = status === 'DISPLAYING' 
-      ? 'Bạn có chắc muốn PHÊ DUYỆT hiển thị phòng trọ này?'
-      : 'Bạn có chắc muốn ẨN phòng trọ này khỏi hệ thống?';
+    const confirmMsg = status === 'RELEASE'
+      ? 'Chủ trọ có thể tự đăng lại sau khi gỡ hạn chế. Tin sẽ vẫn tạm ẩn.'
+      : 'Ẩn tin khỏi tìm kiếm? Chủ trọ sẽ nhận thông báo và không thể tự mở lại khi còn bị hạn chế.';
 
     const result = await Swal.fire({
       title: 'Xác nhận',
@@ -66,7 +67,7 @@ export const AdminRooms: React.FC = () => {
 
     try {
       await api.put(`/admin/rooms/${roomId}/status?status=${status}`);
-      showToast(status === 'DISPLAYING' ? 'Phê duyệt phòng trọ thành công' : 'Đã ẩn phòng trọ', 'success');
+      showToast(status === 'RELEASE' ? 'Đã gỡ hạn chế cho chủ trọ' : 'Đã ẩn phòng trọ', 'success');
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Thao tác thất bại', 'error');
     }
@@ -84,10 +85,10 @@ export const AdminRooms: React.FC = () => {
     if (!result.isConfirmed) return;
     
     try {
-      await api.delete(`/rooms/${roomId}`);
+      await api.put(`/admin/rooms/${roomId}/status?status=INACTIVE`);
       showToast('Đã xóa phòng trọ', 'success');
-    } catch {
-      showToast('Lỗi khi xóa phòng', 'error');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Lỗi khi xóa phòng', 'error');
     }
   };
 
@@ -151,8 +152,8 @@ export const AdminRooms: React.FC = () => {
     switch (status) {
       case 'DISPLAYING': return 'Đang hiển thị';
       case 'RENTED': return 'Đã thuê';
-      case 'DRAFT': return 'Chờ duyệt (Nháp)';
-      case 'TEMPORARILY_HIDDEN': return 'Bị ẩn';
+      case 'DRAFT': return 'Bản nháp';
+      case 'TEMPORARILY_HIDDEN': return 'Tạm ẩn';
       default: return 'Ngừng hoạt động';
     }
   };
@@ -160,7 +161,7 @@ export const AdminRooms: React.FC = () => {
   return (
     <div>
       <div className="portal-title-row">
-        <h2>Kiểm duyệt tin đăng phòng trọ</h2>
+        <h2>Quản lý tin đăng phòng trọ</h2>
       </div>
 
       {/* Filter bar */}
@@ -193,7 +194,7 @@ export const AdminRooms: React.FC = () => {
             onChange={(e) => { setParams(e.target.value ? { status: e.target.value } : {}); setPage(0); }}
           >
             <option value="">-- Tất cả trạng thái --</option>
-            <option value="DRAFT">Chờ kiểm duyệt (Bản nháp)</option>
+            <option value="DRAFT">Bản nháp</option>
             <option value="DISPLAYING">Đang hiển thị</option>
             <option value="RENTED">Đã cho thuê</option>
             <option value="TEMPORARILY_HIDDEN">Bị tạm ẩn</option>
@@ -219,7 +220,7 @@ export const AdminRooms: React.FC = () => {
                   <th>Chủ trọ</th>
                   <th>Giá / Diện tích</th>
                   <th>Trạng thái</th>
-                  <th>Duyệt/Ẩn tin</th>
+                  <th>Kiểm soát hiển thị</th>
                   <th>Chi tiết</th>
                 </tr>
               </thead>
@@ -255,20 +256,20 @@ export const AdminRooms: React.FC = () => {
                     </td>
                     <td data-mobile="state">
                       <span className={`card-badge ${getStatusBadgeClass(room.status)}`} style={{ position: 'relative' }}>
-                        {getStatusLabel(room.status)}
+                        {room.hiddenByAdmin ? 'Sàn đã ẩn tin' : getStatusLabel(room.status)}
                       </span>
                     </td>
                     <td data-mobile="actions">
                       {room.status !== 'INACTIVE' ? (
                         <div style={{ display: 'flex', gap: '0.5rem' }}>
-                          {room.status !== 'DISPLAYING' && (
+                          {room.hiddenByAdmin && (
                             <button 
-                              onClick={() => handleChangeStatus(room.id, 'DISPLAYING')} 
+                              onClick={() => handleChangeStatus(room.id, 'RELEASE')}
                               className="btn btn-primary btn-sm"
                               style={{ backgroundColor: 'var(--success)', padding: '0.35rem' }}
-                              title="Duyệt đăng tin"
+                              title="Cho phép chủ trọ tự đăng lại"
                             >
-                              <Check size={14} /> Duyệt
+                              <Check size={14} /> Gỡ hạn chế
                             </button>
                           )}
                           {room.status === 'DISPLAYING' && (
@@ -310,14 +311,14 @@ export const AdminRooms: React.FC = () => {
                             >
                               <Ban size={14} />
                             </button>
-                            <button 
-                              onClick={() => handleSoftDelete(room.id)} 
+                            {room.hiddenByAdmin && <button
+                              onClick={() => handleSoftDelete(room.id)}
                               className="btn btn-outline btn-sm"
                               style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}
                               title="Xóa"
                             >
                               <Trash2 size={14} />
-                            </button>
+                            </button>}
                           </>
                         )}
                       </RowActions>}

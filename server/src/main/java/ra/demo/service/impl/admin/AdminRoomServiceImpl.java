@@ -35,10 +35,15 @@ public class AdminRoomServiceImpl implements AdminRoomService {
     @Autowired
     private RefreshTokenService refreshTokenService;
 
+    @Autowired private ra.demo.service.common.NotificationService notifications;
+    @Autowired private ra.demo.service.common.AuditLogService audit;
+    @Autowired private ra.demo.repository.RentalRequestRepository requests;
+    @Autowired private ra.demo.repository.ContractRepository contracts;
+
     @Override
     @Transactional
     public RoomResponse updateListing(Long id, RoomRequest request) {
-        Room room = roomRepository.findById(id)
+        Room room = roomRepository.findForMediaUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phòng trọ"));
         if (room.getStatus() == RoomStatus.RENTED && !room.getPrice().equals(request.getPrice())) {
             throw new IllegalArgumentException("Không thể đổi giá phòng đang cho thuê");
@@ -99,27 +104,38 @@ public class AdminRoomServiceImpl implements AdminRoomService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin tài khoản"));
 
-        if (user.getRole() != UserRole.ADMIN && user.getRole() != UserRole.LANDLORD) {
+        if (user.getRole() != UserRole.ADMIN) {
             throw new RuntimeException("Bạn không có quyền thay đổi trạng thái phòng");
         }
 
-        Room room = roomRepository.findById(id)
+        Room room = roomRepository.findForMediaUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin phòng trọ"));
 
-        if (user.getRole() == UserRole.LANDLORD && !room.getLandlord().getId().equals(user.getId())) {
-            throw new RuntimeException("Bạn không phải chủ phòng trọ này");
+        String message;
+        if ("TEMPORARILY_HIDDEN".equalsIgnoreCase(statusStr) && room.getStatus() == RoomStatus.DISPLAYING) {
+            room.setHiddenByAdmin(true);
+            room.setStatus(RoomStatus.TEMPORARILY_HIDDEN);
+            message = "Sàn đã ẩn tin. Vui lòng liên hệ hỗ trợ để được kiểm tra.";
+        } else if ("RELEASE".equalsIgnoreCase(statusStr) && Boolean.TRUE.equals(room.getHiddenByAdmin())) {
+            // Release the restriction without publishing on the landlord's behalf.
+            room.setHiddenByAdmin(false);
+            message = "Sàn đã gỡ hạn chế. Bạn có thể hiển thị lại tin trong Quản lý phòng trọ.";
+        } else if ("INACTIVE".equalsIgnoreCase(statusStr) && Boolean.TRUE.equals(room.getHiddenByAdmin())
+                && room.getStatus() == RoomStatus.TEMPORARILY_HIDDEN) {
+            if (!contracts.findByRoomIdAndStatus(id, ra.demo.model.enums.ContractStatus.ACTIVE).isEmpty()
+                    || !contracts.findByRoomIdAndStatus(id, ra.demo.model.enums.ContractStatus.PENDING_CONFIRM).isEmpty()
+                    || requests.findAllByRoom(room).stream().anyMatch(r -> r.paymentOpen()
+                    || r.getStatus() == ra.demo.model.enums.RequestStatus.DEPOSIT_SUBMITTED
+                    || r.getStatus() == ra.demo.model.enums.RequestStatus.DEPOSIT_CONFIRMED))
+                throw new IllegalArgumentException("Cần xử lý hợp đồng hoặc giao dịch cọc trước khi gỡ tin.");
+            room.setStatus(RoomStatus.INACTIVE);
+            room.setHiddenByAdmin(false);
+            message = "Sàn đã gỡ tin đăng.";
+        } else {
+            throw new IllegalArgumentException("Thao tác không phù hợp với trạng thái hiện tại của tin.");
         }
-
-        RoomStatus newStatus;
-        try {
-            newStatus = RoomStatus.valueOf(statusStr.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new RuntimeException("Trạng thái phòng không hợp lệ");
-        }
-
-        if (newStatus == RoomStatus.DISPLAYING && room.getLandlord().getStatus() != UserStatus.ACTIVE)
-            throw new ra.demo.exception.CustomException("Tài khoản chủ trọ không hoạt động.", 409);
-        room.setStatus(newStatus);
+        audit.record(email, "MODERATE_ROOM", "Room", id, statusStr);
+        notifications.sendNotification(room.getLandlord(), "Cập nhật tin đăng", room.getRoomName() + " · " + message, "/landlord/rooms");
         Room savedRoom = roomRepository.save(room);
 
         return commonRoomService.mapToRoomResponse(savedRoom);

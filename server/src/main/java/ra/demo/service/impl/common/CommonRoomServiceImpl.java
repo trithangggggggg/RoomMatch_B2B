@@ -45,6 +45,10 @@ public class CommonRoomServiceImpl implements CommonRoomService {
         if (room.getStatus() == RoomStatus.INACTIVE) {
             throw new RuntimeException("Phòng trọ này đã ngừng hoạt động hoặc đã bị xóa");
         }
+        if ((room.getStatus() == RoomStatus.DRAFT || Boolean.TRUE.equals(room.getHiddenByAdmin()))
+                && !contactAccess.canViewRoom(room)) {
+            throw new RuntimeException("Tin phòng này chưa được công khai.");
+        }
 
         return mapToRoomResponse(room);
     }
@@ -179,6 +183,7 @@ public class CommonRoomServiceImpl implements CommonRoomService {
                 .cleaningFee(room.getCleaningFee())
                 .parkingFee(room.getParkingFee())
                 .status(room.getStatus())
+                .hiddenByAdmin(Boolean.TRUE.equals(room.getHiddenByAdmin()))
                 .amenities(amenitiesList)
                 .images(imagesList)
                 .ratingAverage(avg)

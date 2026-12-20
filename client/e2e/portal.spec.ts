@@ -647,6 +647,68 @@ test('admin previews and publishes help content on mobile, keeping chapter links
   await expect(page).toHaveURL(/chapter=lich-hen/);
 });
 
+for (const publish of [true, false]) {
+  test(publish ? 'room publishing retries media before going live' : 'room draft stays private', async ({ page }) => {
+    await session(page, 'LANDLORD');
+    await page.setViewportSize({ width: publish ? 390 : 1280, height: 844 });
+    const writes: string[] = [];
+    await page.route('**/api/rooms', r => {
+      writes.push('create');
+      return r.fulfill({ json: { id: 88, status: 'DRAFT' } });
+    });
+    await page.route('**/api/rooms/88/images*', r => {
+      const retry = writes.includes('upload');
+      writes.push('upload');
+      return r.fulfill({ status: retry ? 200 : 400, json: {} });
+    });
+    await page.route('**/api/rooms/88/status?*', r => {
+      writes.push(new URL(r.request().url()).searchParams.get('status') || '');
+      return r.fulfill({ json: { status: 'DISPLAYING' } });
+    });
+    await page.goto('/landlord/rooms/new');
+    await page.locator('#roomName').fill('Studio Mai Xanh');
+    await page.locator('#area').fill('25');
+    await page.locator('#address').fill('Cầu Giấy, Hà Nội');
+    await page.locator('#price').fill('3500000');
+    if (publish) {
+      await page.locator('input[type=file]').setInputFiles('public/home/sunlit-room.jpg');
+      await page.getByRole('button', { name: 'Đăng công khai', exact: true }).click();
+      const retry = page.getByRole('button', { name: 'Thử lại tệp chưa tải' });
+      await expect(retry).toBeEnabled();
+      expect(writes).toEqual(['create', 'upload']);
+      await retry.click();
+    } else {
+      await page.getByRole('button', { name: 'Lưu nháp' }).click();
+    }
+    await expect(page).toHaveURL(/\/landlord\/rooms$/);
+    expect(writes).toEqual(publish ? ['create', 'upload', 'upload', 'DISPLAYING'] : ['create']);
+  });
+}
+
+test('admin can hide a live listing and release it without publishing a draft', async ({ page }) => {
+  await session(page, 'ADMIN');
+  const room = { id: 8, roomName: 'Studio Mai Xanh', landlordName: 'Chủ trọ', address: 'Cầu Giấy',
+    area: 25, price: 3500000, status: 'DISPLAYING', hiddenByAdmin: false };
+  await page.route('**/api/admin/rooms?*', r => r.fulfill({ json: {
+    content: [room, { ...room, id: 9, roomName: 'Bản nháp riêng', status: 'DRAFT', hiddenByAdmin: false }],
+    totalPages: 1, totalElements: 2,
+  } }));
+  await page.route('**/api/admin/rooms/8/status?*', r => {
+    room.hiddenByAdmin = new URL(r.request().url()).searchParams.get('status') === 'TEMPORARILY_HIDDEN';
+    room.status = 'TEMPORARILY_HIDDEN';
+    return r.fulfill({ json: room });
+  });
+  await page.goto('/admin/rooms');
+  await expect(page.getByText('Bản nháp riêng')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Duyệt' })).toHaveCount(0);
+  for (const name of ['Ẩn tin', 'Gỡ hạn chế']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('button', { name: 'Đồng ý' }).click();
+  }
+  await expect(page.locator('tbody').getByText('Tạm ẩn', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ẩn tin', exact: true })).toHaveCount(0);
+});
+
 test('admin report backdrop covers the viewport across desktop zoom and mobile', async ({ page }) => {
   await session(page, 'ADMIN');
   const report = { id: 54, status: 'PENDING', reporter: account, room: { id: 8, roomName: 'Phòng A' },

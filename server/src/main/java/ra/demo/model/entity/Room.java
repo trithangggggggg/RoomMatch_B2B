@@ -54,6 +54,9 @@ public class Room {
     @Column(nullable = false, length = 20)
     private RoomStatus status;
 
+    @Column(name = "hidden_by_admin")
+    private Boolean hiddenByAdmin;
+
     // Only managed by the sample data import, never by a landlord request.
     @Column(name = "sample_listing")
     private Boolean sampleListing;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ImagePlus } from 'lucide-react';
 
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -23,7 +24,8 @@ export function RoomMediaPicker({ files, onChange, disabled, slots = 10 }: {
   const [error, setError] = useState('');
   return (
     <div className="room-media-picker">
-      <label>Chọn ảnh và video
+      <label className="room-upload-target"><ImagePlus size={19}/> Chọn ảnh và video
+        <span>{files.length}/{slots}</span>
         <input type="file" multiple accept={[...imageTypes, ...videoTypes].join(',')} disabled={disabled}
           onChange={event => {
             const added = Array.from(event.target.files || []);

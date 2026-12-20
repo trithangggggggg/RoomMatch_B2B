@@ -1,3 +1,11 @@
+.listing-submit { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+.listing-submit small { flex: 1 1 300px; color: var(--text-muted); line-height: 1.5; }
+.portal-main-inner:has(.listing-submit) { padding-bottom: 72px; }
+@media (max-width: 640px) {
+  .listing-submit small { flex-basis: 100%; }
+  .listing-submit .btn { flex: 1 1 auto; min-height: 44px; padding-inline: 10px; }
+}
+
 html:has(.modal-overlay), body:has(.modal-overlay) { overflow: hidden; }
 body .modal-overlay {
   /* Visual viewport measurements are outside the desktop admin layout's CSS zoom. */
